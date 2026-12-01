@@ -181,6 +181,7 @@ REST_FRAMEWORK = {
         "otp_verify": "10/hour",
         "sensitive_auth": "5/hour",
         "tenant_registration_create": "20/hour",
+        "customer_registration_create": "20/hour",
         "tenant_request": "10/hour",
         "settings_email": "5/hour",
     },

@@ -51,6 +51,9 @@ class CustomerRegisterSerializer(serializers.Serializer):
     def validate_password(self, value):
         return _check_password(value)
 
+    def create(self, validated_data):
+        return User.objects.create_user(**validated_data)
+
 
 class EmployeeProfileSerializer(serializers.ModelSerializer):
     shift_detail = serializers.StringRelatedField(source="shift", read_only=True)

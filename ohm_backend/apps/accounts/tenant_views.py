@@ -286,7 +286,21 @@ class CustomerViewSet(viewsets.ModelViewSet):
         return User.objects.customers().filter(is_deleted=False).order_by("-id")
 
     def get_serializer_class(self):
+        if self.action == "create":
+            return CustomerRegisterSerializer
         return CustomerListSerializer if self.action == "list" else MedicareUserSerializer
+
+    def get_permissions(self):
+        if self.action == "create":
+            return [AllowAny()]
+        return super().get_permissions()
+
+    def get_throttles(self):
+        if self.action == "create":
+            return [ScopedRateThrottle()]
+        return super().get_throttles()
+
+    throttle_scope = "customer_registration_create"
 
     def perform_create(self, serializer):
         user = serializer.save()
