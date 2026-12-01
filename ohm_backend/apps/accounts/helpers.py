@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
 from django.core.mail import EmailMultiAlternatives, send_mail
 from django.db import connection
+from django.db.models import Q
 from django.utils.module_loading import import_string
 from django.template.loader import render_to_string
 
@@ -29,12 +30,9 @@ OTP_EXPIRY_MINUTES = OTP_TTL_SECONDS // 60
 # ---------- user lookup / eligibility ----------
 
 def find_user(username):
-    """Resolve a user by email (contains '@') or phone. Returns None if missing or ambiguous."""
+    """Resolve a user by email or mobile number. Returns None if missing or ambiguous."""
     username = username.strip()
-    if "@" in username:
-        matches = User.objects.filter(email__iexact=username)
-    else:
-        matches = User.objects.filter(mobile_number=username)
+    matches = User.objects.filter(Q(email__iexact=username) | Q(mobile_number=username))
     return matches.first() if matches.count() == 1 else None
 
 
