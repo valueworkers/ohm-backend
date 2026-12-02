@@ -42,8 +42,9 @@ class UnifiedLoginView(APIView):
 
     authentication_classes = []
     permission_classes = [AllowAny]
-    throttle_classes = [ScopedRateThrottle, AuthIdentityThrottle]
-    throttle_scope = "root_login"
+    # Login throttling is temporarily disabled.
+    # throttle_classes = [ScopedRateThrottle, AuthIdentityThrottle]
+    # throttle_scope = "root_login"
 
     def post(self, request):
         serializer = UnifiedLoginSerializer(data=request.data)
