@@ -217,8 +217,8 @@ class OwnerViewSet(viewsets.ModelViewSet):
 class OTPRequestView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
-    throttle_classes = [ScopedRateThrottle, OTPIdentityThrottle]
-    throttle_scope = "otp_request"
+    # throttle_classes = [ScopedRateThrottle, OTPIdentityThrottle]
+    # throttle_scope = "otp_request"
 
     def post(self, request):
         serializer = OTPRequestSerializer(data=request.data)
