@@ -487,7 +487,11 @@ the public account and tenant mirrors.
 
 - **Endpoint**: `GET /api/platform/my/tenants/` — Read the selected tenant profile.
 - **Endpoint**: `PATCH /api/platform/my/tenants/` — Update the selected tenant profile (JSON or multipart; supports logo upload).
-- **Response `200 OK`**: The tenant profile.
+- **Endpoint**: `POST /api/platform/my/tenants/activate/` — Activate the selected tenant. Provisioning tenants must have the required profile fields completed first.
+- **Endpoint**: `POST /api/platform/my/tenants/deactivate/` — Deactivate the selected tenant (sets its status to `suspended`).
+- **Response `200 OK`**: Profile for `GET`/`PATCH`; `{"status": "active"}` or `{"status": "suspended"}` for status changes.
+
+The activation and deactivation routes remain available for suspended or provisioning workspaces so their Tenant Admin can reactivate them. All routes require the same `X-Tenant` header and Tenant Admin permission.
 
 
 ## 8. Plans & Subscriptions

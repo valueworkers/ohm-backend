@@ -147,7 +147,13 @@ class TenantHeaderMiddleware(TenantMainMiddleware):
                 return None
             return JsonResponse({"error": "Tenant not found."}, status=404)
 
-        if tenant.status != "active":
+        tenant_status_action = request.path.rstrip("/") in {
+            "/api/platform/my/tenants/activate",
+            "/api/platform/my/tenants/deactivate",
+        }
+        if tenant.status != "active" and not (
+            tenant_status_action and tenant.status in {"provisioning", "suspended"}
+        ):
             if is_admin:
                 request._admin_tenant_error = f"Workspace '{tenant_slug}' is not active."
                 connection.set_schema_to_public()

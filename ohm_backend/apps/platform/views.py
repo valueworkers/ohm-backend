@@ -415,14 +415,46 @@ class MyTenantView(APIView):
         tenant = request.tenant
         with schema_context(get_public_schema_name()):
             tenant.refresh_from_db()
-            if tenant.status == Tenant.Status.SUSPENDED:
-                raise PermissionDenied("This tenant is suspended. Contact support.")
+            if tenant.status != Tenant.Status.ACTIVE:
+                raise PermissionDenied("Only active tenants can update this profile.")
             serializer = TenantProfileSerializer(
                 tenant, data=request.data, partial=True, context={"request": request}
             )
             serializer.is_valid(raise_exception=True)
             serializer.save()
         return Response(self._serialize(request, tenant))
+
+
+class MyTenantStatusView(APIView):
+    """Activate or deactivate the tenant selected by X-Tenant."""
+
+    permission_classes = [IsTenantWorkspaceAdmin]
+
+    def post(self, request, action):
+        if action not in {"activate", "deactivate"}:
+            raise ValidationError({"action": "Use 'activate' or 'deactivate'."})
+
+        tenant = request.tenant
+        with transaction.atomic(), schema_context(get_public_schema_name()):
+            tenant = Tenant.objects.select_for_update().get(pk=tenant.pk)
+            if action == "activate":
+                if tenant.status == Tenant.Status.PROVISIONING:
+                    required_fields = (
+                        "name", "contact_emails", "contact_phones", "timezone", "default_currency"
+                    )
+                    missing = [field for field in required_fields if not getattr(tenant, field)]
+                    if missing:
+                        raise ValidationError({field: "Required before activation." for field in missing})
+                elif tenant.status != Tenant.Status.SUSPENDED and tenant.status != Tenant.Status.ACTIVE:
+                    raise ValidationError({"status": f"Cannot activate a tenant with status '{tenant.status}'."})
+                tenant.status = Tenant.Status.ACTIVE
+            else:
+                if tenant.status not in (Tenant.Status.ACTIVE, Tenant.Status.SUSPENDED):
+                    raise ValidationError({"status": f"Cannot deactivate a tenant with status '{tenant.status}'."})
+                tenant.status = Tenant.Status.SUSPENDED
+            tenant.save(update_fields=["status"])
+
+        return Response({"status": tenant.status})
 
 
 class QuoteViewSet(viewsets.ModelViewSet):

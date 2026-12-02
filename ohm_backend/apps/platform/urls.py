@@ -6,6 +6,7 @@ from .views import (
     SlugAvailabilityView,
     SubscriptionViewSet,
     MyTenantView,
+    MyTenantStatusView,
     TenantProvisioningViewSet,
     TenantViewSet,
     QuoteStatsView, QuoteViewSet,
@@ -29,6 +30,7 @@ router.register("payments", PaymentViewSet, basename="payment")
  
 urlpatterns = [
     path("my/tenants/", MyTenantView.as_view(), name="my-tenant"),
+    path("my/tenants/<str:action>/", MyTenantStatusView.as_view(), name="my-tenant-status"),
     path("quotes/stats/", QuoteStatsView.as_view(), name="quote-stats"),
     path("quotes/tax-settings/", QuoteTaxSettingsView.as_view(), name="quote-tax-settings"),
     path("public/quotes/<str:token>/respond/", PublicQuoteResponseView.as_view(), name="public-quote-response"),
