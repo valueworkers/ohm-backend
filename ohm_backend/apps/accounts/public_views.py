@@ -19,6 +19,7 @@ from apps.accounts.models import User, UserSession
 from apps.accounts.permissions import is_root_user, is_superadmin
 from apps.accounts.services import AccountsService
 from apps.accounts.serializers import (
+    ChangePasswordSerializer,
     OTPPasswordResetSerializer,
     OTPRequestSerializer,
     UnifiedLoginSerializer,
@@ -283,25 +284,33 @@ class ChangePasswordView(APIView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "sensitive_auth"
 
+    def get(self, request):
+        """Lets the client decide whether to show the 'current password' field."""
+        return Response({"has_usable_password": request.user.has_usable_password()})
+
     def post(self, request):
-        current = request.data.get("old_password")
-        new = request.data.get("new_password")
-        if not isinstance(current, str) or not isinstance(new, str) or not current or not new:
-            raise ValidationError({"detail": "old_password and new_password are required."})
-        if not request.user.check_password(current):
-            raise ValidationError({"old_password": "Current password is incorrect."})
-        from django.contrib.auth.password_validation import validate_password
-        from django.core.exceptions import ValidationError as DjangoValidationError
-        try:
-            validate_password(new, request.user)
-        except DjangoValidationError as exc:
-            raise ValidationError({"new_password": exc.messages})
-        request.user.set_password(new)
-        request.user.save(update_fields=["password"])
-        UserSession.objects.filter(user=request.user, revoked_at__isnull=True).update(
-            revoked_at=timezone.now()
+        serializer = ChangePasswordSerializer(
+            data=request.data, context={"request": request}
         )
-        return Response({"message": "Password changed successfully."})
+        serializer.is_valid(raise_exception=True)
+
+        user = request.user
+        is_initial = not user.has_usable_password()
+
+        with transaction.atomic():
+            user.set_password(serializer.validated_data["new_password"])
+            user.save(update_fields=["password"])
+            UserSession.objects.filter(user=user, revoked_at__isnull=True).update(
+                revoked_at=timezone.now()
+            )
+
+        return Response(
+            {
+                "message": "Password set successfully."
+                if is_initial
+                else "Password changed successfully."
+            }
+        )
 
 class UserSessionsView(APIView):
     permission_classes = [IsAuthenticated]

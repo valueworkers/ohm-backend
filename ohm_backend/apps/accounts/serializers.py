@@ -257,6 +257,40 @@ class OTPRequestSerializer(serializers.Serializer):
     purpose = serializers.ChoiceField(choices=("login", "password_reset"), required=False, default="login")
 
 
+class ChangePasswordSerializer(serializers.Serializer):
+    old_password = serializers.CharField(
+        required=False, allow_blank=True, write_only=True, trim_whitespace=False
+    )
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        user = self.context["request"].user
+        old = attrs.get("old_password")
+        new = attrs["new_password"]
+
+        if user.has_usable_password():
+            # Normal change flow: current password is mandatory and must match.
+            if not old:
+                raise serializers.ValidationError(
+                    {"old_password": "This field is required."}
+                )
+            if not user.check_password(old):
+                raise serializers.ValidationError(
+                    {"old_password": "Current password is incorrect."}
+                )
+            if old == new:
+                raise serializers.ValidationError(
+                    {"new_password": "New password must be different from the current password."}
+                )
+        # Initial-password flow: nothing to verify, old_password is ignored.
+
+        try:
+            django_validate_password(new, user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"new_password": list(exc.messages)})
+
+        return attrs
+    
 class OTPPasswordResetSerializer(serializers.Serializer):
     username = serializers.CharField(max_length=254)
     otp = serializers.CharField(min_length=6, max_length=6)
