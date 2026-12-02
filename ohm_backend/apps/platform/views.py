@@ -399,7 +399,6 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
 # --------------------------------------------------------------------------
 
 class MyTenantViewSet(
-    mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.UpdateModelMixin,
     viewsets.GenericViewSet,
@@ -407,21 +406,15 @@ class MyTenantViewSet(
     """Tenants the caller requested. PATCH edits the profile; POST activate goes live."""
 
     serializer_class = TenantProfileSerializer
+    permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
     http_method_names = ["get", "patch", "post", "head", "options"]
     pagination_class = None
 
     def get_queryset(self):
-        user = self.request.user
-        from apps.accounts.permissions import is_root_user, is_superadmin
-        if is_superadmin(user) or is_root_user(user):
-            return (
-                Tenant.objects.exclude(schema_name="public")
-                .prefetch_related("domains")
-                .order_by("-created_at")
-            )
         return (
-            Tenant.objects.filter(owners=user)
+            Tenant.objects.filter(owners=self.request.user)
+            .exclude(schema_name="public")
             .prefetch_related("domains")
             .order_by("-created_at")
         )

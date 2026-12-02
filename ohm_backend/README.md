@@ -266,7 +266,6 @@ All endpoints are hosted on the unified API host (`api.ohm.com`).
 
 ### 7. Tenant Owner Workspace Portal
 *Requires authenticated tenant owner (`IsAuthenticated`).*
-- `GET /api/platform/my/tenants/` — List tenants owned by caller.
 - `GET /api/platform/my/tenants/{id}/` — Retrieve owned tenant details.
 - `PATCH /api/platform/my/tenants/{id}/` — Update organization profile (supports JSON & multipart logo upload).
 - `POST /api/platform/my/tenants/{id}/activate/` — Transition provisioned workspace to active state.

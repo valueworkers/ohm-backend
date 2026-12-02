@@ -484,11 +484,6 @@ the public account and tenant mirrors.
 
 ## 7. Tenant Owner Workspace Portal
 
-### 7.1 List Owned Tenants
-- **Endpoint**: `GET /api/platform/my/tenants/`
-- **Authentication**: `Bearer <token>` (Tenant Owner)
-- **Response `200 OK`**: List of tenants where the authenticated user is registered as owner.
-
 ### 7.2 Update Workspace Profile & Branding
 - **Endpoint**: `PATCH /api/platform/my/tenants/{id}/`
 - **Content-Type**: `application/json` or `multipart/form-data`
