@@ -482,24 +482,13 @@ the public account and tenant mirrors.
 
 ---
 
-## 7. Tenant Owner Workspace Portal
+## 7. Tenant Workspace Profile
+*Requires an authenticated user who belongs to the selected tenant's Tenant Admin group. Send `X-Tenant: <tenant-slug>`; the active tenant is selected from this header and the login session. Tenant IDs are not accepted by these endpoints.*
 
-### 7.2 Update Workspace Profile & Branding
-- **Endpoint**: `PATCH /api/platform/my/tenants/{id}/`
-- **Content-Type**: `application/json` or `multipart/form-data`
-- **Payload Fields**:
-  - `name`: Organization name
-  - `contact_email`, `contact_phone`
-  - `timezone` (e.g., `"Asia/Kolkata"`)
-  - `default_currency` (e.g., `"INR"`)
-  - `logo`: Image file upload (multipart)
-- **Response `200 OK`**: Updated profile.
+- **Endpoint**: `GET /api/platform/my/tenants/` — Read the selected tenant profile.
+- **Endpoint**: `PATCH /api/platform/my/tenants/` — Update the selected tenant profile (JSON or multipart; supports logo upload).
+- **Response `200 OK`**: The tenant profile.
 
-### 7.3 Activate Provisioned Workspace
-- **Endpoint**: `POST /api/platform/my/tenants/{id}/activate/`
-- **Response `200 OK`**: Transitions status from `provisioning` to `active`.
-
----
 
 ## 8. Plans & Subscriptions
 
@@ -671,7 +660,7 @@ Tenants assign permission groups and direct model permissions directly on the Us
 
 ## 12. User Settings
 
-The settings panel has three scopes. Platform Super Users use the personal settings routes below in the public schema and manage any workspace with `/api/platform/tenants/{id}/` (platform admin only). A tenant owner manages their organization profile and branding through `/api/platform/my/tenants/{id}/` (owner only; public schema). Each tenant user manages their own profile and personal preferences through the same `/api/settings/*` routes while authenticated in that tenant schema. Personal preference records are isolated per schema and per user; organization profile changes do not modify individual user preferences.
+The settings panel has three scopes. Platform Super Users use the personal settings routes below in the public schema and manage any workspace with `/api/platform/tenants/{id}/` (platform admin only). A Tenant Admin manages the selected workspace profile through `/api/platform/my/tenants/` using `X-Tenant: <slug>`. Each tenant user manages their own profile and personal preferences through the same `/api/settings/*` routes while authenticated in that tenant schema. Personal preference records are isolated per schema and per user; organization profile changes do not modify individual user preferences.
 
 All personal settings routes require `Authorization: Bearer <token>` and operate on the authenticated user in the active schema. `GET/PATCH /api/settings/profile/` reads or updates trimmed `first_name` and `last_name` (30 characters maximum); email is read-only here. `POST /api/settings/email/change/` accepts `{ "email": "new@example.com" }` and emails a one-time token. `POST /api/settings/email/verify/` accepts `{ "token": "..." }`; only successful verification changes the address and marks it verified. Tokens expire after 30 minutes and cannot be reused. `POST /api/settings/email/resend-verification/` resends for the current pending address. These mail endpoints are limited to five requests per hour per authenticated user.
 

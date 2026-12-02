@@ -191,8 +191,8 @@ flowchart TD
     end
     
     L --> M[Tenant Status: 'provisioning']
-    M --> N[Tenant Owner Completes Profile via /api/platform/my/tenants/]
-    N -->|POST .../activate/| O[Tenant Status: 'active' - Workspace Live]
+    M --> N[Tenant Admin Reads or Updates Profile via /api/platform/my/tenants/ (X-Tenant)]
+    N --> O[Workspace Available to Tenant Admin]
 ```
 
 ---

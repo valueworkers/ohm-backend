@@ -33,3 +33,22 @@ class IsPlatformAdmin(BasePermission):
             or is_root_user(user)
         )
 
+
+
+class IsTenantWorkspaceAdmin(BasePermission):
+    """Require a Tenant Admin in the tenant selected for this request."""
+
+    message = "Tenant Admin access is required for the selected workspace."
+
+    def has_permission(self, request, view):
+        user = request.user
+        tenant = getattr(request, "tenant", None)
+        if user.is_superuser:
+            return True
+        if not (user and user.is_authenticated and tenant):
+            return False
+        if connection.schema_name == get_public_schema_name():
+            return False
+        if connection.schema_name != tenant.schema_name:
+            return False
+        return user.groups.filter(name__in=["TENANT_ADMIN", "Tenant Admin"]).exists()

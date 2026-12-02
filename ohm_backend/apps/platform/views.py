@@ -16,7 +16,7 @@ from django.utils.dateparse import parse_date
 from django.urls import reverse
 from django_filters.rest_framework import DjangoFilterBackend
 from django_tenants.utils import get_public_schema_name, schema_context
-from rest_framework import mixins, status, viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -52,7 +52,7 @@ from .serializers import (
 )
 from .tasks import provision_tenant_task
 from .services import send_quote, revise_quote, respond_to_quote, recalculate
-from .permissions import IsPlatformAdmin
+from .permissions import IsPlatformAdmin, IsTenantWorkspaceAdmin
 
 
 SUPPLY_LABELS = {
@@ -398,48 +398,31 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
 # Tenant owner: complete the profile, then activate
 # --------------------------------------------------------------------------
 
-class MyTenantViewSet(
-    mixins.RetrieveModelMixin,
-    mixins.UpdateModelMixin,
-    viewsets.GenericViewSet,
-):
-    """Tenants the caller requested. PATCH edits the profile; POST activate goes live."""
+class MyTenantView(APIView):
+    """Read or update the tenant selected by X-Tenant; no tenant ID is accepted."""
 
-    serializer_class = TenantProfileSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsTenantWorkspaceAdmin]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
-    http_method_names = ["get", "patch", "post", "head", "options"]
-    pagination_class = None
 
-    def get_queryset(self):
-        return (
-            Tenant.objects.filter(owners=self.request.user)
-            .exclude(schema_name="public")
-            .prefetch_related("domains")
-            .order_by("-created_at")
-        )
+    def _serialize(self, request, tenant):
+        with schema_context(get_public_schema_name()):
+            return TenantProfileSerializer(tenant, context={"request": request}).data
 
-    def perform_update(self, serializer):
-        if serializer.instance.status == Tenant.Status.SUSPENDED:
-            raise PermissionDenied("This tenant is suspended. Contact support.")
-        serializer.save()
+    def get(self, request):
+        return Response(self._serialize(request, request.tenant))
 
-    @action(detail=True, methods=["post"])
-    def activate(self, request, pk=None):
-        pk = self.get_object().pk
-        with transaction.atomic():
-            tenant = Tenant.objects.select_for_update().get(pk=pk)
-            if tenant.status != Tenant.Status.PROVISIONING:
-                raise ValidationError({"status": f"Tenant is {tenant.status}; only a newly provisioned tenant can be activated."})
-            missing = [
-                f for f in ("name", "contact_emails", "contact_phones", "timezone", "default_currency")
-                if not getattr(tenant, f)
-            ]
-            if missing:
-                raise ValidationError({f: "Required before activation." for f in missing})
-            tenant.status = Tenant.Status.ACTIVE
-            tenant.save(update_fields=["status"])
-        return Response(self.get_serializer(tenant).data)
+    def patch(self, request):
+        tenant = request.tenant
+        with schema_context(get_public_schema_name()):
+            tenant.refresh_from_db()
+            if tenant.status == Tenant.Status.SUSPENDED:
+                raise PermissionDenied("This tenant is suspended. Contact support.")
+            serializer = TenantProfileSerializer(
+                tenant, data=request.data, partial=True, context={"request": request}
+            )
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+        return Response(self._serialize(request, tenant))
 
 
 class QuoteViewSet(viewsets.ModelViewSet):

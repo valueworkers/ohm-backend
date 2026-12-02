@@ -122,7 +122,7 @@ OHM exposes a unified API host (e.g. `api.ohm.com` in production or `api.ohm.loc
 | :--- | :--- | :--- | :--- |
 | **Super Admin** | `public` | Email/Phone + Password or OTP (`/api/auth/login/` without `X-Tenant`) | Full platform authority, manages roles and permissions across schemas, reviews onboarding requests, manages tenant lifecycles, provisions workspaces, manages subscription plans and features. |
 | **Platform Staff / Root User** | `public` | Email/Phone + Password or OTP | Operational staff managing roles and permissions, reviewing submissions, managing onboarding applications, and viewing platform tenants. Has default permissions across `tenants`, `platform`, and `accounts`. |
-| **Tenant Admin (Owner/Co-owner)** | Tenant schema (`public` mirror) | Email/Phone + Password or OTP (`/api/auth/login/` with `X-Tenant`) | Workspace administration: manages workspace users, invites co-owners, configures custom roles, manages role assignments, completes organization profile, and activates workspace. |
+| **Tenant Admin (Owner/Co-owner)** | Tenant schema (`public` mirror) | Email/Phone + Password or OTP (`/api/auth/login/` with `X-Tenant`) | Workspace administration: manages workspace users, invites co-owners, configures custom roles, manages role assignments, manages the organization profile for the selected workspace. |
 | **Operational Staff / Sub-roles** | Tenant schema | Email/Phone + Password or OTP (`/api/auth/login/` with `X-Tenant`) | Healthcare workspace staff assigned to specific operational roles (`OPS_MANAGER`, `VENUE_ADMIN`, `SERVICE_ADMIN`, `RESOURCE_ADMIN`, `STAFF`) with granular or object-scoped access. |
 | **Customer / User** | Tenant schema | Email/Phone + Password or OTP (`/api/auth/login/` with `X-Tenant`) | Healthcare consumer / patient. Self-registers via `POST /api/auth/registrations/`. Has permissions on booking, wallet, and profile. |
 
@@ -264,11 +264,11 @@ All endpoints are hosted on the unified API host (`api.ohm.com`).
 - `GET/PATCH /api/platform/tenants/{id}/permissions/` — Inspect or update tenant module feature flags (`enabled_modules`).
 - `GET/POST/DELETE /api/platform/tenants/{id}/object-permissions/` — Inspect, grant, or revoke object-level role assignments within that tenant schema.
 
-### 7. Tenant Owner Workspace Portal
-*Requires authenticated tenant owner (`IsAuthenticated`).*
-- `GET /api/platform/my/tenants/{id}/` — Retrieve owned tenant details.
-- `PATCH /api/platform/my/tenants/{id}/` — Update organization profile (supports JSON & multipart logo upload).
-- `POST /api/platform/my/tenants/{id}/activate/` — Transition provisioned workspace to active state.
+### 7. Tenant Workspace Profile
+*Requires an authenticated Tenant Admin in the workspace selected by `X-Tenant: <tenant-slug>`.*
+- `GET /api/platform/my/tenants/` — Read the active tenant profile.
+- `PATCH /api/platform/my/tenants/` — Update the active tenant profile (supports JSON & multipart logo upload).
+
 
 ### 8. Plans & Subscriptions
 *Public viewing for active plans; Platform Admin CRUD.*
