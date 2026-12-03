@@ -120,21 +120,35 @@ class UnifiedLoginView(APIView):
         user.last_login = timezone.now()
         user.save(update_fields=["last_login"])
 
-        schema_name = connection.schema_name
+        current_schema = connection.schema_name
+        tenant_schema = current_schema if is_tenant_schema else None
+        if tenant_schema is None:
+            # Tenant ownership is stored in the public schema, including for
+            # users who are currently logging into the public control plane.
+            with schema_context(get_public_schema_name()):
+                from apps.platform.models import Tenant
+
+                tenant_schema = (
+                    Tenant.objects.filter(owners__pk=user.pk)
+                    .order_by("schema_name")
+                    .values_list("schema_name", flat=True)
+                    .first()
+                )
         session = UserSession.objects.create(
             user=user,
             user_agent=request.META.get("HTTP_USER_AGENT", "")[:512],
             ip_address=request.META.get("REMOTE_ADDR") or None,
         )
         refresh = RefreshToken.for_user(user)
-        refresh["schema"] = schema_name
+        refresh["schema"] = current_schema
         refresh["sid"] = str(session.pk)
         session.refresh_jti = refresh["jti"]
         session.save(update_fields=["refresh_jti"])
         return Response(
             {
                 "message": "Login successful!",
-                "schema_name": schema_name,
+                "current_schema": current_schema,
+                "tenant_schema": tenant_schema,
                 "user": MedicareUserSerializer(user, context={"request": request}).data,
                 "tokens": {"refresh": str(refresh), "access": str(refresh.access_token)},
             },

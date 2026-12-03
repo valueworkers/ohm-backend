@@ -458,7 +458,7 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
             HTTP_X_TENANT=self.tenant.schema_name,
         )
         self.assertEqual(res.status_code, 200, res.data)
-        self.assertEqual(res.data["schema_name"], self.tenant.schema_name)
+        self.assertEqual(res.data["current_schema"], self.tenant.schema_name)
         self.assertIn("tokens", res.data)
         access_token = res.data["tokens"]["access"]
         self.assertTrue(bool(access_token))
@@ -501,7 +501,7 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
             format="json",
         )
         self.assertEqual(login_res.status_code, 200)
-        self.assertEqual(login_res.data["schema_name"], self.public_schema)
+        self.assertEqual(login_res.data["current_schema"], self.public_schema)
         public_token = login_res.data["tokens"]["access"]
 
         # Superuser accesses tenant workspace API with their public token and X-Tenant header
@@ -577,7 +577,7 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
             HTTP_X_TENANT=self.tenant.schema_name,
         )
         self.assertEqual(res.status_code, 200, res.data)
-        self.assertEqual(res.data["schema_name"], self.tenant.schema_name)
+        self.assertEqual(res.data["current_schema"], self.tenant.schema_name)
         self.assertIn("tokens", res.data)
         access_token = res.data["tokens"]["access"]
 
@@ -603,7 +603,7 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
             format="json",
         )
         self.assertEqual(login_res.status_code, 200)
-        self.assertEqual(login_res.data["schema_name"], self.public_schema)
+        self.assertEqual(login_res.data["current_schema"], self.public_schema)
         public_token = login_res.data["tokens"]["access"]
 
         tenant_api_res = self.client.get(
