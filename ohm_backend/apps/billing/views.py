@@ -5,16 +5,22 @@ API views for the billing, quotation, order, and invoice domain.
 """
 
 from decimal import Decimal
-from django.db.models import CharField, Count, DateTimeField, IntegerField, Max, Min
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import CharField, Count, DateTimeField, IntegerField, Max, Min, Prefetch
 from django.db.models.functions import Cast, Coalesce
-from rest_framework import permissions, status, viewsets
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from .constants import PAYMENT_METHOD_NORMALIZE
+from .constants import BookingEntity, BookingStatus, PAYMENT_METHOD_NORMALIZE
 
 from .models import (
+    ContactBooking,
     Invoice,
     Location,
     Package,
@@ -22,19 +28,31 @@ from .models import (
     PatientDocument,
     PatientDocumentFile,
     Payment,
+    PrimaryOrder,
     Quote,
     QuoteTaxSettings,
+    SecondaryOrder,
+    TernaryOrder,
 )
 from .serializers import (
     InvoiceSerializer,
+    ContactBookingSerializer,
     LocationSerializer,
+    MonthAvailabilityRequestSerializer,
+    MonthAvailabilityResponseSerializer,
     PackageSerializer,
     PatientSerializer,
     PatientDocumentSerializer,
     PaymentSerializer,
+    PrimaryOrderCreateSerializer,
+    PrimaryOrderSerializer,
+    PrimaryOrderUpdateSerializer,
     QuoteSerializer,
     QuoteTaxSettingsSerializer,
     SendEmailSerializer,
+    SecondaryOrderSerializer,
+    TernaryOrderCreateSerializer,
+    TernaryOrderSerializer,
 )
 from .filters import PatientFilter
 from .services import (
@@ -48,6 +66,7 @@ from .services import (
     send_quote,
     void_invoice,
 )
+from .utils import DateParser, MonthAvailabilityChecker, SecondaryOrderHelper
 
 
 # ---------------------------------------------------------------------------
@@ -61,6 +80,16 @@ class LocationViewSet(viewsets.ModelViewSet):
     serializer_class = LocationSerializer
     filterset_fields = ("user", "location_type", "city", "state")
     search_fields = ("building_name", "address_line1", "locality", "city", "state", "postal_code")
+
+
+class ContactBookingViewSet(viewsets.ModelViewSet):
+    queryset = ContactBooking.objects.select_related(
+        "patient", "booked_by", "service"
+    )
+    serializer_class = ContactBookingSerializer
+
+    def perform_create(self, serializer):
+        serializer.save(booked_by=self.request.user)
 
 
 class PackageViewSet(viewsets.ModelViewSet):
@@ -205,6 +234,253 @@ class PatientViewSet(viewsets.ModelViewSet):
             for patient in queryset
         ]
         return Response(data, status=status.HTTP_200_OK)
+
+
+class PrimaryOrderViewSet(viewsets.ModelViewSet):
+    """Manage patient bookings and their nested billing periods."""
+
+    search_fields = ("order_id", "patient__patient_id", "patient__first_name", "patient__last_name", "patient__phone")
+    filterset_fields = ("patient", "booking_type", "booking_entity", "status")
+    ordering_fields = ("created_at", "start_datetime", "end_datetime", "status", "total_bill")
+    ordering = ("-created_at",)
+
+    def _base_queryset(self):
+        return PrimaryOrder.objects.select_related("patient", "user").prefetch_related(
+            Prefetch("secondary_orders", queryset=SecondaryOrder.objects.select_related(
+                "package", "venue", "service"
+            ).prefetch_related("ternary_orders__package", "ternary_orders__service", "ternary_orders__venue"))
+        )
+
+    def get_queryset(self):
+        qs = self._base_queryset()
+        user = self.request.user
+        if getattr(user, "is_customer", False):
+            qs = qs.filter(user=user)
+        params = self.request.query_params
+        if params.get("start_date"):
+            qs = qs.filter(start_datetime__gte=params["start_date"])
+        if params.get("end_date"):
+            qs = qs.filter(end_datetime__lte=params["end_date"])
+        now = timezone.now()
+        if params.get("upcoming"):
+            qs = qs.filter(start_datetime__gt=now)
+        if params.get("ongoing"):
+            qs = qs.filter(start_datetime__lte=now, end_datetime__gte=now)
+        if params.get("past_order"):
+            qs = qs.filter(end_datetime__lt=now)
+        return qs
+
+    def get_serializer_class(self):
+        if self.action == "create":
+            return PrimaryOrderCreateSerializer
+        if self.action in ("update", "partial_update"):
+            return PrimaryOrderUpdateSerializer
+        return PrimaryOrderSerializer
+
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        serializer = PrimaryOrderCreateSerializer(data=request.data, context=self.get_serializer_context())
+        serializer.is_valid(raise_exception=True)
+        data = dict(serializer.validated_data)
+        package = data.pop("package")
+        venue = data.pop("venue", None)
+        service = data.pop("service", None)
+        client_address = data.pop("client_address", None)
+        raw_dates = data.get("raw_dates")
+        try:
+            parsed_dates = DateParser.parse_dates(package.period, raw_dates) if raw_dates else None
+        except ValidationError as exc:
+            raise serializers.ValidationError(getattr(exc, "message_dict", exc.messages)) from exc
+        if parsed_dates is not None:
+            data["start_datetime"], data["end_datetime"] = DateParser.extract_datetime_bounds(package.period, parsed_dates)
+        if data.get("start_datetime") and data.get("end_datetime") and data["start_datetime"] >= data["end_datetime"]:
+            raise serializers.ValidationError({"end_datetime": "End datetime must be after start datetime."})
+        data["booking_entity"] = BookingEntity.VENUE if venue else BookingEntity.SERVICE
+        data["status"] = BookingStatus.LOBBY
+        order = PrimaryOrder.objects.create(user=request.user, **data)
+        patient = order.patient
+        if not patient.is_registration_fees_paid and package.registration_fees > 0:
+            SecondaryOrder.objects.create(
+                primary_order=order, package=package, venue=venue, service=service,
+                client_address=client_address, booking_type=package.package_type,
+                start_datetime=order.start_datetime, end_datetime=order.start_datetime,
+                subtotal=package.registration_fees, is_registration_fee=True, status=BookingStatus.LOBBY,
+            )
+        if parsed_dates is not None:
+            order.generate_secondary_from_random_dates(
+                parsed_dates, package=package, service=service, venue=venue,
+                client_address=client_address, booking_type=package.package_type,
+                secondary_status=BookingStatus.LOBBY,
+            )
+        else:
+            order.generate_secondary_full_range_dates(
+                package=package, service=service, venue=venue,
+                client_address=client_address, booking_type=package.package_type,
+                secondary_status=BookingStatus.LOBBY,
+            )
+        order = self._base_queryset().get(pk=order.pk)
+        return Response(PrimaryOrderSerializer(order, context=self.get_serializer_context()).data, status=status.HTTP_201_CREATED)
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        order = self.get_object()
+        serializer = PrimaryOrderUpdateSerializer(order, data=request.data, partial=kwargs.pop("partial", False), context=self.get_serializer_context())
+        serializer.is_valid(raise_exception=True)
+        data = dict(serializer.validated_data)
+        package = data.pop("package", None)
+        venue = data.pop("venue", None)
+        service = data.pop("service", None)
+        client_address = data.pop("client_address", None)
+        raw_dates = data.get("raw_dates", order.raw_dates)
+        for key, value in data.items():
+            setattr(order, key, value)
+        if order.start_datetime and order.end_datetime and order.start_datetime >= order.end_datetime:
+            raise serializers.ValidationError({"end_datetime": "End datetime must be after start datetime."})
+        order.save()
+        latest = order.secondary_orders.filter(is_registration_fee=False).order_by("-end_datetime").first()
+        package = package or (latest.package if latest else None)
+        if package:
+            venue = venue if venue is not None else (latest.venue if latest else None)
+            service = service if service is not None else (latest.service if latest else None)
+            client_address = client_address if client_address is not None else (latest.client_address if latest else None)
+            parsed = DateParser.parse_dates(package.period, raw_dates) if raw_dates else None
+            if parsed is not None:
+                order.generate_secondary_from_random_dates(parsed, package=package, service=service, venue=venue, client_address=client_address, booking_type=package.package_type, prune=True)
+            else:
+                order.generate_secondary_full_range_dates(package=package, service=service, venue=venue, client_address=client_address, booking_type=package.package_type, prune=True)
+        order = self._base_queryset().get(pk=order.pk)
+        return Response(PrimaryOrderSerializer(order, context=self.get_serializer_context()).data)
+
+    @action(detail=False, methods=("get",))
+    def by_venue(self, request):
+        return Response(PrimaryOrderSerializer(self.filter_queryset(self.get_queryset().filter(booking_entity=BookingEntity.VENUE)), many=True, context=self.get_serializer_context()).data)
+
+    @action(detail=False, methods=("get",))
+    def by_service(self, request):
+        return Response(PrimaryOrderSerializer(self.filter_queryset(self.get_queryset().filter(booking_entity=BookingEntity.SERVICE)), many=True, context=self.get_serializer_context()).data)
+
+    @action(detail=True, methods=("get",))
+    def order_info(self, request, pk=None):
+        return Response(PrimaryOrderSerializer(self.get_object(), context=self.get_serializer_context()).data)
+
+    @action(detail=True, methods=("patch",))
+    @transaction.atomic
+    def change_status(self, request, pk=None):
+        order = self.get_object()
+        new_status = request.data.get("status")
+        if new_status not in BookingStatus.values:
+            return Response({"status": "A valid status is required."}, status=status.HTTP_400_BAD_REQUEST)
+        secondary_id = request.data.get("secondary_order_id")
+        ternary_id = request.data.get("ternary_order_id")
+        target = order
+        if secondary_id:
+            target = get_object_or_404(SecondaryOrder, pk=secondary_id, primary_order=order)
+        if ternary_id:
+            target = get_object_or_404(TernaryOrder, pk=ternary_id, secondary_order__primary_order=order)
+        target.status = new_status
+        target.status_locked = True
+        target.save(update_fields=("status", "status_locked"))
+        SecondaryOrderHelper.cascade_status_change(order, new_status, specific_secondary_id=secondary_id, specific_ternary_id=ternary_id)
+        return Response({"order_id": target.pk, "new_status": new_status})
+
+    @action(detail=True, methods=("post",), url_path="create-ternary-service")
+    @transaction.atomic
+    def add_ternary_service(self, request, pk=None):
+        order = self.get_object()
+        create_serializer = TernaryOrderCreateSerializer(data=request.data, context=self.get_serializer_context())
+        create_serializer.is_valid(raise_exception=True)
+        values = create_serializer.validated_data
+        try:
+            secondary = SecondaryOrderHelper.get_matching_secondary_order(order, values["start_datetime"], values["end_datetime"])
+        except SecondaryOrder.DoesNotExist as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        create_serializer.context["secondary_order"] = secondary
+        create_serializer.validate(values)
+        ternary = create_serializer.save(secondary_order=secondary)
+        secondary.recalculate_subtotal()
+        return Response(TernaryOrderSerializer(ternary, context=self.get_serializer_context()).data, status=status.HTTP_201_CREATED)
+
+
+class SecondaryOrderViewSet(viewsets.ModelViewSet):
+    """Manage individual billing periods and their service line items."""
+
+    serializer_class = SecondaryOrderSerializer
+    filterset_fields = ("primary_order", "status", "start_datetime", "end_datetime", "is_registration_fee")
+    search_fields = ("order_id", "primary_order__order_id", "primary_order__patient__first_name", "primary_order__patient__last_name")
+    ordering_fields = ("start_datetime", "end_datetime", "status", "subtotal", "created_at")
+
+    def get_queryset(self):
+        qs = SecondaryOrder.objects.select_related("primary_order__patient", "primary_order__user", "package", "venue", "service").prefetch_related("ternary_orders__package", "ternary_orders__venue", "ternary_orders__service")
+        if getattr(self.request.user, "is_customer", False):
+            qs = qs.filter(primary_order__user=self.request.user)
+        params = self.request.query_params
+        if params.get("from"):
+            qs = qs.filter(end_datetime__gte=params["from"])
+        if params.get("to"):
+            qs = qs.filter(start_datetime__lte=params["to"])
+        return qs
+
+    def perform_create(self, serializer):
+        obj = serializer.save()
+        if obj.primary_order_id:
+            obj.primary_order.refresh_from_secondaries(sync_dates=True)
+
+    def perform_update(self, serializer):
+        obj = serializer.save()
+        if obj.primary_order_id:
+            obj.primary_order.refresh_from_secondaries(sync_dates=True)
+
+    def perform_destroy(self, instance):
+        if instance.is_registration_fee:
+            raise serializers.ValidationError("Registration-fee rows cannot be deleted.")
+        if instance.ternary_orders.exists():
+            raise serializers.ValidationError("Move or remove service line items before deleting this period.")
+        primary = instance.primary_order
+        instance.delete()
+        if primary:
+            primary.refresh_from_secondaries(sync_dates=True)
+
+
+class PatientMonthAvailabilityView(APIView):
+    def get(self, request, *args, **kwargs):
+        return self._handle(request.query_params)
+
+    def post(self, request, *args, **kwargs):
+        return self._handle(request.data)
+
+    def _handle(self, data):
+        serializer = MonthAvailabilityRequestSerializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        values = serializer.validated_data
+        get_object_or_404(Patient, pk=values["patient_id"])
+        result = MonthAvailabilityChecker(
+            patient_id=values["patient_id"], month=values["month"], year=values["year"],
+            exclude_order_id=values.get("exclude_order_id"),
+        ).check()
+        return Response(MonthAvailabilityResponseSerializer(result).data)
+
+
+class LobbyOrderViewSet(PrimaryOrderViewSet):
+    """Bookings with periods awaiting approval or on hold."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(secondary_orders__status__in=(BookingStatus.LOBBY, BookingStatus.HOLD)).distinct()
+
+    @action(detail=True, methods=("post",), url_path="bulk-action")
+    @transaction.atomic
+    def bulk_action(self, request, pk=None):
+        order = self.get_object()
+        ids = request.data.get("ids", [])
+        action_name = request.data.get("action")
+        choices = {"APPROVE": BookingStatus.BOOKED, "REJECT": BookingStatus.CANCELLED, "HOLD": BookingStatus.HOLD}
+        if action_name not in choices or not isinstance(ids, list) or not ids:
+            return Response({"detail": "Provide ids and a valid action (APPROVE, REJECT, HOLD)."}, status=status.HTTP_400_BAD_REQUEST)
+        rows = order.secondary_orders.filter(pk__in=ids).exclude(is_registration_fee=True)
+        if not rows.exists():
+            return Response({"detail": "No matching secondary orders found."}, status=status.HTTP_404_NOT_FOUND)
+        rows.update(status=choices[action_name], status_locked=True, updated_at=timezone.now())
+        order.refresh_from_secondaries()
+        return Response(PrimaryOrderSerializer(order, context=self.get_serializer_context()).data)
 
 
 class QuoteTaxSettingsViewSet(viewsets.ModelViewSet):

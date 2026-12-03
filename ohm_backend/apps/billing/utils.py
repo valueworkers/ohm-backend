@@ -192,7 +192,7 @@ class MonthAvailabilityChecker:
                     "status": t.status,
                     "service_name": t.service.name if t.service else "—",
                     "package_name": t.package.name if t.package else "—",
-                    "venue_name": t.venue.name if t.venue else "—",
+                    "venue_name": t.venue.name if t.venue else None,
                 }
                 for t in sec.ternary_orders.all()
             ]
@@ -203,11 +203,10 @@ class MonthAvailabilityChecker:
                 "start_datetime": sec.start_datetime,
                 "end_datetime": sec.end_datetime,
                 "status": sec.status,
-                "service_id": po.service_id,
-                "service_name": po.service.name if po.service else "—",
-                "package_name": po.package.name if po.package else "—",
+                "service_name": sec.service.name if sec.service else None,
+                "package_name": sec.package.name if sec.package else None,
                 "primary_order_id": po.order_id,
-                "booking_type": po.booking_type,
+                "booking_type": sec.booking_type,
                 "ternary_orders": ternary_orders,
             }
 
@@ -270,9 +269,9 @@ class MonthAvailabilityChecker:
             .exclude(status=BookingStatus.CANCELLED)
             .select_related(
                 "primary_order",
-                "primary_order__service",
-                "primary_order__package",
-                "primary_order__venue",
+                "service",
+                "package",
+                "venue",
             )
             .prefetch_related(active_ternaries)
             .order_by("start_datetime")

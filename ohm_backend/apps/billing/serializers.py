@@ -4,9 +4,13 @@ apps/billing/serializers.py
 DRF serializers for all billing, quotation, order, and invoice models.
 """
 
-from rest_framework import serializers
+import datetime
 
-from .constants import PAYMENT_METHOD_NORMALIZE, QuoteLineKind, Uom
+from django.utils import timezone
+from rest_framework import serializers
+from apps.catalog.models import Service, Venue
+
+from .constants import BookingType, PAYMENT_METHOD_NORMALIZE, QuoteLineKind, Uom
 from .models import (
     ContactBooking,
     Invoice,
@@ -32,15 +36,35 @@ from .models import (
 # ---------------------------------------------------------------------------
 
 class LocationSerializer(serializers.ModelSerializer):
+    full_address = serializers.SerializerMethodField(read_only=True)
+    user_name = serializers.SerializerMethodField(read_only=True)
+
     class Meta:
         model = Location
         fields = "__all__"
 
+    def get_full_address(self, obj):
+        return obj.full_address()
+
+    def get_user_name(self, obj):
+        return obj.user.get_full_name() if obj.user_id else None
+
 
 class PackageSerializer(serializers.ModelSerializer):
+    owner_name = serializers.CharField(source="owner.get_full_name", read_only=True)
+    belongs_to_type = serializers.CharField(source="content_type.model", read_only=True, allow_null=True)
+
     class Meta:
         model = Package
         fields = "__all__"
+
+
+class PatientMiniSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source="get_full_name", read_only=True)
+
+    class Meta:
+        model = Patient
+        fields = ("id", "patient_id", "name", "email", "phone", "age", "emergency_contact", "emergency_phone")
 
 
 class PatientDocumentFileSerializer(serializers.ModelSerializer):
@@ -89,16 +113,60 @@ class ContactBookingSerializer(serializers.ModelSerializer):
             validated_data["booked_by"] = request.user
         return super().create(validated_data)
 
+    def validate(self, attrs):
+        start = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if start and end and start > end:
+            raise serializers.ValidationError({"end_date": "End date must be on or after start date."})
+        return attrs
+
 
 # ---------------------------------------------------------------------------
 # Order Serializers
 # ---------------------------------------------------------------------------
 
 class TernaryOrderSerializer(serializers.ModelSerializer):
+    venue_name = serializers.CharField(source="venue.name", read_only=True, allow_null=True)
+    service_name = serializers.CharField(source="service.name", read_only=True, allow_null=True)
+    package_name = serializers.CharField(source="package.name", read_only=True, allow_null=True)
+
     class Meta:
         model = TernaryOrder
         fields = "__all__"
-        read_only_fields = ("order_id", "subtotal", "booking_type")
+        read_only_fields = ("order_id", "subtotal", "booking_type", "booking_entity", "status")
+
+
+class TernaryOrderCreateSerializer(serializers.ModelSerializer):
+    """Create a service line under a secondary booking period."""
+
+    class Meta:
+        model = TernaryOrder
+        fields = (
+            "venue", "service", "package", "client_address", "start_datetime",
+            "end_datetime", "discount_amount", "premium_amount",
+        )
+        extra_kwargs = {"venue": {"required": False}, "service": {"required": False},
+                        "client_address": {"required": False}}
+
+    def validate(self, attrs):
+        start = attrs.get("start_datetime")
+        end = attrs.get("end_datetime")
+        if start and end and start >= end:
+            raise serializers.ValidationError({"end_datetime": "End datetime must be after start datetime."})
+        package = attrs.get("package")
+        booking_type = package.package_type if package else None
+        venue = attrs.get("venue")
+        address = attrs.get("client_address")
+        if booking_type == BookingType.IN_HOUSE and not venue:
+            raise serializers.ValidationError({"venue": "Venue is required for IN_HOUSE packages."})
+        if booking_type == BookingType.OPD and not venue and not address:
+            raise serializers.ValidationError("Either venue or client address is required for OPD packages.")
+        if booking_type == BookingType.CLIENT_SIDE and not address:
+            raise serializers.ValidationError({"client_address": "Client address is required for CLIENT_SIDE packages."})
+        secondary = self.context.get("secondary_order")
+        if secondary and start and end and (start < secondary.start_datetime or end > secondary.end_datetime):
+            raise serializers.ValidationError({"start_datetime": "Service dates must fall within the secondary order range."})
+        return attrs
 
 
 class SecondaryOrderSerializer(serializers.ModelSerializer):
@@ -106,6 +174,9 @@ class SecondaryOrderSerializer(serializers.ModelSerializer):
     booking_service = serializers.ReadOnlyField()
     booking_package = serializers.ReadOnlyField()
     booking_venue = serializers.ReadOnlyField()
+    service_name = serializers.CharField(source="service.name", read_only=True, allow_null=True)
+    package_name = serializers.CharField(source="package.name", read_only=True, allow_null=True)
+    venue_name = serializers.CharField(source="venue.name", read_only=True, allow_null=True)
 
     class Meta:
         model = SecondaryOrder
@@ -115,11 +186,113 @@ class SecondaryOrderSerializer(serializers.ModelSerializer):
 
 class PrimaryOrderSerializer(serializers.ModelSerializer):
     secondary_orders = SecondaryOrderSerializer(many=True, read_only=True)
+    user_email = serializers.EmailField(source="user.email", read_only=True)
+    secondary_orders_count = serializers.SerializerMethodField()
+
+    def get_secondary_orders_count(self, obj):
+        return obj.secondary_orders.count()
 
     class Meta:
         model = PrimaryOrder
         fields = "__all__"
         read_only_fields = ("order_id", "total_bill", "booking_type")
+
+
+class PrimaryOrderCreateSerializer(serializers.ModelSerializer):
+    """Write serializer for creating the top-level patient booking."""
+
+    package = serializers.PrimaryKeyRelatedField(queryset=Package.objects.all(), write_only=True)
+    venue = serializers.PrimaryKeyRelatedField(queryset=Venue.objects.all(), required=False, allow_null=True, write_only=True)
+    service = serializers.PrimaryKeyRelatedField(queryset=Service.objects.all(), required=False, allow_null=True, write_only=True)
+    client_address = serializers.JSONField(required=False, allow_null=True, write_only=True)
+
+    class Meta:
+        model = PrimaryOrder
+        fields = (
+            "patient", "package", "venue", "service", "client_address", "notes", "start_datetime", "end_datetime", "raw_dates",
+            "discount_amount", "premium_amount", "booking_type", "auto_continue",
+        )
+        extra_kwargs = {"start_datetime": {"required": False, "allow_null": True},
+                        "end_datetime": {"required": False, "allow_null": True},
+                        "raw_dates": {"required": False, "allow_null": True}}
+
+    def validate(self, attrs):
+        start = attrs.get("start_datetime")
+        end = attrs.get("end_datetime")
+        if not attrs.get("raw_dates") and (not start or not end):
+            raise serializers.ValidationError("Provide raw_dates or both start_datetime and end_datetime.")
+        if start and end and start >= end:
+            raise serializers.ValidationError({"end_datetime": "End datetime must be after start datetime."})
+        return attrs
+
+
+class PrimaryOrderUpdateSerializer(PrimaryOrderCreateSerializer):
+    class Meta(PrimaryOrderCreateSerializer.Meta):
+        extra_kwargs = {field: {"required": False} for field in PrimaryOrderCreateSerializer.Meta.fields if field in {"patient", "notes", "start_datetime", "end_datetime", "raw_dates", "discount_amount", "premium_amount", "booking_type", "auto_continue"}}
+
+    package = serializers.PrimaryKeyRelatedField(queryset=Package.objects.all(), write_only=True, required=False)
+
+
+class MonthAvailabilityRequestSerializer(serializers.Serializer):
+    patient_id = serializers.IntegerField(min_value=1)
+    month = serializers.IntegerField(min_value=1, max_value=12)
+    year = serializers.IntegerField(min_value=2000, max_value=2100)
+    exclude_order_id = serializers.IntegerField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        try:
+            first_day = datetime.date(attrs["year"], attrs["month"], 1)
+        except ValueError:
+            raise serializers.ValidationError("Invalid month/year combination.")
+        today = timezone.localdate()
+        if first_day < today.replace(year=today.year - 2):
+            raise serializers.ValidationError("Cannot query availability more than 2 years in the past.")
+        if first_day > today.replace(year=today.year + 5):
+            raise serializers.ValidationError("Cannot query availability more than 5 years in the future.")
+        return attrs
+
+
+class TernaryOrderDetailSerializer(serializers.Serializer):
+    ternary_order_id = serializers.IntegerField()
+    order_id = serializers.CharField()
+    start_datetime = serializers.DateTimeField()
+    end_datetime = serializers.DateTimeField()
+    status = serializers.CharField()
+    service_name = serializers.CharField()
+    package_name = serializers.CharField()
+    venue_name = serializers.CharField(allow_null=True)
+
+
+class BookingDetailSerializer(serializers.Serializer):
+    secondary_order_id = serializers.IntegerField()
+    order_id = serializers.CharField()
+    start_datetime = serializers.DateTimeField()
+    end_datetime = serializers.DateTimeField()
+    status = serializers.CharField()
+    service_name = serializers.CharField(allow_null=True)
+    package_name = serializers.CharField(allow_null=True)
+    primary_order_id = serializers.CharField(allow_null=True)
+    booking_type = serializers.CharField()
+    ternary_orders = TernaryOrderDetailSerializer(many=True)
+
+
+class DayAvailabilitySerializer(serializers.Serializer):
+    date = serializers.DateField()
+    is_available = serializers.BooleanField()
+    is_past = serializers.BooleanField()
+    bookings = BookingDetailSerializer(many=True)
+
+
+class MonthAvailabilityResponseSerializer(serializers.Serializer):
+    patient_id = serializers.IntegerField()
+    month = serializers.IntegerField()
+    year = serializers.IntegerField()
+    month_label = serializers.CharField()
+    total_days = serializers.IntegerField()
+    available_days = serializers.IntegerField()
+    occupied_days = serializers.IntegerField()
+    past_days = serializers.IntegerField()
+    calendar = DayAvailabilitySerializer(many=True)
 
 
 # ---------------------------------------------------------------------------
