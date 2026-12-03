@@ -39,7 +39,16 @@ class TenantJWTAuthentication(JWTAuthentication):
                     except Exception:
                         raise AuthenticationFailed("Token is not valid for this tenant.", code="token_tenant_mismatch")
                     from apps.accounts.permissions import is_root_user, is_superadmin
-                    if not (public_user and (public_user.is_superuser or is_superadmin(public_user) or is_root_user(public_user))):
+                    is_platform_admin = public_user and (
+                        public_user.is_superuser or is_superadmin(public_user) or is_root_user(public_user)
+                    )
+                    request = getattr(self, "_tenant_request", None)
+                    tenant = getattr(request, "tenant", None)
+                    is_tenant_owner = bool(
+                        public_user and tenant and tenant.schema_name == current_schema
+                        and tenant.owners.filter(pk=public_user.pk).exists()
+                    )
+                    if not (is_platform_admin or is_tenant_owner):
                         raise AuthenticationFailed("Token is not valid for this tenant.", code="token_tenant_mismatch")
                     session = UserSession.objects.filter(
                         pk=session_id, user_id=public_user.pk, revoked_at__isnull=True
@@ -49,7 +58,9 @@ class TenantJWTAuthentication(JWTAuthentication):
                     self._touch_session(session)
 
                 from apps.accounts.services import AccountsService
-                return AccountsService.ensure_superuser(public_user)
+                if is_platform_admin:
+                    return AccountsService.ensure_superuser(public_user)
+                return AccountsService.ensure_tenant_admin(public_user, as_superuser=False)
 
             raise AuthenticationFailed("Token is not valid for this tenant.", code="token_tenant_mismatch")
 
@@ -61,6 +72,14 @@ class TenantJWTAuthentication(JWTAuthentication):
             raise AuthenticationFailed("Session has been revoked.", code="session_revoked")
         self._touch_session(session)
         return user
+
+    def authenticate(self, request):
+        # get_user() needs the routed tenant to validate public-schema owner tokens.
+        self._tenant_request = request
+        try:
+            return super().authenticate(request)
+        finally:
+            self._tenant_request = None
 
     @staticmethod
     def _touch_session(session):
