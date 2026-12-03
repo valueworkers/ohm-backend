@@ -143,17 +143,17 @@ class SecondaryOrderHelper:
         secondary_ids = primary_order.secondary_orders.values_list("id", flat=True)
 
         if new_status == BookingStatus.CANCELLED and not specific_secondary_id and not specific_ternary_id:
-            SecondaryOrder.objects.filter(id__in=secondary_ids).update(status=new_status)
-            TernaryOrder.objects.filter(secondary_order_id__in=secondary_ids).update(status=new_status)
+            SecondaryOrder.objects.filter(id__in=secondary_ids).update(status=new_status, status_locked=True)
+            TernaryOrder.objects.filter(secondary_order_id__in=secondary_ids).update(status=new_status, status_locked=True)
         elif specific_ternary_id:
             pass
         elif specific_secondary_id:
             TernaryOrder.objects.filter(
                 secondary_order_id=specific_secondary_id
-            ).update(status=new_status)
+            ).update(status=new_status, status_locked=True)
         else:
-            SecondaryOrder.objects.filter(id__in=secondary_ids).update(status=new_status)
-            TernaryOrder.objects.filter(secondary_order_id__in=secondary_ids).update(status=new_status)
+            SecondaryOrder.objects.filter(id__in=secondary_ids).update(status=new_status, status_locked=True)
+            TernaryOrder.objects.filter(secondary_order_id__in=secondary_ids).update(status=new_status, status_locked=True)
 
 
 class MonthAvailabilityChecker:

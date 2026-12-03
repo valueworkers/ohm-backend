@@ -52,6 +52,7 @@ class BookingStatus(models.TextChoices):
 MANUAL_STATUS_TRANSITIONS: dict[str, list[str]] = {
     BookingStatus.LOBBY: [
         BookingStatus.BOOKED,
+        BookingStatus.HOLD,
         BookingStatus.CANCELLED,
     ],
     BookingStatus.BOOKED: [

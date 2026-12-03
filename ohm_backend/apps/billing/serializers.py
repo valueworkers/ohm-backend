@@ -6,11 +6,12 @@ DRF serializers for all billing, quotation, order, and invoice models.
 
 import datetime
 
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 from apps.catalog.models import Service, Venue
 
-from .constants import BookingType, PAYMENT_METHOD_NORMALIZE, QuoteLineKind, Uom
+from .constants import BookingType, MANUAL_STATUS_TRANSITIONS, PAYMENT_METHOD_NORMALIZE, QuoteLineKind, Uom
 from .models import (
     ContactBooking,
     Invoice,
@@ -149,14 +150,15 @@ class TernaryOrderCreateSerializer(serializers.ModelSerializer):
                         "client_address": {"required": False}}
 
     def validate(self, attrs):
-        start = attrs.get("start_datetime")
-        end = attrs.get("end_datetime")
+        instance = self.instance
+        start = attrs.get("start_datetime", instance.start_datetime if instance else None)
+        end = attrs.get("end_datetime", instance.end_datetime if instance else None)
         if start and end and start >= end:
             raise serializers.ValidationError({"end_datetime": "End datetime must be after start datetime."})
-        package = attrs.get("package")
+        package = attrs.get("package", instance.package if instance else None)
         booking_type = package.package_type if package else None
-        venue = attrs.get("venue")
-        address = attrs.get("client_address")
+        venue = attrs.get("venue", instance.venue if instance else None)
+        address = attrs.get("client_address", instance.client_address if instance else None)
         if booking_type == BookingType.IN_HOUSE and not venue:
             raise serializers.ValidationError({"venue": "Venue is required for IN_HOUSE packages."})
         if booking_type == BookingType.OPD and not venue and not address:
@@ -181,7 +183,64 @@ class SecondaryOrderSerializer(serializers.ModelSerializer):
     class Meta:
         model = SecondaryOrder
         fields = "__all__"
-        read_only_fields = ("order_id", "subtotal")
+        read_only_fields = ("order_id", "subtotal", "is_registration_fee")
+
+    def validate(self, attrs):
+        instance = self.instance
+        primary = attrs.get("primary_order", instance.primary_order if instance else None)
+        if primary is None:
+            raise serializers.ValidationError({"primary_order": "A primary order is required."})
+        if instance and primary.pk != instance.primary_order_id:
+            raise serializers.ValidationError({"primary_order": "A period cannot be moved to another primary order."})
+        if instance and instance.is_registration_fee and ({"start_datetime", "end_datetime"} & attrs.keys()):
+            raise serializers.ValidationError("Registration-fee periods cannot be rescheduled.")
+
+        start = attrs.get("start_datetime", instance.start_datetime if instance else None)
+        end = attrs.get("end_datetime", instance.end_datetime if instance else None)
+        if start and end:
+            if start >= end and not (instance and instance.is_registration_fee):
+                raise serializers.ValidationError({"end_datetime": "End datetime must be after start datetime."})
+            if not (instance and instance.is_registration_fee) and primary.start_datetime and primary.end_datetime:
+                if start < primary.start_datetime or end > primary.end_datetime:
+                    raise serializers.ValidationError({"start_datetime": "The period must fall within its primary order dates."})
+            overlap = SecondaryOrder.objects.filter(
+                primary_order=primary,
+                is_registration_fee=False,
+                start_datetime__lt=end,
+                end_datetime__gt=start,
+            )
+            if instance:
+                overlap = overlap.exclude(pk=instance.pk)
+            if overlap.exists() and not (instance and instance.is_registration_fee):
+                raise serializers.ValidationError("This period overlaps an existing secondary order.")
+
+        new_status = attrs.get("status")
+        old_status = instance.status if instance else None
+        if new_status and old_status and new_status != old_status and new_status not in MANUAL_STATUS_TRANSITIONS.get(old_status, ()):
+            raise serializers.ValidationError({"status": f"Cannot change status from {old_status} to {new_status}."})
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        explicit_status = validated_data.get("status")
+        if explicit_status:
+            validated_data["status_locked"] = True
+        obj = SecondaryOrder(**validated_data)
+        obj.save(skip_auto_status=bool(explicit_status))
+        obj.recalculate_subtotal()
+        return obj
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        explicit_status = validated_data.pop("status", None)
+        for name, value in validated_data.items():
+            setattr(instance, name, value)
+        if explicit_status:
+            instance.status = explicit_status
+            instance.status_locked = True
+        instance.save(skip_auto_status=bool(explicit_status))
+        instance.recalculate_subtotal()
+        return instance
 
 
 class PrimaryOrderSerializer(serializers.ModelSerializer):
@@ -223,6 +282,21 @@ class PrimaryOrderCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Provide raw_dates or both start_datetime and end_datetime.")
         if start and end and start >= end:
             raise serializers.ValidationError({"end_datetime": "End datetime must be after start datetime."})
+        package = attrs.get("package")
+        venue = attrs.get("venue")
+        address = attrs.get("client_address")
+        if self.instance:
+            latest = self.instance.secondary_orders.filter(is_registration_fee=False).order_by("-end_datetime").first()
+            package = package or (latest.package if latest else None)
+            venue = venue if "venue" in attrs else (latest.venue if latest else None)
+            address = address if "client_address" in attrs else (latest.client_address if latest else None)
+        package_type = package.package_type if package else None
+        if package_type == BookingType.IN_HOUSE and not venue:
+            raise serializers.ValidationError({"venue": "Venue is required for IN_HOUSE packages."})
+        if package_type == BookingType.OPD and not venue and not address:
+            raise serializers.ValidationError("Either venue or client address is required for OPD packages.")
+        if package_type == BookingType.CLIENT_SIDE and not address:
+            raise serializers.ValidationError({"client_address": "Client address is required for CLIENT_SIDE packages."})
         return attrs
 
 
