@@ -244,17 +244,72 @@ class SecondaryOrderSerializer(serializers.ModelSerializer):
 
 
 class PrimaryOrderSerializer(serializers.ModelSerializer):
-    secondary_orders = SecondaryOrderSerializer(many=True, read_only=True)
-    user_email = serializers.EmailField(source="user.email", read_only=True)
+    patient = PatientMiniSerializer(read_only=True)
+    user_email = serializers.CharField(source="user.email", read_only=True)
+    venue = serializers.SerializerMethodField()
+    venue_name = serializers.SerializerMethodField()
+    service = serializers.SerializerMethodField()
+    service_name = serializers.SerializerMethodField()
+    package = serializers.SerializerMethodField()
+    package_name = serializers.SerializerMethodField()
+    client_address = serializers.SerializerMethodField()
     secondary_orders_count = serializers.SerializerMethodField()
+
+    def _representative_secondary(self, obj):
+        if not hasattr(obj, "_serializer_representative_secondary"):
+            obj._serializer_representative_secondary = next(
+                (secondary for secondary in obj.secondary_orders.all() if not secondary.is_registration_fee),
+                None,
+            )
+        return obj._serializer_representative_secondary
+
+    def get_venue(self, obj):
+        secondary = self._representative_secondary(obj)
+        return secondary.venue_id if secondary else None
+
+    def get_venue_name(self, obj):
+        secondary = self._representative_secondary(obj)
+        return secondary.venue.name if secondary and secondary.venue_id else None
+
+    def get_service(self, obj):
+        secondary = self._representative_secondary(obj)
+        return secondary.service_id if secondary else None
+
+    def get_service_name(self, obj):
+        secondary = self._representative_secondary(obj)
+        return secondary.service.name if secondary and secondary.service_id else None
+
+    def get_package(self, obj):
+        secondary = self._representative_secondary(obj)
+        return secondary.package_id if secondary else None
+
+    def get_package_name(self, obj):
+        secondary = self._representative_secondary(obj)
+        return secondary.package.name if secondary and secondary.package_id else None
+
+    def get_client_address(self, obj):
+        secondary = self._representative_secondary(obj)
+        return secondary.client_address if secondary else None
 
     def get_secondary_orders_count(self, obj):
         return obj.secondary_orders.count()
 
     class Meta:
         model = PrimaryOrder
-        fields = "__all__"
-        read_only_fields = ("order_id", "total_bill", "booking_type")
+        fields = (
+            "id", "order_id", "booking_entity", "booking_type", "status",
+            "patient", "user", "user_email", "venue", "venue_name",
+            "service", "service_name", "package", "package_name",
+            "client_address", "total_bill", "start_datetime", "end_datetime",
+            "raw_dates", "auto_continue", "discount_amount", "premium_amount",
+            "secondary_orders_count", "created_at", "updated_at",
+        )
+        read_only_fields = (
+            "id", "order_id", "total_bill", "booking_entity", "booking_type",
+            "created_at", "updated_at", "patient", "user", "user_email",
+            "venue", "venue_name", "service", "service_name", "package",
+            "package_name", "client_address", "secondary_orders_count",
+        )
 
 
 class PrimaryOrderCreateSerializer(serializers.ModelSerializer):

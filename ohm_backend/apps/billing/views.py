@@ -446,7 +446,11 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
         SecondaryOrderHelper.cascade_status_change(order, new_status, specific_secondary_id=secondary_id, specific_ternary_id=ternary_id)
         order.refresh_from_secondaries()
         self._sync_booking_invoices(order)
-        return Response({"order_id": target.pk, "new_status": new_status})
+        return Response({
+            "message": "Status updated successfully.",
+            "order_id": target.pk,
+            "new_status": new_status,
+        })
 
     @action(detail=True, methods=("post",), url_path="create-ternary-service")
     @transaction.atomic
