@@ -268,7 +268,7 @@ All endpoints are hosted on the unified API host (`api.ohm.com`).
 *Requires an authenticated Tenant Admin in the workspace selected by `X-Tenant: <tenant-slug>`.*
 - `GET /api/platform/my/tenants/` — Read the active tenant profile.
 - `PATCH /api/platform/my/tenants/` — Update the active tenant profile (supports JSON & multipart logo upload).
-- `POST /api/platform/my/tenants/activate/` — Activate the selected tenant.
+- `POST /api/platform/my/tenants/activate/` — Reactivate the selected suspended tenant.
 - `POST /api/platform/my/tenants/deactivate/` — Deactivate the selected tenant (sets status to `suspended`).
 
 

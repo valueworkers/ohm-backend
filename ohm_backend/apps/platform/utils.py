@@ -40,7 +40,7 @@ def send_tenant_welcome_email(p, tenant, recipient_email=None):
         f"Hi,\n\n"
         f"Your request for {p.organization_name} has been approved and your workspace is ready.\n\n"
         f"1. Open {login_url}, enter {to_email} and choose 'Login with OTP'.\n"
-        f"2. Complete your profile at {profile_url}, then activate your workspace.\n\n"
+        f"2. Complete your profile after signing in. Your workspace is active.\n\n"
         f"If you didn't request this, please ignore this email.\n\n"
         f"The O-HM team"
     )

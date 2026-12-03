@@ -380,7 +380,7 @@ the public account and tenant mirrors.
 }
 ```
 - `requested_plan` is optional; the platform admin may provide it to select or change the plan. Otherwise, the application's plan is used, falling back to plan ID `1` (the default Trial plan). Provisioning creates the subscription and enables that plan's active features. Plan ID `1` creates a trial subscription with a 14-day trial period.
-- **Response `202 Accepted`**: Enqueues asynchronous Celery task `provision_tenant_task`; the subscription is created by that provisioning task.
+- **Response `202 Accepted`**: Enqueues asynchronous Celery task `provision_tenant_task`; after provisioning completes, the tenant is active and the subscription is created.
 
 ### 5.6 Reject Request
 - **Endpoint**: `POST /api/platform/onboarding/requests/{id}/reject/`
@@ -487,11 +487,11 @@ the public account and tenant mirrors.
 
 - **Endpoint**: `GET /api/platform/my/tenants/` — Read the selected tenant profile.
 - **Endpoint**: `PATCH /api/platform/my/tenants/` — Update the selected tenant profile (JSON or multipart; supports logo upload).
-- **Endpoint**: `POST /api/platform/my/tenants/activate/` — Activate the selected tenant. Provisioning tenants must have the required profile fields completed first.
+- **Endpoint**: `POST /api/platform/my/tenants/activate/` — Activate the selected tenant when resuming a suspended workspace.
 - **Endpoint**: `POST /api/platform/my/tenants/deactivate/` — Deactivate the selected tenant (sets its status to `suspended`).
 - **Response `200 OK`**: Profile for `GET`/`PATCH`; `{"status": "active"}` or `{"status": "suspended"}` for status changes.
 
-The activation and deactivation routes remain available for suspended or provisioning workspaces so their Tenant Admin can reactivate them. All routes require the same `X-Tenant` header and Tenant Admin permission.
+Approved onboarding tenants are active after provisioning completes. The activation and deactivation routes support suspended workspaces. All routes require the same `X-Tenant` header and Tenant Admin permission.
 
 
 ## 8. Plans & Subscriptions

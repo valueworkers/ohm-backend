@@ -432,7 +432,7 @@ def _get_or_create_tenant(p):
     tenant = Tenant(
         schema_name=schema,
         name=p.organization_name,
-        status=Tenant.Status.PROVISIONING,  # stays here until the owner completes setup and activates
+        status=Tenant.Status.ACTIVE,
         modules=modules,
         logo=p.logo.name if p.logo else "",
         contact_emails=p.contact_emails,
@@ -503,7 +503,7 @@ def _rollback_tenant(tenant):
 def provision_tenant(provisioning):
     """Turn an approved onboarding request into a tenant. Safe to retry after a failure.
 
-    Success: request -> PROVISIONED, Tenant.status stays PROVISIONING (awaiting the owner).
+    Success: request -> PROVISIONED and the tenant is active as soon as provisioning completes.
     Failure: request -> APPROVED with provision_error set, partial work rolled back.
     """
     p = _claim(provisioning.pk)
@@ -529,6 +529,9 @@ def provision_tenant(provisioning):
                 for provisioned_user in User.objects.filter(email__in=provisioned_emails, is_active=False):
                     provisioned_user.is_active = True
                     provisioned_user.save(update_fields=["is_active"])
+                if tenant.status != Tenant.Status.ACTIVE:
+                    tenant.status = Tenant.Status.ACTIVE
+                    tenant.save(update_fields=["status"])
                 p.tenant = tenant
                 p.status = TenantProvisioning.Status.PROVISIONED
                 p.provision_error = ""
