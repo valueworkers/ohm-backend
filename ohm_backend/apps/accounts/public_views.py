@@ -123,17 +123,23 @@ class UnifiedLoginView(APIView):
         current_schema = connection.schema_name
         tenant_schema = current_schema if is_tenant_schema else None
         if tenant_schema is None:
-            # Tenant ownership is stored in the public schema, including for
-            # users who are currently logging into the public control plane.
+            # Tenant owners are tracked in public, while other workspace users
+            # exist only in their tenant schema. Resolve either association so
+            # every authenticated workspace user receives their tenant schema.
             with schema_context(get_public_schema_name()):
                 from apps.platform.models import Tenant
 
-                tenant_schema = (
-                    Tenant.objects.filter(owners__pk=user.pk)
-                    .order_by("schema_name")
-                    .values_list("schema_name", flat=True)
-                    .first()
+                tenants = list(Tenant.objects.order_by("schema_name"))
+                tenant_schema = next(
+                    (tenant.schema_name for tenant in tenants if tenant.owners.filter(pk=user.pk).exists()),
+                    None,
                 )
+                if tenant_schema is None:
+                    for tenant in tenants:
+                        with schema_context(tenant.schema_name):
+                            if User.objects.filter(email__iexact=user.email).exists():
+                                tenant_schema = tenant.schema_name
+                                break
         session = UserSession.objects.create(
             user=user,
             user_agent=request.META.get("HTTP_USER_AGENT", "")[:512],
