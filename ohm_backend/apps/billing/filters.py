@@ -3,21 +3,22 @@ import django_filters
 from .models import Patient
 
 class PatientFilter(django_filters.FilterSet):
-    onboading_date = django_filters.CharFilter(field_name='onboading_date',label='Onboading Date')
-    location_type = django_filters.CharFilter(field_name='location_type',label='Location Type')
-    booking_locality = django_filters.CharFilter(field_name='booking_locality',label='Booking Locality')
+    # Keep the old query parameter spelling as an alias while using Ohm's
+    # registration timestamp field.
+    onboading_date = django_filters.DateFilter(field_name="registration_date", lookup_expr="date")
+    onboarding_date = django_filters.DateFilter(field_name="registration_date", lookup_expr="date")
+    registered_after = django_filters.DateFilter(field_name="registration_date", lookup_expr="gte")
+    registered_before = django_filters.DateFilter(field_name="registration_date", lookup_expr="lte")
 
     class Meta:
         model = Patient
-        fields = [
-            "location_type",
-            "booking_locality",
-            "gender",
-            "blood_group",
-            "registered_by",
-            "onboading_date",
-            "is_probono",
-            "is_registration_fees_paid",
-            "is_deleted",
-            "is_active",
-        ]
+        fields = {
+            "gender": ["exact", "icontains"],
+            "blood_group": ["exact"],
+            "registered_by": ["exact"],
+            "is_probono": ["exact"],
+            "is_registration_fees_paid": ["exact"],
+            "is_deleted": ["exact"],
+            "is_active": ["exact"],
+            "registration_date": ["date", "gte", "lte"],
+        }

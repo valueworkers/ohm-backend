@@ -214,6 +214,14 @@ class ShiftScheduleViewSet(viewsets.ModelViewSet):
 
 class EmployeeViewSet(viewsets.ModelViewSet):
     serializer_class = MedicareEmployeeSerializer
+    filterset_fields = {
+        "is_active": ["exact"],
+        "is_deleted": ["exact"],
+        "city": ["exact", "icontains"],
+        "date_joined": ["gte", "lte"],
+        "employee_profile__category": ["exact", "in"],
+        "employee_profile__termination_type": ["exact", "in", "isnull"],
+    }
     search_fields = ["first_name", "middle_name", "last_name", "email", "mobile_number", "employee_profile__employee_id"]
     ordering_fields = ["id", "first_name", "last_name", "date_joined"]
     ordering = ["id"]
@@ -279,7 +287,24 @@ class EmployeeViewSet(viewsets.ModelViewSet):
         return Response(MedicareEmployeeSerializer(employee, context=self.get_serializer_context()).data)
 
 class CustomerViewSet(viewsets.ModelViewSet):
-    search_fields = ["first_name", "middle_name", "last_name", "email", "mobile_number", "city"]
+    search_fields = [
+        "first_name", "middle_name", "last_name", "email", "mobile_number",
+        "emergency_contact_number", "permanent_address", "current_address", "city",
+    ]
+    filterset_fields = {
+        "gender": ["exact", "icontains"],
+        "permanent_address": ["exact", "icontains"],
+        "current_address": ["exact", "icontains"],
+        "city": ["exact", "icontains"],
+        "date_joined": ["gte", "lte", "exact"],
+        "is_active": ["exact"],
+        "created_by": ["exact"],
+    }
+    ordering_fields = [
+        "first_name", "middle_name", "last_name", "email", "mobile_number",
+        "emergency_contact_number", "permanent_address", "current_address", "city",
+        "gender", "date_joined", "is_active", "created_by",
+    ]
     ordering = ["first_name"]
 
     def get_queryset(self):
@@ -317,6 +342,20 @@ class UserDocumentViewSet(viewsets.ModelViewSet):
     serializer_class = UserDocumentSerializer
     parser_classes = [MultiPartParser, FormParser]
     queryset = UserDocument.objects.select_related("user", "uploaded_by").prefetch_related("files")
+    filterset_fields = {
+        "user": ["exact"],
+        "title": ["exact", "icontains"],
+        "uploaded_by": ["exact"],
+        "created_at": ["date", "gte", "lte"],
+        "updated_at": ["date", "gte", "lte"],
+    }
+    search_fields = [
+        "title", "remarks", "uploaded_by__first_name", "uploaded_by__last_name",
+        "uploaded_by__email", "user__first_name", "user__last_name", "user__email",
+        "user__mobile_number", "user__employee_profile__employee_id",
+    ]
+    ordering_fields = ["title", "created_at", "updated_at", "uploaded_by", "user"]
+    ordering = ["-created_at"]
 
     def perform_create(self, serializer):
         document = serializer.save(uploaded_by=self.request.user)
@@ -332,6 +371,15 @@ class StaffForHireViewSet(viewsets.ModelViewSet):
     serializer_class = StaffForHireSerializer
     queryset = StaffForHire.objects.select_related("created_by")
     search_fields = ["staff_name", "vendor_name", "available_for", "language", "skill"]
+    filterset_fields = {
+        "staff_name": ["exact", "icontains"],
+        "vendor_name": ["exact", "icontains"],
+        "available_from": ["gte", "lte", "exact"],
+        "price": ["gte", "lte"],
+        "is_active": ["exact"],
+        "is_available": ["exact"],
+    }
+    ordering_fields = ["price", "available_from", "created_at"]
     ordering = ["-created_at"]
 
     def get_queryset(self):

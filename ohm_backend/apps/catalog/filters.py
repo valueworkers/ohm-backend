@@ -14,6 +14,20 @@ class VenueFilter(django_filters.FilterSet):
     is_active = django_filters.BooleanFilter()
     external_decorators_allow = django_filters.BooleanFilter()
     external_caterers_allow = django_filters.BooleanFilter()
+    manager = django_filters.NumberFilter(field_name="manager__id")
+    staff = django_filters.NumberFilter(field_name="staff__id")
+    location = django_filters.NumberFilter(field_name="location__id")
+    rooms__gte = django_filters.NumberFilter(field_name="rooms", lookup_expr="gte")
+    rooms__lte = django_filters.NumberFilter(field_name="rooms", lookup_expr="lte")
+    rooms__exact = django_filters.NumberFilter(field_name="rooms", lookup_expr="exact")
+    floors__gte = django_filters.NumberFilter(field_name="floors", lookup_expr="gte")
+    floors__lte = django_filters.NumberFilter(field_name="floors", lookup_expr="lte")
+    min_rooms = django_filters.NumberFilter(field_name="rooms", lookup_expr="gte")
+    max_rooms = django_filters.NumberFilter(field_name="rooms", lookup_expr="lte")
+    min_floors = django_filters.NumberFilter(field_name="floors", lookup_expr="gte")
+    max_floors = django_filters.NumberFilter(field_name="floors", lookup_expr="lte")
+    has_photos = django_filters.BooleanFilter(method="filter_has_photos")
+    has_logo = django_filters.BooleanFilter(method="filter_has_logo")
 
     class Meta:
         model = Venue
@@ -29,7 +43,27 @@ class VenueFilter(django_filters.FilterSet):
             "max_price",
             "external_decorators_allow",
             "external_caterers_allow",
+            "manager",
+            "staff",
+            "location",
+            "rooms__gte",
+            "rooms__lte",
+            "rooms__exact",
+            "floors__gte",
+            "floors__lte",
+            "min_rooms",
+            "max_rooms",
+            "min_floors",
+            "max_floors",
+            "has_photos",
+            "has_logo",
         ]
+
+    def filter_has_photos(self, queryset, name, value):
+        return queryset.filter(photos__isnull=not value).distinct()
+
+    def filter_has_logo(self, queryset, name, value):
+        return queryset.exclude(logo="").exclude(logo=None) if value else queryset.filter(logo__in=["", None])
 
 
 class ServiceFilter(django_filters.FilterSet):
@@ -38,10 +72,28 @@ class ServiceFilter(django_filters.FilterSet):
     service_type = django_filters.CharFilter(lookup_expr="exact")
     venue = django_filters.ModelChoiceFilter(queryset=Venue.objects.filter(is_deleted=False))
     is_active = django_filters.BooleanFilter()
+    manager = django_filters.NumberFilter(field_name="manager__id")
+    staff = django_filters.NumberFilter(field_name="staff__id")
+    owner = django_filters.NumberFilter(field_name="owner__id")
+    venue__location = django_filters.NumberFilter(field_name="venue__location__id")
+    min_price = django_filters.NumberFilter(field_name="quick_info__starting_price", lookup_expr="gte")
+    max_price = django_filters.NumberFilter(field_name="quick_info__starting_price", lookup_expr="lte")
+    tags = django_filters.CharFilter(method="filter_tags")
+    has_photos = django_filters.BooleanFilter(method="filter_has_photos")
+    has_logo = django_filters.BooleanFilter(method="filter_has_logo")
 
     class Meta:
         model = Service
-        fields = ["name", "city", "service_type", "venue", "is_active"]
+        fields = ["name", "city", "service_type", "venue", "is_active", "manager", "staff", "owner", "venue__location", "min_price", "max_price", "tags", "has_photos", "has_logo"]
+
+    def filter_tags(self, queryset, name, value):
+        return queryset.filter(tags__contains=[value])
+
+    def filter_has_photos(self, queryset, name, value):
+        return queryset.filter(photos__isnull=not value).distinct()
+
+    def filter_has_logo(self, queryset, name, value):
+        return queryset.exclude(logo="").exclude(logo=None) if value else queryset.filter(logo__in=["", None])
 
 
 class ResourceFilter(django_filters.FilterSet):
@@ -50,7 +102,22 @@ class ResourceFilter(django_filters.FilterSet):
     service = django_filters.ModelChoiceFilter(queryset=Service.objects.filter(is_deleted=False))
     min_available = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="gte")
     is_active = django_filters.BooleanFilter()
+    manager = django_filters.NumberFilter(field_name="manager__id")
+    staff = django_filters.NumberFilter(field_name="staff__id")
+    owner = django_filters.NumberFilter(field_name="owner__id")
+    min_quantity = django_filters.NumberFilter(field_name="total_quantity", lookup_expr="gte")
+    max_quantity = django_filters.NumberFilter(field_name="total_quantity", lookup_expr="lte")
+    min_price = django_filters.NumberFilter(field_name="sell_price_per_unit", lookup_expr="gte")
+    max_price = django_filters.NumberFilter(field_name="sell_price_per_unit", lookup_expr="lte")
+    tags = django_filters.CharFilter(method="filter_tags")
+    has_photos = django_filters.BooleanFilter(method="filter_has_photos")
 
     class Meta:
         model = Resource
-        fields = ["name", "venue", "service", "min_available", "is_active"]
+        fields = ["name", "venue", "service", "min_available", "is_active", "manager", "staff", "owner", "min_quantity", "max_quantity", "min_price", "max_price", "tags", "has_photos"]
+
+    def filter_tags(self, queryset, name, value):
+        return queryset.filter(tags__contains=[value])
+
+    def filter_has_photos(self, queryset, name, value):
+        return queryset.filter(photos__isnull=not value).distinct()
