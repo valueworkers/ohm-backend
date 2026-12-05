@@ -1,27 +1,38 @@
 from django.core.files.storage import FileSystemStorage
 from django.utils.deconstruct import deconstructible
-from cloudinary_storage.storage import MediaCloudinaryStorage
+from cloudinary_storage.storage import RawMediaCloudinaryStorage
 
 
 @deconstructible
-class TenantMediaCloudinaryStorage(MediaCloudinaryStorage):
-    """Cloudinary for new assets, with local URL/read/delete support for legacy files."""
+class TenantMediaCloudinaryStorage(RawMediaCloudinaryStorage):
+    """Tenant-scoped Cloudinary uploads with compatibility for Vaishnavi asset IDs."""
 
     @staticmethod
-    def _is_cloudinary_name(name):
-        return str(name).startswith("ohm/")
+    def _cloudinary_name(name):
+        name = str(name)
+        if name.startswith("media/entity_photos/"):
+            return name
+        if name.startswith("entity_photos/"):
+            # Vaishnavi stored these Cloudinary raw assets under this prefix.
+            return f"media/{name}"
+        return None
 
     def url(self, name):
-        if not self._is_cloudinary_name(name):
+        cloudinary_name = self._cloudinary_name(name)
+        if cloudinary_name is None:
             return FileSystemStorage().url(name)
-        return super().url(name)
+        return super().url(cloudinary_name)
 
     def open(self, name, mode="rb"):
-        if not self._is_cloudinary_name(name):
+        if self._cloudinary_name(name) is None or str(name).startswith("entity_photos/"):
             return FileSystemStorage().open(name, mode)
         return super().open(name, mode)
 
     def delete(self, name):
-        if not self._is_cloudinary_name(name):
+        cloudinary_name = self._cloudinary_name(name)
+        if cloudinary_name is None:
             return FileSystemStorage().delete(name)
-        return super().delete(name)
+        result = super().delete(cloudinary_name)
+        if str(name).startswith("entity_photos/"):
+            FileSystemStorage().delete(name)
+        return result

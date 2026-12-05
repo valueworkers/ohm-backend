@@ -4,7 +4,6 @@ from pathlib import Path
 from dotenv import load_dotenv
 from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
-import cloudinary
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -37,9 +36,8 @@ CLOUDINARY_STORAGE = {
     "CLOUD_NAME": env("CLOUDINARY_CLOUD_NAME", ""),
     "API_KEY": env("CLOUDINARY_API_KEY", ""),
     "API_SECRET": env("CLOUDINARY_API_SECRET", ""),
+    "SECURE": True,
 }
-print("CLOUDINARY_STORAGE:", CLOUDINARY_STORAGE)
-
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-insecure-change-me")
 DEBUG = env_bool("DJANGO_DEBUG", False)

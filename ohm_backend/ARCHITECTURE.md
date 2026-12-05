@@ -244,7 +244,7 @@ When building new operational features (e.g., `booking`, `payroll`, `analysis`):
    ```
 3. **Module Feature Flags**: Tenants have an `enabled_modules` list (`Tenant.modules`). Platform admins grant access via `PATCH /api/platform/tenants/{id}/permissions/`. Custom views can guard access using DRF permissions.
 
-4. **Cloudinary Media Isolation**: Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the OHM environment. Catalog photos and content videos use schema-specific folders (`ohm/<schema_name>/catalog/photos` and `ohm/<schema_name>/content/videos`), so uploads from different workspaces do not collide. Photo records are stored in the tenant schema. After deploying the catalog migration, run `python manage.py migrate_photos_to_cloudinary --dry-run` and then `python manage.py migrate_photos_to_cloudinary` to move existing local catalog photos. The command keeps legacy local files in place.
+4. **Cloudinary Media Isolation**: Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the OHM environment. Catalog photos use Cloudinary's `raw` resource type under `media/entity_photos/<schema_name>/`; content videos use `ohm/<schema_name>/content/videos`. New uploads use schema-specific folders. Legacy Vaishnavi photo names (`entity_photos/<filename>`) resolve as existing Cloudinary raw assets under `media/entity_photos/<filename>`. Photo records are stored in the tenant schema.
 
 ## 9. Plans, Billing, and Subscription Entitlements
 

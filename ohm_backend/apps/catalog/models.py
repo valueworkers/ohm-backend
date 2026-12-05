@@ -12,7 +12,7 @@ def tenant_photo_upload_to(instance, filename):
     from pathlib import PurePath
 
     schema_name = getattr(connection, "schema_name", "public") or "public"
-    return f"ohm/{schema_name}/catalog/photos/{PurePath(filename).name}"
+    return f"media/entity_photos/{schema_name}/{PurePath(filename).name}"
 
 
 class Photos(models.Model):
