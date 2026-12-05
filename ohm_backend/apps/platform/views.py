@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.urls import reverse
 from django_filters.rest_framework import DjangoFilterBackend
+import django_filters
 from django_tenants.utils import get_public_schema_name, schema_context
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -50,6 +51,36 @@ from .serializers import (
     InvoiceListSerializer, InvoiceSerializer,
     PaymentReadSerializer, RecordPaymentSerializer, PlatformPaymentSerializer,
 )
+
+
+class PlanFilter(django_filters.FilterSet):
+    plan_type = django_filters.CharFilter(field_name="billing_period", lookup_expr="exact")
+
+    class Meta:
+        model = Plan
+        fields = {
+            "billing_period": ["exact", "in"],
+            "is_active": ["exact"],
+            "amount": ["gte", "lte"],
+        }
+
+
+class SubscriptionFilter(django_filters.FilterSet):
+    is_active = django_filters.BooleanFilter(method="filter_is_active")
+    plan__plan_type = django_filters.CharFilter(field_name="plan__billing_period", lookup_expr="exact")
+
+    class Meta:
+        model = Subscription
+        fields = {
+            "tenant": ["exact"],
+            "plan": ["exact"],
+            "status": ["exact", "in"],
+            "plan__billing_period": ["exact"],
+        }
+
+    def filter_is_active(self, queryset, name, value):
+        active_statuses = (Subscription.Status.ACTIVE, Subscription.Status.TRIAL)
+        return queryset.filter(status__in=active_statuses) if value else queryset.exclude(status__in=active_statuses)
 from .tasks import provision_tenant_task
 from .services import send_quote, revise_quote, respond_to_quote, recalculate
 from .permissions import IsPlatformAdmin, IsTenantWorkspaceAdmin
@@ -69,6 +100,10 @@ class PlanViewSet(viewsets.ModelViewSet):
     POST/PUT/PATCH/DELETE: ohm admin only.
     """
     pagination_class = None
+    filterset_class = PlanFilter
+    search_fields = ("name", "description", "code")
+    ordering_fields = ("name", "amount", "billing_period", "created_at")
+    ordering = ("name",)
 
     def get_permissions(self):
         if self.action in ("list", "retrieve"):
@@ -390,7 +425,10 @@ class TenantViewSet(viewsets.ModelViewSet):
 
 class SubscriptionViewSet(viewsets.ModelViewSet):
     serializer_class = SubscriptionSerializer
-    filterset_fields = ("tenant", "plan", "status")
+    filterset_class = SubscriptionFilter
+    search_fields = ("tenant__name", "tenant__owners__email", "plan__name")
+    ordering_fields = ("starts_at", "ends_at", "status", "created_at")
+    ordering = ("-created_at",)
     queryset = Subscription.objects.select_related("tenant", "plan").prefetch_related("features")
 
 

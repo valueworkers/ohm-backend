@@ -14,6 +14,17 @@ class VenueFilter(django_filters.FilterSet):
     is_active = django_filters.BooleanFilter()
     external_decorators_allow = django_filters.BooleanFilter()
     external_caterers_allow = django_filters.BooleanFilter()
+    location__city__iexact = django_filters.CharFilter(field_name="location__city", lookup_expr="iexact")
+    location__city__icontains = django_filters.CharFilter(field_name="location__city", lookup_expr="icontains")
+    location__state__iexact = django_filters.CharFilter(field_name="location__state", lookup_expr="iexact")
+    location__state__icontains = django_filters.CharFilter(field_name="location__state", lookup_expr="icontains")
+    capacity__exact = django_filters.NumberFilter(field_name="capacity", lookup_expr="exact")
+    capacity__gte = django_filters.NumberFilter(field_name="capacity", lookup_expr="gte")
+    capacity__lte = django_filters.NumberFilter(field_name="capacity", lookup_expr="lte")
+    price_per_event__gte = django_filters.NumberFilter(field_name="price_per_event", lookup_expr="gte")
+    price_per_event__lte = django_filters.NumberFilter(field_name="price_per_event", lookup_expr="lte")
+    external_decorators_allow__iexact = django_filters.BooleanFilter(field_name="external_decorators_allow", lookup_expr="exact")
+    external_caterers_allow__iexact = django_filters.BooleanFilter(field_name="external_caterers_allow", lookup_expr="exact")
     manager = django_filters.NumberFilter(field_name="manager__id")
     staff = django_filters.NumberFilter(field_name="staff__id")
     location = django_filters.NumberFilter(field_name="location__id")
@@ -57,6 +68,17 @@ class VenueFilter(django_filters.FilterSet):
             "max_floors",
             "has_photos",
             "has_logo",
+            "location__city__iexact",
+            "location__city__icontains",
+            "location__state__iexact",
+            "location__state__icontains",
+            "capacity__exact",
+            "capacity__gte",
+            "capacity__lte",
+            "price_per_event__gte",
+            "price_per_event__lte",
+            "external_decorators_allow__iexact",
+            "external_caterers_allow__iexact",
         ]
 
     def filter_has_photos(self, queryset, name, value):
@@ -69,6 +91,8 @@ class VenueFilter(django_filters.FilterSet):
 class ServiceFilter(django_filters.FilterSet):
     name = django_filters.CharFilter(lookup_expr="icontains")
     city = django_filters.CharFilter(lookup_expr="icontains")
+    city__iexact = django_filters.CharFilter(field_name="city", lookup_expr="iexact")
+    city__icontains = django_filters.CharFilter(field_name="city", lookup_expr="icontains")
     service_type = django_filters.CharFilter(lookup_expr="exact")
     venue = django_filters.ModelChoiceFilter(queryset=Venue.objects.filter(is_deleted=False))
     is_active = django_filters.BooleanFilter()
@@ -84,7 +108,7 @@ class ServiceFilter(django_filters.FilterSet):
 
     class Meta:
         model = Service
-        fields = ["name", "city", "service_type", "venue", "is_active", "manager", "staff", "owner", "venue__location", "min_price", "max_price", "tags", "has_photos", "has_logo"]
+        fields = ["name", "city", "service_type", "venue", "is_active", "manager", "staff", "owner", "venue__location", "min_price", "max_price", "tags", "has_photos", "has_logo", "city__iexact", "city__icontains"]
 
     def filter_tags(self, queryset, name, value):
         return queryset.filter(tags__contains=[value])
@@ -105,8 +129,8 @@ class ResourceFilter(django_filters.FilterSet):
     manager = django_filters.NumberFilter(field_name="manager__id")
     staff = django_filters.NumberFilter(field_name="staff__id")
     owner = django_filters.NumberFilter(field_name="owner__id")
-    min_quantity = django_filters.NumberFilter(field_name="total_quantity", lookup_expr="gte")
-    max_quantity = django_filters.NumberFilter(field_name="total_quantity", lookup_expr="lte")
+    min_quantity = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="gte")
+    max_quantity = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="lte")
     min_price = django_filters.NumberFilter(field_name="sell_price_per_unit", lookup_expr="gte")
     max_price = django_filters.NumberFilter(field_name="sell_price_per_unit", lookup_expr="lte")
     tags = django_filters.CharFilter(method="filter_tags")

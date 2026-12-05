@@ -7,7 +7,7 @@ API views for the billing, quotation, order, and invoice domain.
 from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import CharField, Count, DateTimeField, IntegerField, Max, Min, Prefetch
+from django.db.models import CharField, Count, DateTimeField, IntegerField, Max, Min, Prefetch, Q
 from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -108,8 +108,12 @@ class LocationViewSet(viewsets.ModelViewSet):
 
     queryset = Location.objects.select_related("user").all()
     serializer_class = LocationSerializer
-    filterset_fields = ("user", "location_type", "city", "state")
-    search_fields = ("building_name", "address_line1", "locality", "city", "state", "postal_code")
+    filterset_fields = ("user", "user__first_name", "user__email", "user__mobile_number", "location_type", "city", "state")
+    search_fields = (
+        "user__first_name", "=user__email", "=user__mobile_number",
+        "building_name", "address_line1", "locality", "city", "state", "=postal_code",
+    )
+    ordering = ("-id",)
 
 
 class ContactBookingViewSet(viewsets.ModelViewSet):
@@ -129,6 +133,8 @@ class PackageViewSet(viewsets.ModelViewSet):
     serializer_class = PackageSerializer
     filterset_fields = ("owner", "content_type", "object_id", "package_type", "period", "is_active")
     search_fields = ("name", "description")
+    ordering_fields = ("created_at", "price", "name", "registration_fees")
+    ordering = ("-created_at",)
 
 
 class PatientDocumentViewSet(viewsets.ModelViewSet):
@@ -137,8 +143,20 @@ class PatientDocumentViewSet(viewsets.ModelViewSet):
     serializer_class = PatientDocumentSerializer
     queryset = PatientDocument.objects.select_related("patient", "uploaded_by").prefetch_related("files")
     parser_classes = (MultiPartParser, FormParser)
-    filterset_fields = ("patient",)
-    search_fields = ("title", "remarks", "patient__first_name", "patient__last_name", "patient__patient_id")
+    filterset_fields = {
+        "patient": ["exact"],
+        "title": ["exact", "icontains"],
+        "uploaded_by": ["exact"],
+        "created_at": ["date", "gte", "lte"],
+        "updated_at": ["date", "gte", "lte"],
+    }
+    search_fields = (
+        "title", "remarks", "uploaded_by__first_name", "uploaded_by__last_name",
+        "uploaded_by__email", "patient__first_name", "patient__last_name",
+        "patient__email", "patient__phone", "patient__patient_id",
+    )
+    ordering_fields = ("title", "created_at", "updated_at", "uploaded_by", "patient")
+    ordering = ("-created_at",)
 
     def perform_create(self, serializer):
         document = serializer.save(uploaded_by=self.request.user)
@@ -270,9 +288,18 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
     """Manage patient bookings and their nested billing periods."""
 
     permission_classes = (BookingAccessPermission,)
-    search_fields = ("order_id", "patient__patient_id", "patient__first_name", "patient__last_name", "patient__phone")
+    search_fields = (
+        "patient__id", "patient__patient_id", "=patient__phone", "=patient__email",
+        "patient__first_name", "patient__last_name",
+    )
     filterset_fields = ("patient", "booking_type", "booking_entity", "status")
-    ordering_fields = ("created_at", "start_datetime", "end_datetime", "status", "total_bill")
+    ordering_fields = (
+        "id", "order_id", "booking_entity", "booking_type", "status",
+        "patient__first_name", "user__email", "total_bill",
+        "venue", "service", "package", "client_address",
+        "start_datetime", "end_datetime", "auto_continue", "discount_amount",
+        "premium_amount", "created_at",
+    )
     ordering = ("-created_at",)
 
     @staticmethod
@@ -293,7 +320,12 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
                     Invoice.create_or_update_for_ternary(ternary)
 
     def _base_queryset(self):
-        return PrimaryOrder.objects.select_related("patient", "user").prefetch_related(
+        return PrimaryOrder.objects.select_related("patient", "user").annotate(
+            venue=Min("secondary_orders__venue__name"),
+            service=Min("secondary_orders__service__name"),
+            package=Min("secondary_orders__package__name"),
+            client_address=Min(Cast("secondary_orders__client_address", CharField())),
+        ).prefetch_related(
             Prefetch("secondary_orders", queryset=SecondaryOrder.objects.select_related(
                 "package", "venue", "service"
             ).prefetch_related("ternary_orders__package", "ternary_orders__service", "ternary_orders__venue"))
@@ -305,6 +337,8 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
         if getattr(user, "primary_role", None) == "Customer":
             qs = qs.filter(user=user)
         params = self.request.query_params
+        if params.get("package"):
+            qs = qs.filter(secondary_orders__package_id=params["package"]).distinct()
         if params.get("start_date"):
             qs = qs.filter(start_datetime__gte=params["start_date"])
         if params.get("end_date"):
@@ -517,8 +551,20 @@ class SecondaryOrderViewSet(viewsets.ModelViewSet):
 
     serializer_class = SecondaryOrderSerializer
     permission_classes = (BookingStaffWritePermission,)
-    filterset_fields = ("primary_order", "status", "start_datetime", "end_datetime", "is_registration_fee")
-    search_fields = ("order_id", "primary_order__order_id", "primary_order__patient__first_name", "primary_order__patient__last_name")
+    filterset_fields = {
+        "primary_order": ["exact"],
+        "primary_order__patient": ["exact"],
+        "status": ["exact", "in"],
+        "start_datetime": ["exact", "gte", "lte"],
+        "end_datetime": ["exact", "gte", "lte"],
+        "is_registration_fee": ["exact"],
+    }
+    search_fields = (
+        "order_id", "primary_order__order_id", "primary_order__patient__first_name",
+        "primary_order__patient__last_name", "primary_order__patient__patient_id",
+        "primary_order__service__name", "primary_order__package__name",
+        "primary_order__venue__name", "primary_order__venue__location__locality",
+    )
     ordering_fields = ("start_datetime", "end_datetime", "status", "subtotal", "created_at")
 
     def get_queryset(self):
@@ -696,8 +742,35 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         "venue", "service", "resource"
     ).prefetch_related("items", "payments")
     serializer_class = InvoiceSerializer
-    filterset_fields = ("status", "invoice_type_tag", "booking_entity", "is_interstate", "patient")
-    search_fields = ("invoice_number", "customer_name", "buyer_email", "gstin", "patient__first_name", "patient__last_name")
+    filterset_fields = {
+        "status": ["exact", "in"],
+        "invoice_type_tag": ["exact"],
+        "booking_entity": ["exact"],
+        "is_interstate": ["exact"],
+        "patient": ["exact"],
+        "user": ["exact"],
+        "patient__first_name": ["exact", "icontains"],
+        "patient__last_name": ["exact", "icontains"],
+        "period_start": ["gte", "lte"],
+        "period_end": ["gte", "lte"],
+        "issue_date": ["exact", "gte", "lte"],
+        "due_date": ["exact", "gte", "lte", "isnull"],
+        "total_amount": ["exact", "gte", "lte"],
+        "remaining_amount": ["exact", "gte", "lte"],
+        "secondary_order__booking_type": ["exact"],
+        "ternary_order__booking_type": ["exact"],
+    }
+    search_fields = (
+        "invoice_number", "customer_name", "buyer_email", "gstin",
+        "patient__first_name", "patient__last_name", "user__first_name",
+        "user__last_name", "user__email",
+    )
+    ordering_fields = (
+        "user", "patient", "patient__first_name", "patient__last_name",
+        "created_at", "period_start", "period_end", "issue_date", "due_date",
+        "status", "total_amount", "paid_amount", "remaining_amount",
+    )
+    ordering = ("-issue_date",)
 
     @action(detail=True, methods=["post"])
     def issue(self, request, pk=None):
@@ -775,11 +848,45 @@ class InvoiceViewSet(viewsets.ModelViewSet):
 class PaymentViewSet(viewsets.ModelViewSet):
     queryset = Payment.objects.select_related("invoice", "patient")
     serializer_class = PaymentSerializer
-    filterset_fields = ("method", "is_verified", "mapping_status", "patient", "invoice")
+    filterset_fields = {
+        "invoice_id": ["exact"],
+        "is_verified": ["exact"],
+        "method": ["exact"],
+        "paid_date": ["month", "year", "date", "gte", "lte"],
+        "patient": ["exact"],
+        "mapping_status": ["exact"],
+        "invoice__invoice_number": ["exact", "icontains"],
+        "invoice__status": ["exact"],
+        "invoice__total_amount": ["exact", "gte", "lte"],
+        "invoice__remaining_amount": ["exact", "gte", "lte"],
+        "amount": ["exact", "gte", "lte"],
+    }
     search_fields = (
-        "reference", "gateway_order_id", "gateway_payment_id",
-        "patient__first_name", "patient__last_name", "invoice__invoice_number",
+        "=invoice__invoice_number", "patient__first_name", "patient__last_name",
+        "=patient__phone", "patient__id", "reference", "gateway_order_id", "gateway_payment_id",
     )
+    ordering_fields = (
+        "id", "reference", "method", "is_verified", "mapping_status",
+        ("patient__first_name", "patient"),
+        ("patient__phone", "patient_phone_number"),
+        ("invoice__invoice_number", "invoice_number"),
+        ("invoice__status", "invoice_status"),
+        ("invoice__total_amount", "total_amount"),
+        ("invoice__remaining_amount", "remaining_amount"),
+        "amount", "paid_date", "created_at", "updated_at",
+    )
+    ordering = ("-created_at",)
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        is_mapped = self.request.query_params.get("is_mapped")
+        if is_mapped is not None:
+            mapped = is_mapped.lower() in ("true", "1", "yes")
+            if mapped:
+                queryset = queryset.filter(patient__isnull=False, invoice__isnull=False)
+            else:
+                queryset = queryset.filter(Q(patient__isnull=True) | Q(invoice__isnull=True))
+        return queryset
 
     @action(detail=True, methods=["post"])
     def verify(self, request, pk=None):

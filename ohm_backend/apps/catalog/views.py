@@ -83,7 +83,10 @@ class ServiceViewSet(viewsets.ModelViewSet):
     serializer_class = ServiceSerializer
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filterset_class = ServiceFilter
-    search_fields = ["name", "description", "address", "city", "contact"]
+    search_fields = [
+        "venue__name", "name", "description", "address", "city", "=contact",
+        "website", "tags", "quick_info",
+    ]
     ordering_fields = ["name", "created_at"]
     ordering = ["-created_at"]
 

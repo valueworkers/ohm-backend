@@ -7,6 +7,7 @@ import secrets
 from datetime import timedelta
 
 from django.utils import timezone
+from django.db.models.functions import Coalesce
 from rest_framework.decorators import action
 from rest_framework import mixins, status, viewsets
 from rest_framework.exceptions import AuthenticationFailed,ValidationError
@@ -21,6 +22,7 @@ from config.pagination import StandardResultsSetPagination
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
 from django.contrib.auth.models import Group, Permission
+import django_filters
 from apps.accounts.models import (
     EmployeeProfile, ShiftSchedule, StaffForHire,
     User, UserDocument, UserDocumentFile, UserSession,
@@ -212,16 +214,32 @@ class ShiftScheduleViewSet(viewsets.ModelViewSet):
     serializer_class = ShiftScheduleSerializer
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
 
+class EmployeeFilter(django_filters.FilterSet):
+    user_type = django_filters.CharFilter(method="filter_user_type")
+    user_type__in = django_filters.CharFilter(method="filter_user_type_in")
+
+    class Meta:
+        model = User
+        fields = {
+            "is_active": ["exact"],
+            "is_deleted": ["exact"],
+            "city": ["exact", "icontains"],
+            "date_joined": ["gte", "lte"],
+            "employee_profile__category": ["exact", "in"],
+            "employee_profile__termination_type": ["exact", "in", "isnull"],
+        }
+
+    def filter_user_type(self, queryset, name, value):
+        return queryset.filter(groups__name__iexact=value).distinct()
+
+    def filter_user_type_in(self, queryset, name, value):
+        values = [item.strip() for item in value.split(",") if item.strip()]
+        return queryset.filter(groups__name__in=values).distinct()
+
+
 class EmployeeViewSet(viewsets.ModelViewSet):
     serializer_class = MedicareEmployeeSerializer
-    filterset_fields = {
-        "is_active": ["exact"],
-        "is_deleted": ["exact"],
-        "city": ["exact", "icontains"],
-        "date_joined": ["gte", "lte"],
-        "employee_profile__category": ["exact", "in"],
-        "employee_profile__termination_type": ["exact", "in", "isnull"],
-    }
+    filterset_class = EmployeeFilter
     search_fields = ["first_name", "middle_name", "last_name", "email", "mobile_number", "employee_profile__employee_id"]
     ordering_fields = ["id", "first_name", "last_name", "date_joined"]
     ordering = ["id"]
@@ -286,29 +304,53 @@ class EmployeeViewSet(viewsets.ModelViewSet):
             raise
         return Response(MedicareEmployeeSerializer(employee, context=self.get_serializer_context()).data)
 
+class CustomerFilter(django_filters.FilterSet):
+    address = django_filters.CharFilter(method="filter_address_exact")
+    address__icontains = django_filters.CharFilter(method="filter_address_contains")
+
+    class Meta:
+        model = User
+        fields = {
+            "gender": ["exact", "icontains"],
+            "city": ["exact", "icontains"],
+            "date_joined": ["gte", "lte", "exact"],
+            "is_active": ["exact"],
+            "created_by": ["exact"],
+            "permanent_address": ["exact", "icontains"],
+            "current_address": ["exact", "icontains"],
+        }
+
+    def filter_address_exact(self, queryset, name, value):
+        return queryset.filter(
+            Q(permanent_address=value) | Q(current_address=value)
+        )
+
+    def filter_address_contains(self, queryset, name, value):
+        return queryset.filter(
+            Q(permanent_address__icontains=value) | Q(current_address__icontains=value)
+        )
+
+
 class CustomerViewSet(viewsets.ModelViewSet):
     search_fields = [
         "first_name", "middle_name", "last_name", "email", "mobile_number",
-        "emergency_contact_number", "permanent_address", "current_address", "city",
+        "emergency_contact_name", "emergency_contact_number",
+        "permanent_address", "current_address", "city",
     ]
-    filterset_fields = {
-        "gender": ["exact", "icontains"],
-        "permanent_address": ["exact", "icontains"],
-        "current_address": ["exact", "icontains"],
-        "city": ["exact", "icontains"],
-        "date_joined": ["gte", "lte", "exact"],
-        "is_active": ["exact"],
-        "created_by": ["exact"],
-    }
+    filterset_class = CustomerFilter
     ordering_fields = [
         "first_name", "middle_name", "last_name", "email", "mobile_number",
-        "emergency_contact_number", "permanent_address", "current_address", "city",
+        "emergency_contact", "emergency_contact_name", "emergency_contact_number", "address", "permanent_address",
+        "current_address", "city",
         "gender", "date_joined", "is_active", "created_by",
     ]
     ordering = ["first_name"]
 
     def get_queryset(self):
-        return User.objects.customers().filter(is_deleted=False).order_by("-id")
+        return User.objects.customers().filter(is_deleted=False).annotate(
+            address=Coalesce("current_address", "permanent_address"),
+            emergency_contact=Coalesce("emergency_contact_name", "emergency_contact_number"),
+        ).order_by("-id")
 
     def get_serializer_class(self):
         if self.action == "create":
