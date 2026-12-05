@@ -1737,6 +1737,69 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "gender",
+                                            "value": "male",
+                                            "description": "Exact gender",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "gender__icontains",
+                                            "value": "mal",
+                                            "description": "Partial gender match",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "permanent_address__icontains",
+                                            "value": "Main Street",
+                                            "description": "Search permanent address",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "current_address__icontains",
+                                            "value": "Main Street",
+                                            "description": "Search current address",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "city__icontains",
+                                            "value": "Bengaluru",
+                                            "description": "Partial city match",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "date_joined__gte",
+                                            "value": "2026-01-01",
+                                            "description": "Joined on or after date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "date_joined__lte",
+                                            "value": "2026-12-31",
+                                            "description": "Joined on or before date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "true",
+                                            "description": "Active status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "created_by",
+                                            "value": "{{userId}}",
+                                            "description": "Creator user ID",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -2433,6 +2496,69 @@
                                             "key": "page_size",
                                             "value": "{{pageSize}}",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "gender",
+                                            "value": "male",
+                                            "description": "Exact gender",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "gender__icontains",
+                                            "value": "mal",
+                                            "description": "Partial gender match",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "permanent_address__icontains",
+                                            "value": "Main Street",
+                                            "description": "Search permanent address",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "current_address__icontains",
+                                            "value": "Main Street",
+                                            "description": "Search current address",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "city__icontains",
+                                            "value": "Bengaluru",
+                                            "description": "Partial city match",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "date_joined__gte",
+                                            "value": "2026-01-01",
+                                            "description": "Joined on or after date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "date_joined__lte",
+                                            "value": "2026-12-31",
+                                            "description": "Joined on or before date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "true",
+                                            "description": "Active status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "created_by",
+                                            "value": "{{userId}}",
+                                            "description": "Creator user ID",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -3291,6 +3417,62 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "is_deleted",
+                                            "value": "false",
+                                            "description": "Deleted status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "city__icontains",
+                                            "value": "Bengaluru",
+                                            "description": "Partial city match",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "date_joined__gte",
+                                            "value": "2026-01-01",
+                                            "description": "Joined on or after date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "date_joined__lte",
+                                            "value": "2026-12-31",
+                                            "description": "Joined on or before date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__category",
+                                            "value": "REGULAR",
+                                            "description": "Exact employee category",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__category__in",
+                                            "value": "REGULAR,PARTTIME",
+                                            "description": "Comma separated categories",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__termination_type",
+                                            "value": "VOLUNTARY",
+                                            "description": "Termination type",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__termination_type__isnull",
+                                            "value": "true",
+                                            "description": "Filter employees without termination type",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -3468,6 +3650,62 @@
                                             "key": "page_size",
                                             "value": "{{pageSize}}",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_deleted",
+                                            "value": "false",
+                                            "description": "Deleted status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "city__icontains",
+                                            "value": "Bengaluru",
+                                            "description": "Partial city match",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "date_joined__gte",
+                                            "value": "2026-01-01",
+                                            "description": "Joined on or after date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "date_joined__lte",
+                                            "value": "2026-12-31",
+                                            "description": "Joined on or before date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__category",
+                                            "value": "REGULAR",
+                                            "description": "Exact employee category",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__category__in",
+                                            "value": "REGULAR,PARTTIME",
+                                            "description": "Comma separated categories",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__termination_type",
+                                            "value": "VOLUNTARY",
+                                            "description": "Termination type",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__termination_type__isnull",
+                                            "value": "true",
+                                            "description": "Filter employees without termination type",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -11091,6 +11329,62 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "staff_name__icontains",
+                                            "value": "nurse",
+                                            "description": "Partial staff name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "vendor_name__icontains",
+                                            "value": "clinic",
+                                            "description": "Partial vendor name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "available_from__gte",
+                                            "value": "2026-01-01",
+                                            "description": "Available on or after date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "available_from__lte",
+                                            "value": "2026-12-31",
+                                            "description": "Available on or before date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "price__gte",
+                                            "value": "1000",
+                                            "description": "Minimum price",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "price__lte",
+                                            "value": "5000",
+                                            "description": "Maximum price",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "true",
+                                            "description": "Active status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_available",
+                                            "value": "true",
+                                            "description": "Availability status",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -11244,6 +11538,62 @@
                                             "key": "page_size",
                                             "value": "{{pageSize}}",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "staff_name__icontains",
+                                            "value": "nurse",
+                                            "description": "Partial staff name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "vendor_name__icontains",
+                                            "value": "clinic",
+                                            "description": "Partial vendor name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "available_from__gte",
+                                            "value": "2026-01-01",
+                                            "description": "Available on or after date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "available_from__lte",
+                                            "value": "2026-12-31",
+                                            "description": "Available on or before date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "price__gte",
+                                            "value": "1000",
+                                            "description": "Minimum price",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "price__lte",
+                                            "value": "5000",
+                                            "description": "Maximum price",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "true",
+                                            "description": "Active status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_available",
+                                            "value": "true",
+                                            "description": "Availability status",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -14250,6 +14600,69 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "user",
+                                            "value": "{{userId}}",
+                                            "description": "Document owner user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "title__icontains",
+                                            "value": "contract",
+                                            "description": "Partial title match",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "uploaded_by",
+                                            "value": "{{userId}}",
+                                            "description": "Uploader user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "created_at__date",
+                                            "value": "2026-12-05",
+                                            "description": "Created on date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "created_at__gte",
+                                            "value": "2026-01-01T00:00:00Z",
+                                            "description": "Created at or after timestamp",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "created_at__lte",
+                                            "value": "2026-12-31T23:59:59Z",
+                                            "description": "Created at or before timestamp",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "updated_at__date",
+                                            "value": "2026-12-05",
+                                            "description": "Updated on date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "contract",
+                                            "description": "Search title, remarks, owner, or uploader",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Order by title, created_at, updated_at, uploaded_by, or user",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -14367,6 +14780,69 @@
                                             "key": "page_size",
                                             "value": "{{pageSize}}",
                                             "description": "Results per page (maximum 100).",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "user",
+                                            "value": "{{userId}}",
+                                            "description": "Document owner user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "title__icontains",
+                                            "value": "contract",
+                                            "description": "Partial title match",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "uploaded_by",
+                                            "value": "{{userId}}",
+                                            "description": "Uploader user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "created_at__date",
+                                            "value": "2026-12-05",
+                                            "description": "Created on date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "created_at__gte",
+                                            "value": "2026-01-01T00:00:00Z",
+                                            "description": "Created at or after timestamp",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "created_at__lte",
+                                            "value": "2026-12-31T23:59:59Z",
+                                            "description": "Created at or before timestamp",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "updated_at__date",
+                                            "value": "2026-12-05",
+                                            "description": "Updated on date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "contract",
+                                            "description": "Search title, remarks, owner, or uploader",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Order by title, created_at, updated_at, uploaded_by, or user",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -17670,7 +18146,92 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "gender",
+                                            "value": "female",
+                                            "description": "Exact gender",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "gender__icontains",
+                                            "value": "fem",
+                                            "description": "Partial gender match",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "blood_group",
+                                            "value": "O+",
+                                            "description": "Blood group",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "registered_by",
+                                            "value": "{{userId}}",
+                                            "description": "Registering user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "onboading_date",
+                                            "value": "2026-12-05",
+                                            "description": "Legacy alias for registration date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "onboarding_date",
+                                            "value": "2026-12-05",
+                                            "description": "Registration date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "registered_after",
+                                            "value": "2026-01-01",
+                                            "description": "Registered on or after date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "registered_before",
+                                            "value": "2026-12-31",
+                                            "description": "Registered on or before date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_probono",
+                                            "value": "false",
+                                            "description": "Pro bono status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_registration_fees_paid",
+                                            "value": "true",
+                                            "description": "Registration fee status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_deleted",
+                                            "value": "false",
+                                            "description": "Deleted status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "true",
+                                            "description": "Active status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -28209,6 +28770,69 @@
                                             "value": "-created_at",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "manager",
+                                            "value": "{{userId}}",
+                                            "description": "Manager user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "staff",
+                                            "value": "{{userId}}",
+                                            "description": "Staff user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "owner",
+                                            "value": "{{userId}}",
+                                            "description": "Owner user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "min_quantity",
+                                            "value": "1",
+                                            "description": "Minimum total quantity",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "max_quantity",
+                                            "value": "10",
+                                            "description": "Maximum total quantity",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "min_price",
+                                            "value": "100",
+                                            "description": "Minimum sell price per unit",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "max_price",
+                                            "value": "1000",
+                                            "description": "Maximum sell price per unit",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "tags",
+                                            "value": "mobility",
+                                            "description": "Must include tag",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "has_photos",
+                                            "value": "true",
+                                            "description": "Must have photos",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -29092,6 +29716,69 @@
                                             "key": "ordering",
                                             "value": "-created_at",
                                             "description": "name, created_at",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "manager",
+                                            "value": "{{userId}}",
+                                            "description": "Manager user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "staff",
+                                            "value": "{{userId}}",
+                                            "description": "Staff user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "owner",
+                                            "value": "{{userId}}",
+                                            "description": "Owner user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "venue__location",
+                                            "value": "{{locationId}}",
+                                            "description": "Venue location ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "min_price",
+                                            "value": "1000",
+                                            "description": "Minimum starting price",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "max_price",
+                                            "value": "5000",
+                                            "description": "Maximum starting price",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "tags",
+                                            "value": "rehabilitation",
+                                            "description": "Must include tag",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "has_photos",
+                                            "value": "true",
+                                            "description": "Must have photos",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "has_logo",
+                                            "value": "true",
+                                            "description": "Must have a logo",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -30287,6 +30974,76 @@
                                             "key": "ordering",
                                             "value": "-created_at",
                                             "description": "name, capacity, price_per_event, created_at",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "manager",
+                                            "value": "{{userId}}",
+                                            "description": "Manager user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "staff",
+                                            "value": "{{userId}}",
+                                            "description": "Staff user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "location",
+                                            "value": "{{locationId}}",
+                                            "description": "Location ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "rooms__gte",
+                                            "value": "1",
+                                            "description": "Minimum rooms",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "rooms__lte",
+                                            "value": "20",
+                                            "description": "Maximum rooms",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "rooms__exact",
+                                            "value": "5",
+                                            "description": "Exact room count",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "floors__gte",
+                                            "value": "1",
+                                            "description": "Minimum floors",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "floors__lte",
+                                            "value": "5",
+                                            "description": "Maximum floors",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "has_photos",
+                                            "value": "true",
+                                            "description": "Must have photos",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "has_logo",
+                                            "value": "true",
+                                            "description": "Must have a logo",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
