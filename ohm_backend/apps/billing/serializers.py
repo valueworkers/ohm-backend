@@ -717,12 +717,14 @@ class InvoiceCompatibilitySerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "invoice_number", "total_amount", "remaining_amount", "paid_amount")
 
     @staticmethod
-    def _resolve_location(entity, venue):
-        if entity.booking_type == BookingType.CLIENT_SIDE:
-            return entity.client_address
-        if entity.booking_type == BookingType.IN_HOUSE:
+    def _resolve_location(entity, venue, booking_type=None):
+        booking_type = booking_type or entity.booking_type
+        client_address = getattr(entity, "client_address", None)
+        if booking_type == BookingType.CLIENT_SIDE:
+            return client_address
+        if booking_type == BookingType.IN_HOUSE:
             return venue.name if venue else None
-        return entity.client_address or (venue.name if venue else None)
+        return client_address or (venue.name if venue else None)
 
     @staticmethod
     def _venue_data(venue):
@@ -752,7 +754,7 @@ class InvoiceCompatibilitySerializer(serializers.ModelSerializer):
                 "service": secondary.booking_service,
                 "package": secondary.booking_package,
                 "location_type": location_entity.booking_type,
-                "address": self._resolve_location(location_entity, venue),
+                "address": self._resolve_location(secondary, venue, location_entity.booking_type),
             }
         if ternary:
             secondary = ternary.secondary_order
