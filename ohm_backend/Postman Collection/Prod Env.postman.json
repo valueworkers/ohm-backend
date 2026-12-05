@@ -1,0 +1,42 @@
+{
+    "name": "Prod Env",
+    "values": [
+        {
+            "key": "baseUrl",
+            "value": "https://api.o-hm.com",
+            "type": "default",
+            "enabled": true
+        },
+        {
+            "key": "accessToken",
+            "value": "",
+            "type": "default",
+            "enabled": true
+        },
+        {
+            "key": "refreshToken",
+            "value": "",
+            "type": "default",
+            "enabled": true
+        },
+        {
+            "key": "schema_name",
+            "value": "",
+            "type": "default",
+            "enabled": true
+        },
+        {
+            "key": "current_schema",
+            "value": "",
+            "type": "default",
+            "enabled": true
+        },
+        {
+            "key": "tenant_schema",
+            "value": "",
+            "type": "default",
+            "enabled": true
+        }
+    ],
+    "_postman_variable_scope": "environment"
+}
