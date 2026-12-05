@@ -670,3 +670,104 @@ class InvoiceSerializer(serializers.ModelSerializer):
             setattr(instance, attr, val)
         from .services import save_invoice
         return save_invoice(instance, items_data)
+
+
+class InvoicePaymentCompatibilitySerializer(serializers.ModelSerializer):
+    """Payment fields exposed by Vaishnavi's invoice detail response."""
+
+    patient_name = serializers.CharField(source="patient.get_full_name", read_only=True, default=None)
+    patient_phone_number = serializers.CharField(source="patient.phone", read_only=True, default=None)
+    is_mapped = serializers.SerializerMethodField()
+    invoice_status = serializers.CharField(source="invoice.status", read_only=True, default=None)
+    total_amount = serializers.DecimalField(
+        source="invoice.total_amount", max_digits=12, decimal_places=2, read_only=True, default=None
+    )
+    remaining_amount = serializers.DecimalField(
+        source="invoice.remaining_amount", max_digits=12, decimal_places=2, read_only=True, default=None
+    )
+
+    class Meta:
+        model = Payment
+        fields = (
+            "id", "invoice", "patient", "amount", "method", "paid_date", "reference",
+            "is_verified", "mapping_status", "mapping_meta", "created_at", "updated_at",
+            "patient_name", "patient_phone_number", "is_mapped", "invoice_status",
+            "total_amount", "remaining_amount",
+        )
+
+    def get_is_mapped(self, obj):
+        return bool(obj.invoice_id and obj.patient_id)
+
+
+class InvoiceCompatibilitySerializer(serializers.ModelSerializer):
+    """Invoice response shape used by Vaishnavi's booking invoice endpoint."""
+
+    issued_date = serializers.DateField(source="issue_date", read_only=True)
+    booking = serializers.SerializerMethodField()
+    payments = InvoicePaymentCompatibilitySerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Invoice
+        fields = (
+            "id", "invoice_number", "period_start", "period_end", "subtotal",
+            "discount_amount", "premium_amount", "tax_amount", "total_amount",
+            "paid_amount", "remaining_amount", "status", "due_date", "issued_date",
+            "created_at", "updated_at", "booking", "payments",
+        )
+        read_only_fields = ("id", "invoice_number", "total_amount", "remaining_amount", "paid_amount")
+
+    @staticmethod
+    def _resolve_location(entity, venue):
+        if entity.booking_type == BookingType.CLIENT_SIDE:
+            return entity.client_address
+        if entity.booking_type == BookingType.IN_HOUSE:
+            return venue.name if venue else None
+        return entity.client_address or (venue.name if venue else None)
+
+    @staticmethod
+    def _venue_data(venue):
+        location = getattr(venue, "location", None) if venue else None
+        full_address = getattr(location, "full_address", None) if location else None
+        if callable(full_address):
+            full_address = full_address()
+        return (
+            venue.name if venue else None,
+            getattr(location, "locality", None),
+            full_address,
+        )
+
+    def get_booking(self, obj):
+        secondary = obj.secondary_order
+        ternary = obj.ternary_order
+        if secondary:
+            primary = secondary.primary_order
+            venue = secondary.venue
+            venue_name, locality, location = self._venue_data(venue)
+            location_entity = primary or secondary
+            return {
+                "order_id": secondary.order_id,
+                "venue": venue_name,
+                "locality": locality,
+                "location": location,
+                "service": secondary.booking_service,
+                "package": secondary.booking_package,
+                "location_type": location_entity.booking_type,
+                "address": self._resolve_location(location_entity, venue),
+            }
+        if ternary:
+            secondary = ternary.secondary_order
+            primary = secondary.primary_order if secondary else None
+            if not primary:
+                return None
+            venue_name, locality, location = self._venue_data(secondary.venue)
+            return {
+                "order_id": ternary.order_id,
+                "venue": venue_name,
+                "locality": locality,
+                "location": location,
+                "service": ternary.booking_service,
+                "package": ternary.booking_package,
+                "location_type": ternary.booking_type,
+                "address": self._resolve_location(ternary, ternary.venue),
+            }
+        return None

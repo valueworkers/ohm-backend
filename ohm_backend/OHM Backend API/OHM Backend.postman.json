@@ -3403,7 +3403,7 @@
                                         {
                                             "key": "ordering",
                                             "value": "last_name",
-                                            "description": "",
+                                            "description": "Sort by id, first_name, last_name, or date_joined",
                                             "type": "string"
                                         },
                                         {
@@ -3471,6 +3471,34 @@
                                             "key": "employee_profile__termination_type__isnull",
                                             "value": "true",
                                             "description": "Filter employees without termination type",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "city__exact",
+                                            "value": "Bengaluru",
+                                            "description": "Exact city",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__termination_type__in",
+                                            "value": "VOLUNTARY,INVOLUNTARY",
+                                            "description": "Comma-separated termination types",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "user_type",
+                                            "value": "STAFF",
+                                            "description": "Role/group name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "user_type__in",
+                                            "value": "STAFF,OPS_MANAGER",
+                                            "description": "Comma-separated role/group names",
                                             "disabled": true,
                                             "type": "string"
                                         }
@@ -3637,7 +3665,7 @@
                                         {
                                             "key": "ordering",
                                             "value": "last_name",
-                                            "description": "",
+                                            "description": "Sort by id, first_name, last_name, or date_joined",
                                             "type": "string"
                                         },
                                         {
@@ -3705,6 +3733,34 @@
                                             "key": "employee_profile__termination_type__isnull",
                                             "value": "true",
                                             "description": "Filter employees without termination type",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "city__exact",
+                                            "value": "Bengaluru",
+                                            "description": "Exact city",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__termination_type__in",
+                                            "value": "VOLUNTARY,INVOLUNTARY",
+                                            "description": "Comma-separated termination types",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "user_type",
+                                            "value": "STAFF",
+                                            "description": "Role/group name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "user_type__in",
+                                            "value": "STAFF,OPS_MANAGER",
+                                            "description": "Comma-separated role/group names",
                                             "disabled": true,
                                             "type": "string"
                                         }
@@ -5735,6 +5791,20 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "ops",
+                                            "description": "Search group name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "name",
+                                            "description": "Sort by name or id",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -5852,6 +5922,20 @@
                                             "key": "page_size",
                                             "value": "{{pageSize}}",
                                             "description": "Results per page (maximum 100).",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "ops",
+                                            "description": "Search group name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "name",
+                                            "description": "Sort by name or id",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -7530,6 +7614,27 @@
                                             "value": "user",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "content_type__app_label",
+                                            "value": "billing",
+                                            "description": "Filter by app label",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "content_type__model",
+                                            "value": "invoice",
+                                            "description": "Filter by model name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "codename",
+                                            "description": "Sort by codename, name, or id",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -7660,6 +7765,27 @@
                                             "value": "user",
                                             "description": "Filter by name, codename, app_label, or model.",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "content_type__app_label",
+                                            "value": "billing",
+                                            "description": "Filter by app label",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "content_type__model",
+                                            "value": "invoice",
+                                            "description": "Filter by model name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "codename",
+                                            "description": "Sort by codename, name, or id",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -7773,7 +7899,15 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -7867,7 +8001,15 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -8177,6 +8319,13 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -8379,6 +8528,13 @@
                                             "key": "page_size",
                                             "value": "{{pageSize}}",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -9942,6 +10098,13 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -10059,6 +10222,13 @@
                                             "key": "page_size",
                                             "value": "{{pageSize}}",
                                             "description": "Results per page (maximum 100).",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -11315,7 +11485,7 @@
                                         {
                                             "key": "ordering",
                                             "value": "-created_at",
-                                            "description": "",
+                                            "description": "Sort by price, available_from, or created_at",
                                             "type": "string"
                                         },
                                         {
@@ -11383,6 +11553,27 @@
                                             "key": "is_available",
                                             "value": "true",
                                             "description": "Availability status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "staff_name",
+                                            "value": "Nurse",
+                                            "description": "Exact staff name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "vendor_name",
+                                            "value": "Agency",
+                                            "description": "Exact vendor",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "available_from__exact",
+                                            "value": "2026-12-15",
+                                            "description": "Exact availability date",
                                             "disabled": true,
                                             "type": "string"
                                         }
@@ -11525,7 +11716,7 @@
                                         {
                                             "key": "ordering",
                                             "value": "-created_at",
-                                            "description": "",
+                                            "description": "Sort by price, available_from, or created_at",
                                             "type": "string"
                                         },
                                         {
@@ -11593,6 +11784,27 @@
                                             "key": "is_available",
                                             "value": "true",
                                             "description": "Availability status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "staff_name",
+                                            "value": "Nurse",
+                                            "description": "Exact staff name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "vendor_name",
+                                            "value": "Agency",
+                                            "description": "Exact vendor",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "available_from__exact",
+                                            "value": "2026-12-15",
+                                            "description": "Exact availability date",
                                             "disabled": true,
                                             "type": "string"
                                         }
@@ -14660,7 +14872,28 @@
                                         {
                                             "key": "ordering",
                                             "value": "-created_at",
-                                            "description": "Order by title, created_at, updated_at, uploaded_by, or user",
+                                            "description": "Sort by title, created_at, updated_at, uploaded_by, or user",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "title",
+                                            "value": "Contract",
+                                            "description": "Exact document title",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "updated_at__gte",
+                                            "value": "2026-12-01T00:00:00Z",
+                                            "description": "Updated at or after",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "updated_at__lte",
+                                            "value": "2026-12-31T23:59:59Z",
+                                            "description": "Updated at or before",
                                             "disabled": true,
                                             "type": "string"
                                         }
@@ -14841,7 +15074,28 @@
                                         {
                                             "key": "ordering",
                                             "value": "-created_at",
-                                            "description": "Order by title, created_at, updated_at, uploaded_by, or user",
+                                            "description": "Sort by title, created_at, updated_at, uploaded_by, or user",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "title",
+                                            "value": "Contract",
+                                            "description": "Exact document title",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "updated_at__gte",
+                                            "value": "2026-12-01T00:00:00Z",
+                                            "description": "Updated at or after",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "updated_at__lte",
+                                            "value": "2026-12-31T23:59:59Z",
+                                            "description": "Updated at or before",
                                             "disabled": true,
                                             "type": "string"
                                         }
@@ -16899,12 +17153,6 @@
                                     ],
                                     "query": [
                                         {
-                                            "key": "period",
-                                            "value": "monthly",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
                                             "key": "start_date",
                                             "value": "2026-01-01",
                                             "description": "",
@@ -16920,6 +17168,181 @@
                                             "key": "user_id",
                                             "value": "{{tenantUserId}}",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "emp_id",
+                                            "value": "EMP-001",
+                                            "description": "Exact employee ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "emp_id__icontains",
+                                            "value": "EMP-",
+                                            "description": "Partial employee ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "first_name__icontains",
+                                            "value": "Ravi",
+                                            "description": "Partial first name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "last_name__icontains",
+                                            "value": "Kumar",
+                                            "description": "Partial last name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "mobile_number",
+                                            "value": "9876543210",
+                                            "description": "Exact mobile number",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "status",
+                                            "value": "active",
+                                            "description": "Employee status: active or inactive",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "start_date__gte",
+                                            "value": "2026-01-01",
+                                            "description": "Salary periods starting on or after",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "start_date__lte",
+                                            "value": "2026-12-31",
+                                            "description": "Salary periods starting on or before",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "end_date__gte",
+                                            "value": "2026-01-01",
+                                            "description": "Salary periods ending on or after",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "end_date__lte",
+                                            "value": "2026-12-31",
+                                            "description": "Salary periods ending on or before",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "days_present__gte",
+                                            "value": "10",
+                                            "description": "Minimum present days",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "days_present__lte",
+                                            "value": "31",
+                                            "description": "Maximum present days",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "days_absent__gte",
+                                            "value": "0",
+                                            "description": "Minimum absent days",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "days_absent__lte",
+                                            "value": "10",
+                                            "description": "Maximum absent days",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "base_salary__gte",
+                                            "value": "10000",
+                                            "description": "Minimum base salary",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "base_salary__lte",
+                                            "value": "100000",
+                                            "description": "Maximum base salary",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "salary__gte",
+                                            "value": "10000",
+                                            "description": "Minimum salary",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "salary__lte",
+                                            "value": "100000",
+                                            "description": "Maximum salary",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "total_salary__gte",
+                                            "value": "10000",
+                                            "description": "Minimum total salary",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "total_salary__lte",
+                                            "value": "100000",
+                                            "description": "Maximum total salary",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "amount_paid__gte",
+                                            "value": "0",
+                                            "description": "Minimum paid amount",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "amount_paid__lte",
+                                            "value": "100000",
+                                            "description": "Maximum paid amount",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "Ravi",
+                                            "description": "Search employee name, ID, or mobile",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "sort_by",
+                                            "value": "first_name,start_date,total_salary",
+                                            "description": "Allowed: emp_id, first_name, last_name, mobile_number, start_date, end_date, calendar_days, days_present, days_absent, base_salary, salary, total_salary, amount_paid, excess_balance, status, payment_date. Comma-separated.",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "sort_dir",
+                                            "value": "asc",
+                                            "description": "Sort direction: asc or desc",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -17071,21 +17494,86 @@
                                     ],
                                     "query": [
                                         {
-                                            "key": "start_date",
-                                            "value": "2026-11-01",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "end_date",
-                                            "value": "2026-11-30",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
                                             "key": "user_id",
                                             "value": "{{tenantUserId}}",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "start_month",
+                                            "value": "2026-01",
+                                            "description": "Attendance from YYYY-MM",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "end_month",
+                                            "value": "2026-12",
+                                            "description": "Attendance through YYYY-MM",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "emp_id",
+                                            "value": "EMP-001",
+                                            "description": "Exact employee ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "emp_id__icontains",
+                                            "value": "EMP-",
+                                            "description": "Partial employee ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "first_name__icontains",
+                                            "value": "Ravi",
+                                            "description": "Partial first name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "last_name__icontains",
+                                            "value": "Kumar",
+                                            "description": "Partial last name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "mobile_number",
+                                            "value": "9876543210",
+                                            "description": "Exact mobile number",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "status",
+                                            "value": "active",
+                                            "description": "Employee status: active or inactive",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "Ravi",
+                                            "description": "Search employee name, ID, or mobile",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "sort_by",
+                                            "value": "first_name,emp_id",
+                                            "description": "Allowed employee sort fields: emp_id, first_name, last_name, mobile_number. Comma-separated.",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "sort_dir",
+                                            "value": "asc",
+                                            "description": "Sort direction: asc or desc",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -17231,15 +17719,24 @@
                                     ],
                                     "query": [
                                         {
-                                            "key": "date",
-                                            "value": "2026-11-18",
-                                            "description": "",
+                                            "key": "period",
+                                            "value": "monthly",
+                                            "description": "daily, weekly, monthly, quarterly, or yearly",
+                                            "disabled": true,
                                             "type": "string"
                                         },
                                         {
-                                            "key": "range",
-                                            "value": "month",
-                                            "description": "",
+                                            "key": "start_date",
+                                            "value": "2026-12-01",
+                                            "description": "Start date in YYYY-MM-DD",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "end_date",
+                                            "value": "2026-12-31",
+                                            "description": "End date in YYYY-MM-DD",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -17379,18 +17876,6 @@
                                     ],
                                     "query": [
                                         {
-                                            "key": "start_date",
-                                            "value": "2026-11-01",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "end_date",
-                                            "value": "2026-11-30",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
                                             "key": "status",
                                             "value": "PAID",
                                             "description": "",
@@ -17406,6 +17891,48 @@
                                             "key": "page_size",
                                             "value": "{{pageSize}}",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "patient",
+                                            "value": "{{patientId}}",
+                                            "description": "Patient ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "secondary_order__primary_order__booking_type",
+                                            "value": "OPD",
+                                            "description": "Booking type",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-issue_date",
+                                            "description": "Sort by issue_date, due_date, period_start, period_end, totals, status, or created_at",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "year",
+                                            "value": "2026",
+                                            "description": "Calendar year or fiscal year",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "month",
+                                            "value": "12",
+                                            "description": "Optional month number from 1 to 12; omit for all months",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "year_type",
+                                            "value": "CY",
+                                            "description": "CY for calendar year or FY for fiscal year",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -17659,9 +18186,24 @@
                                     ],
                                     "query": [
                                         {
-                                            "key": "date",
-                                            "value": "2026-11-18",
-                                            "description": "",
+                                            "key": "year",
+                                            "value": "2026",
+                                            "description": "Calendar year or fiscal year",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "month",
+                                            "value": "12",
+                                            "description": "Month number from 1 to 12",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "year_type",
+                                            "value": "CY",
+                                            "description": "CY for calendar year or FY for fiscal year",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -17772,6 +18314,20 @@
                                             "value": "2026",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "month",
+                                            "value": "12",
+                                            "description": "Optional month number from 1 to 12; omit for all months",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "year_type",
+                                            "value": "CY",
+                                            "description": "CY for calendar year or FY for fiscal year",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -17877,15 +18433,24 @@
                                     ],
                                     "query": [
                                         {
-                                            "key": "start_date",
-                                            "value": "2026-11-01",
-                                            "description": "",
+                                            "key": "year",
+                                            "value": "2026",
+                                            "description": "Calendar year or fiscal year",
+                                            "disabled": true,
                                             "type": "string"
                                         },
                                         {
-                                            "key": "end_date",
-                                            "value": "2026-11-30",
-                                            "description": "",
+                                            "key": "month",
+                                            "value": "12",
+                                            "description": "Optional month number from 1 to 12; omit for all months",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "year_type",
+                                            "value": "CY",
+                                            "description": "CY for calendar year or FY for fiscal year",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -18228,6 +18793,27 @@
                                             "key": "is_active",
                                             "value": "true",
                                             "description": "Active status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "location_type",
+                                            "value": "OPD",
+                                            "description": "Filter by annotated booking location type",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "booking_locality",
+                                            "value": "Central Bengaluru",
+                                            "description": "Filter by annotated booking locality",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "first_name",
+                                            "description": "Sort by supported patient fields including registration date, EMR count, and booking location",
                                             "disabled": true,
                                             "type": "string"
                                         }
@@ -18707,7 +19293,113 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "gender",
+                                            "value": "female",
+                                            "description": "Exact gender",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "blood_group",
+                                            "value": "O+",
+                                            "description": "Blood group",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "registered_by",
+                                            "value": "{{userId}}",
+                                            "description": "Registering user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "onboading_date",
+                                            "value": "2026-12-05T00:00:00Z",
+                                            "description": "Legacy onboarding datetime filter",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "onboarding_date",
+                                            "value": "2026-12-05T00:00:00Z",
+                                            "description": "Onboarding datetime filter",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "location_type",
+                                            "value": "OPD",
+                                            "description": "Annotated booking location type",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "booking_locality",
+                                            "value": "Central Bengaluru",
+                                            "description": "Annotated booking locality",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "registered_after",
+                                            "value": "2026-12-01T00:00:00Z",
+                                            "description": "Registered on or after",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "registered_before",
+                                            "value": "2026-12-31T23:59:59Z",
+                                            "description": "Registered on or before",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_probono",
+                                            "value": "false",
+                                            "description": "Pro bono status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_registration_fees_paid",
+                                            "value": "true",
+                                            "description": "Registration fee paid status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_deleted",
+                                            "value": "false",
+                                            "description": "Deleted status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "true",
+                                            "description": "Active status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "Ravi",
+                                            "description": "Search patient identity",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "first_name",
+                                            "description": "Sort by patient fields and booking annotations",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -18983,6 +19675,83 @@
                                             "key": "patient",
                                             "value": "{{patientId}}",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "title",
+                                            "value": "Discharge summary",
+                                            "description": "Exact title",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "title__icontains",
+                                            "value": "discharge",
+                                            "description": "Partial title",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "uploaded_by",
+                                            "value": "{{userId}}",
+                                            "description": "Uploader user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "created_at__date",
+                                            "value": "2026-12-05",
+                                            "description": "Creation date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "created_at__gte",
+                                            "value": "2026-12-01T00:00:00Z",
+                                            "description": "Created at or after",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "created_at__lte",
+                                            "value": "2026-12-31T23:59:59Z",
+                                            "description": "Created at or before",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "updated_at__date",
+                                            "value": "2026-12-05",
+                                            "description": "Update date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "updated_at__gte",
+                                            "value": "2026-12-01T00:00:00Z",
+                                            "description": "Updated at or after",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "updated_at__lte",
+                                            "value": "2026-12-31T23:59:59Z",
+                                            "description": "Updated at or before",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "discharge",
+                                            "description": "Search document and patient details",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort by title, dates, uploader, or patient",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -19712,6 +20481,20 @@
                                             "key": "search",
                                             "value": "Q-",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "patient",
+                                            "value": "{{patientId}}",
+                                            "description": "Patient ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort billing quotes by serialized fields",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -20976,7 +21759,15 @@
                                             "host": [
                                                 "{{baseUrl}}"
                                             ],
-                                            "query": [],
+                                            "query": [
+                                                {
+                                                    "key": "ordering",
+                                                    "value": "id",
+                                                    "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                }
+                                            ],
                                             "variable": []
                                         }
                                     },
@@ -21760,6 +22551,83 @@
                                                     "value": "20",
                                                     "description": "Optional page size.",
                                                     "type": "string"
+                                                },
+                                                {
+                                                    "key": "patient",
+                                                    "value": "{{patientId}}",
+                                                    "description": "Patient ID",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "booking_type",
+                                                    "value": "OPD",
+                                                    "description": "Booking type",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "booking_entity",
+                                                    "value": "VENUE",
+                                                    "description": "Booking entity",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "package",
+                                                    "value": "{{packageId}}",
+                                                    "description": "Package linked through a booking period",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "start_date",
+                                                    "value": "2026-12-01",
+                                                    "description": "Starts on or after",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "end_date",
+                                                    "value": "2026-12-31",
+                                                    "description": "Ends on or before",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "upcoming",
+                                                    "value": "true",
+                                                    "description": "Only future bookings",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "ongoing",
+                                                    "value": "true",
+                                                    "description": "Only currently ongoing bookings",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "past_order",
+                                                    "value": "true",
+                                                    "description": "Only completed bookings",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "search",
+                                                    "value": "Ravi",
+                                                    "description": "Search order and patient fields",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "ordering",
+                                                    "value": "-created_at",
+                                                    "description": "Sort by order, booking, patient, totals, date, venue, service, or package",
+                                                    "disabled": true,
+                                                    "type": "string"
                                                 }
                                             ],
                                             "variable": []
@@ -22259,7 +23127,85 @@
                                             "host": [
                                                 "{{baseUrl}}"
                                             ],
-                                            "query": [],
+                                            "query": [
+                                                {
+                                                    "key": "patient",
+                                                    "value": "{{patientId}}",
+                                                    "description": "Patient ID",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "booking_type",
+                                                    "value": "OPD",
+                                                    "description": "Booking type",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "status",
+                                                    "value": "LOBBY",
+                                                    "description": "Booking status",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "package",
+                                                    "value": "{{packageId}}",
+                                                    "description": "Package linked through a booking period",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "start_date",
+                                                    "value": "2026-12-01",
+                                                    "description": "Starts on or after",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "end_date",
+                                                    "value": "2026-12-31",
+                                                    "description": "Ends on or before",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "upcoming",
+                                                    "value": "true",
+                                                    "description": "Only future bookings",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "ongoing",
+                                                    "value": "true",
+                                                    "description": "Only currently ongoing bookings",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "past_order",
+                                                    "value": "true",
+                                                    "description": "Only completed bookings",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "search",
+                                                    "value": "Ravi",
+                                                    "description": "Search order and patient fields",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "ordering",
+                                                    "value": "venue",
+                                                    "description": "Sort by venue, service, package, patient, total, dates, or created_at",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                }
+                                            ],
                                             "variable": []
                                         }
                                     },
@@ -22349,7 +23295,85 @@
                                             "host": [
                                                 "{{baseUrl}}"
                                             ],
-                                            "query": [],
+                                            "query": [
+                                                {
+                                                    "key": "patient",
+                                                    "value": "{{patientId}}",
+                                                    "description": "Patient ID",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "booking_type",
+                                                    "value": "OPD",
+                                                    "description": "Booking type",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "status",
+                                                    "value": "LOBBY",
+                                                    "description": "Booking status",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "package",
+                                                    "value": "{{packageId}}",
+                                                    "description": "Package linked through a booking period",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "start_date",
+                                                    "value": "2026-12-01",
+                                                    "description": "Starts on or after",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "end_date",
+                                                    "value": "2026-12-31",
+                                                    "description": "Ends on or before",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "upcoming",
+                                                    "value": "true",
+                                                    "description": "Only future bookings",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "ongoing",
+                                                    "value": "true",
+                                                    "description": "Only currently ongoing bookings",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "past_order",
+                                                    "value": "true",
+                                                    "description": "Only completed bookings",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "search",
+                                                    "value": "Ravi",
+                                                    "description": "Search order and patient fields",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "ordering",
+                                                    "value": "service",
+                                                    "description": "Sort by service, venue, package, patient, total, dates, or created_at",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                }
+                                            ],
                                             "variable": []
                                         }
                                     },
@@ -22583,7 +23607,57 @@
                                             "host": [
                                                 "{{baseUrl}}"
                                             ],
-                                            "query": [],
+                                            "query": [
+                                                {
+                                                    "key": "patient",
+                                                    "value": "{{patientId}}",
+                                                    "description": "Patient ID",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "booking_type",
+                                                    "value": "OPD",
+                                                    "description": "Booking type",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "booking_entity",
+                                                    "value": "VENUE",
+                                                    "description": "Booking entity",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "status",
+                                                    "value": "LOBBY",
+                                                    "description": "Booking status",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "package",
+                                                    "value": "{{packageId}}",
+                                                    "description": "Package linked through a booking period",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "search",
+                                                    "value": "Ravi",
+                                                    "description": "Search order and patient fields",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "ordering",
+                                                    "value": "-created_at",
+                                                    "description": "Sort by supported primary booking fields",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                }
+                                            ],
                                             "variable": []
                                         }
                                     },
@@ -22821,6 +23895,83 @@
                                                     "key": "primary_order",
                                                     "value": "{{primaryOrderId}}",
                                                     "description": "Filter by primary booking.",
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "primary_order__patient",
+                                                    "value": "{{patientId}}",
+                                                    "description": "Parent booking patient ID",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "status__in",
+                                                    "value": "FULFILLED,UNFULFILLED",
+                                                    "description": "Comma-separated statuses",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "start_datetime__gte",
+                                                    "value": "2026-12-01T00:00:00Z",
+                                                    "description": "Starts on or after",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "start_datetime__lte",
+                                                    "value": "2026-12-31T23:59:59Z",
+                                                    "description": "Starts on or before",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "end_datetime__gte",
+                                                    "value": "2026-12-01T00:00:00Z",
+                                                    "description": "Ends on or after",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "end_datetime__lte",
+                                                    "value": "2026-12-31T23:59:59Z",
+                                                    "description": "Ends on or before",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "is_registration_fee",
+                                                    "value": "false",
+                                                    "description": "Registration fee period flag",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "from",
+                                                    "value": "2026-12-01T00:00:00Z",
+                                                    "description": "Legacy overlap range start",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "to",
+                                                    "value": "2026-12-31T23:59:59Z",
+                                                    "description": "Legacy overlap range end",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "search",
+                                                    "value": "Ravi",
+                                                    "description": "Search order, patient, service, package, and venue",
+                                                    "disabled": true,
+                                                    "type": "string"
+                                                },
+                                                {
+                                                    "key": "ordering",
+                                                    "value": "start_datetime",
+                                                    "description": "Sort by start/end, status, subtotal, or created_at",
+                                                    "disabled": true,
                                                     "type": "string"
                                                 }
                                             ],
@@ -23805,6 +24956,139 @@
                                             "key": "search",
                                             "value": "Sunrise",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "patient",
+                                            "value": "{{patientId}}",
+                                            "description": "Patient ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "user",
+                                            "value": "{{userId}}",
+                                            "description": "User ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "status__in",
+                                            "value": "DRAFT,PAID",
+                                            "description": "Comma-separated statuses",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "patient__first_name__icontains",
+                                            "value": "Ravi",
+                                            "description": "Partial patient first name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "patient__last_name__icontains",
+                                            "value": "Kumar",
+                                            "description": "Partial patient last name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "period_start__gte",
+                                            "value": "2026-12-01T00:00:00Z",
+                                            "description": "Invoice period starts after",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "period_end__lte",
+                                            "value": "2026-12-31T23:59:59Z",
+                                            "description": "Invoice period ends before",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "issue_date__gte",
+                                            "value": "2026-12-01",
+                                            "description": "Issued on or after",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "issue_date__lte",
+                                            "value": "2026-12-31",
+                                            "description": "Issued on or before",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "due_date__gte",
+                                            "value": "2026-12-01",
+                                            "description": "Due on or after",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "due_date__lte",
+                                            "value": "2026-12-31",
+                                            "description": "Due on or before",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "due_date__isnull",
+                                            "value": "false",
+                                            "description": "Whether a due date exists",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "total_amount__gte",
+                                            "value": "1000",
+                                            "description": "Minimum invoice total",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "total_amount__lte",
+                                            "value": "10000",
+                                            "description": "Maximum invoice total",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "remaining_amount__gte",
+                                            "value": "0",
+                                            "description": "Minimum remaining balance",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "remaining_amount__lte",
+                                            "value": "10000",
+                                            "description": "Maximum remaining balance",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "secondary_order__booking_type",
+                                            "value": "OPD",
+                                            "description": "Secondary booking type",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ternary_order__booking_type",
+                                            "value": "OPD",
+                                            "description": "Ternary booking type",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-issue_date",
+                                            "description": "Sort by patient, user, period, dates, status, and amounts",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -25322,6 +26606,132 @@
                                             "value": "AUTO_MAPPED",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "invoice_id",
+                                            "value": "{{billingInvoiceId}}",
+                                            "description": "Invoice ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "paid_date__month",
+                                            "value": "12",
+                                            "description": "Paid month",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "paid_date__year",
+                                            "value": "2026",
+                                            "description": "Paid year",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "paid_date__date",
+                                            "value": "2026-12-05",
+                                            "description": "Paid date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "paid_date__gte",
+                                            "value": "2026-12-01T00:00:00Z",
+                                            "description": "Paid at or after",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "paid_date__lte",
+                                            "value": "2026-12-31T23:59:59Z",
+                                            "description": "Paid at or before",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "patient",
+                                            "value": "{{patientId}}",
+                                            "description": "Patient ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "invoice__invoice_number__icontains",
+                                            "value": "INV-",
+                                            "description": "Partial invoice number",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "invoice__status",
+                                            "value": "PAID",
+                                            "description": "Invoice status",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "invoice__total_amount__gte",
+                                            "value": "1000",
+                                            "description": "Minimum invoice total",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "invoice__total_amount__lte",
+                                            "value": "10000",
+                                            "description": "Maximum invoice total",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "invoice__remaining_amount__gte",
+                                            "value": "0",
+                                            "description": "Minimum remaining balance",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "invoice__remaining_amount__lte",
+                                            "value": "10000",
+                                            "description": "Maximum remaining balance",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "amount__gte",
+                                            "value": "100",
+                                            "description": "Minimum payment amount",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "amount__lte",
+                                            "value": "5000",
+                                            "description": "Maximum payment amount",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_mapped",
+                                            "value": "true",
+                                            "description": "Payments linked to both a patient and invoice",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "REF-",
+                                            "description": "Search payment and invoice identifiers",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort by patient, invoice, amount, verification, method, or date",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -26239,6 +27649,13 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -26932,7 +28349,71 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "location_type",
+                                            "value": "OPD",
+                                            "description": "Location type",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "user",
+                                            "value": "{{userId}}",
+                                            "description": "User ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "user__first_name",
+                                            "value": "Ravi",
+                                            "description": "Exact user first name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "user__email",
+                                            "value": "ravi@example.com",
+                                            "description": "Exact user email",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "user__mobile_number",
+                                            "value": "9876543210",
+                                            "description": "Exact user mobile number",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "city",
+                                            "value": "Bengaluru",
+                                            "description": "Exact city",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "state",
+                                            "value": "Karnataka",
+                                            "description": "Exact state",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "Bengaluru",
+                                            "description": "Search user name, email, mobile, address, city, state, or postal code",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -27622,6 +29103,41 @@
                                             "key": "period",
                                             "value": "DAILY",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "owner",
+                                            "value": "{{userId}}",
+                                            "description": "Owner user ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "content_type",
+                                            "value": "{{contentTypeId}}",
+                                            "description": "Content type ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "object_id",
+                                            "value": "{{objectId}}",
+                                            "description": "Linked object ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "true",
+                                            "description": "Active packages",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort by created_at, price, name, or registration_fees",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -28768,7 +30284,7 @@
                                         {
                                             "key": "ordering",
                                             "value": "-created_at",
-                                            "description": "",
+                                            "description": "Sort by name, quantities, prices, or created_at",
                                             "type": "string"
                                         },
                                         {
@@ -29419,7 +30935,15 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -29715,7 +31239,7 @@
                                         {
                                             "key": "ordering",
                                             "value": "-created_at",
-                                            "description": "name, created_at",
+                                            "description": "Sort by name or created_at",
                                             "type": "string"
                                         },
                                         {
@@ -29778,6 +31302,20 @@
                                             "key": "has_logo",
                                             "value": "true",
                                             "description": "Must have a logo",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "city__iexact",
+                                            "value": "Bengaluru",
+                                            "description": "Exact case-insensitive city",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "city__icontains",
+                                            "value": "Beng",
+                                            "description": "Partial city",
                                             "disabled": true,
                                             "type": "string"
                                         }
@@ -30366,7 +31904,15 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -30973,7 +32519,7 @@
                                         {
                                             "key": "ordering",
                                             "value": "-created_at",
-                                            "description": "name, capacity, price_per_event, created_at",
+                                            "description": "Sort by name, capacity, price_per_event, or created_at",
                                             "type": "string"
                                         },
                                         {
@@ -31043,6 +32589,83 @@
                                             "key": "has_logo",
                                             "value": "true",
                                             "description": "Must have a logo",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "location__city__iexact",
+                                            "value": "Bengaluru",
+                                            "description": "Exact case-insensitive location city",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "location__city__icontains",
+                                            "value": "Beng",
+                                            "description": "Partial location city",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "location__state__iexact",
+                                            "value": "Karnataka",
+                                            "description": "Exact case-insensitive state",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "location__state__icontains",
+                                            "value": "Karn",
+                                            "description": "Partial state",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "capacity__exact",
+                                            "value": "100",
+                                            "description": "Exact capacity",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "capacity__gte",
+                                            "value": "50",
+                                            "description": "Minimum capacity",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "capacity__lte",
+                                            "value": "500",
+                                            "description": "Maximum capacity",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "price_per_event__gte",
+                                            "value": "10000",
+                                            "description": "Minimum event price",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "price_per_event__lte",
+                                            "value": "100000",
+                                            "description": "Maximum event price",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "external_decorators_allow__iexact",
+                                            "value": "true",
+                                            "description": "Allow external decorators",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "external_caterers_allow__iexact",
+                                            "value": "true",
+                                            "description": "Allow external caterers",
                                             "disabled": true,
                                             "type": "string"
                                         }
@@ -31667,7 +33290,15 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -31940,7 +33571,29 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "platform",
+                                            "value": "ohm",
+                                            "description": "Filter by platform",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "Ravi",
+                                            "description": "Search name, email, and mobile",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort by created_at or display_name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -32619,7 +34272,22 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "search",
+                                            "value": "appointment",
+                                            "description": "Search topic, question, or answer",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort by created_at, updated_at, or topic",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -33298,7 +34966,22 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "search",
+                                            "value": "welcome",
+                                            "description": "Search video name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort by created_at, updated_at, or video_name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -34148,6 +35831,34 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "channel",
+                                            "value": "email",
+                                            "description": "Filter by channel",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "priority",
+                                            "value": "HIGH",
+                                            "description": "Filter by priority",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "invoice",
+                                            "description": "Search title and message",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort by created_at, priority, or status",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -34359,7 +36070,43 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "channel",
+                                            "value": "email",
+                                            "description": "Filter by channel",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "category",
+                                            "value": "billing",
+                                            "description": "Filter by category",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "true",
+                                            "description": "Active templates",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "invoice",
+                                            "description": "Search name, subject, and body",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort by name or created_at",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -35723,6 +37470,27 @@
                                             "value": "{{tenantUserId}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "start_date",
+                                            "value": "2026-12-01",
+                                            "description": "Attendance on or after",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "end_date",
+                                            "value": "2026-12-31",
+                                            "description": "Attendance on or before",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "status",
+                                            "value": "PRESENT",
+                                            "description": "Attendance status code",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -36101,7 +37869,15 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -36677,6 +38453,69 @@
                                             "value": "nurse",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "id",
+                                            "value": "{{userId}}",
+                                            "description": "Employee ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "first_name",
+                                            "value": "Ravi",
+                                            "description": "Exact first name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "last_name",
+                                            "value": "Kumar",
+                                            "description": "Exact last name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__employee_id",
+                                            "value": "EMP-001",
+                                            "description": "Employee ID code",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "email",
+                                            "value": "ravi@example.com",
+                                            "description": "Email address",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "mobile_number",
+                                            "value": "9876543210",
+                                            "description": "Mobile number",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__category",
+                                            "value": "REGULAR",
+                                            "description": "Employee category",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "employee_profile__vendor_name",
+                                            "value": "Agency",
+                                            "description": "Vendor name",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "first_name",
+                                            "description": "Sort by identity and payroll summary fields",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -36931,6 +38770,13 @@
                                             "key": "is_finalized",
                                             "value": "false",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -37515,6 +39361,34 @@
                                             "key": "user_id",
                                             "value": "{{tenantUserId}}",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "change_type",
+                                            "value": "PROMOTION",
+                                            "description": "Change type",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "effective_from",
+                                            "value": "2026-12-01",
+                                            "description": "Effective date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "Ravi",
+                                            "description": "Search employee name, email, or mobile",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -38208,6 +40082,111 @@
                                             "key": "user",
                                             "value": "{{tenantUserId}}",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "salary_report",
+                                            "value": "{{salaryReportId}}",
+                                            "description": "Salary report ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "status__in",
+                                            "value": "SUCCESS,PENDING",
+                                            "description": "Comma-separated statuses",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "payment_method__in",
+                                            "value": "BANK,UPI",
+                                            "description": "Comma-separated payment methods",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "transaction_id",
+                                            "value": "TXN-001",
+                                            "description": "Transaction ID",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "payment_reference",
+                                            "value": "REF-001",
+                                            "description": "Payment reference",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "amount_paid__gte",
+                                            "value": "1000",
+                                            "description": "Minimum amount paid",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "amount_paid__lte",
+                                            "value": "50000",
+                                            "description": "Maximum amount paid",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "paid_at__date",
+                                            "value": "2026-12-05",
+                                            "description": "Paid date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "paid_at__isnull",
+                                            "value": "false",
+                                            "description": "Whether a paid timestamp exists",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "processed_at__isnull",
+                                            "value": "false",
+                                            "description": "Whether a processed timestamp exists",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "created_at__date",
+                                            "value": "2026-12-05",
+                                            "description": "Transaction creation date",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "salary_report__start_date",
+                                            "value": "2026-12-01",
+                                            "description": "Salary period start",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "salary_report__end_date",
+                                            "value": "2026-12-31",
+                                            "description": "Salary period end",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "EMP-001",
+                                            "description": "Search employee details",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort by transaction, payment, employee, report, and salary amounts",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -38930,6 +40909,20 @@
                                             "key": "page_size",
                                             "value": "{{pageSize}}",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "consultation",
+                                            "description": "Search booking and tenant fields",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-start_datetime",
+                                            "description": "Sort by start/end, created_at, status, or total_amount",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -41140,6 +43133,20 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "INV-",
+                                            "description": "Search payment, tenant, or invoice",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort by created_at, paid_at, or amount",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -41767,7 +43774,64 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
+                                    "query": [
+                                        {
+                                            "key": "plan_type",
+                                            "value": "monthly",
+                                            "description": "Legacy plan type alias for billing_period",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "billing_period",
+                                            "value": "monthly",
+                                            "description": "Filter by billing period",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "billing_period__in",
+                                            "value": "monthly,yearly",
+                                            "description": "Comma-separated billing periods",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "true",
+                                            "description": "Active plans",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "amount__gte",
+                                            "value": "1000",
+                                            "description": "Minimum plan amount",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "amount__lte",
+                                            "value": "10000",
+                                            "description": "Maximum plan amount",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "standard",
+                                            "description": "Search name, description, or code",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "name",
+                                            "description": "Sort by name, amount, billing period, or created_at",
+                                            "disabled": true,
+                                            "type": "string"
+                                        }
+                                    ],
                                     "variable": []
                                 }
                             },
@@ -44499,6 +46563,48 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "status__in",
+                                            "value": "active,trial",
+                                            "description": "Comma-separated subscription statuses",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "plan__billing_period",
+                                            "value": "monthly",
+                                            "description": "Plan billing period",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "plan__plan_type",
+                                            "value": "monthly",
+                                            "description": "Legacy plan type alias",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "true",
+                                            "description": "Active or trial subscriptions",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "provider",
+                                            "description": "Search tenant, owner email, or plan",
+                                            "disabled": true,
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort by start/end, status, or created_at",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -45161,6 +47267,13 @@
                                             "key": "page_size",
                                             "value": "{{pageSize}}",
                                             "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort tenants by fields exposed by the endpoint",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -47377,6 +49490,13 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Newest requests first",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -48295,6 +50415,13 @@
                                             "value": "{{pageSize}}",
                                             "description": "",
                                             "type": "string"
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "id",
+                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
+                                            "disabled": true,
+                                            "type": "string"
                                         }
                                     ],
                                     "variable": []
@@ -48989,21 +51116,10 @@
                                     ],
                                     "query": [
                                         {
-                                            "key": "page",
-                                            "value": "{{page}}",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "page_size",
-                                            "value": "{{pageSize}}",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "transaction_type",
-                                            "value": "CREDIT",
-                                            "description": "",
+                                            "key": "limit",
+                                            "value": "50",
+                                            "description": "Maximum number of transactions to return",
+                                            "disabled": true,
                                             "type": "string"
                                         }
                                     ],
@@ -49336,20 +51452,7 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [
-                                        {
-                                            "key": "start_date",
-                                            "value": "2026-01-01",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "end_date",
-                                            "value": "2026-12-31",
-                                            "description": "",
-                                            "type": "string"
-                                        }
-                                    ],
+                                    "query": [],
                                     "variable": []
                                 }
                             },

@@ -35,6 +35,7 @@ from .models import (
     TernaryOrder,
 )
 from .serializers import (
+    InvoiceCompatibilitySerializer,
     InvoiceSerializer,
     ContactBookingSerializer,
     LocationSerializer,
@@ -729,7 +730,7 @@ class QuoteViewSet(viewsets.ModelViewSet):
         quote = self.get_object()
         issue_now = request.data.get("issue_now", False)
         invoice = create_invoice_from_quote(quote, issue_now=bool(issue_now))
-        return Response(InvoiceSerializer(invoice).data, status=status.HTTP_201_CREATED)
+        return Response(InvoiceCompatibilitySerializer(invoice).data, status=status.HTTP_201_CREATED)
 
 
 # ---------------------------------------------------------------------------
@@ -739,9 +740,12 @@ class QuoteViewSet(viewsets.ModelViewSet):
 class InvoiceViewSet(viewsets.ModelViewSet):
     queryset = Invoice.objects.select_related(
         "patient", "user", "quote", "secondary_order", "ternary_order",
+        "secondary_order__primary_order", "secondary_order__venue__location",
+        "ternary_order__secondary_order__primary_order",
+        "ternary_order__secondary_order__venue__location", "ternary_order__venue__location",
         "venue", "service", "resource"
     ).prefetch_related("items", "payments")
-    serializer_class = InvoiceSerializer
+    serializer_class = InvoiceCompatibilitySerializer
     filterset_fields = {
         "status": ["exact", "in"],
         "invoice_type_tag": ["exact"],
@@ -772,12 +776,42 @@ class InvoiceViewSet(viewsets.ModelViewSet):
     )
     ordering = ("-issue_date",)
 
+    def get_serializer_class(self):
+        if self.action in ("create", "update", "partial_update"):
+            return InvoiceSerializer
+        return InvoiceCompatibilitySerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = InvoiceSerializer(data=request.data, context=self.get_serializer_context())
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        response_serializer = InvoiceCompatibilitySerializer(
+            serializer.instance, context=self.get_serializer_context()
+        )
+        return Response(response_serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop("partial", False)
+        instance = self.get_object()
+        serializer = InvoiceSerializer(
+            instance, data=request.data, partial=partial, context=self.get_serializer_context()
+        )
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        if getattr(instance, "_prefetched_objects_cache", None):
+            instance._prefetched_objects_cache = {}
+        response_serializer = InvoiceCompatibilitySerializer(
+            serializer.instance, context=self.get_serializer_context()
+        )
+        return Response(response_serializer.data)
+
     @action(detail=True, methods=["post"])
     def issue(self, request, pk=None):
         """Issue a draft invoice."""
         invoice = self.get_object()
         invoice = issue_invoice(invoice)
-        return Response(InvoiceSerializer(invoice).data)
+        return Response(InvoiceCompatibilitySerializer(invoice).data)
 
     @action(detail=True, methods=["post"], url_path="raise")
     def raise_invoice(self, request, pk=None):
@@ -789,7 +823,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         """Mark an invoice as VOID."""
         invoice = self.get_object()
         invoice = void_invoice(invoice)
-        return Response(InvoiceSerializer(invoice).data)
+        return Response(InvoiceCompatibilitySerializer(invoice).data)
 
     @action(detail=True, methods=["post"])
     def recalculate(self, request, pk=None):
@@ -797,7 +831,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         invoice = self.get_object()
         invoice.recalculate_from_items()
         invoice.recalculate_payments()
-        return Response(InvoiceSerializer(invoice).data)
+        return Response(InvoiceCompatibilitySerializer(invoice).data)
 
     @action(detail=True, methods=["post"], url_path="record-payment")
     def record_payment(self, request, pk=None):

@@ -99,12 +99,12 @@ class InvoiceListSerializer(serializers.ModelSerializer):
         read_only=True,
     )
     booking_venue = serializers.CharField(
-        source="secondary_order.primary_order.venue.name",
+        source="secondary_order.venue.name",
         read_only=True,
         allow_null=True,
     )
     booking_locality = serializers.CharField(
-        source="secondary_order.primary_order.venue.location.locality",
+        source="secondary_order.venue.location.locality",
         read_only=True,
         allow_null=True,
     )
@@ -143,6 +143,5 @@ class InvoiceListSerializer(serializers.ModelSerializer):
             "remaining_amount",
             "status",
             "due_date",
-            "issue_date",
             "issued_date",
         )
