@@ -39,7 +39,7 @@ class VenueViewSet(viewsets.ModelViewSet):
         "location__city",
         "location__state",
     ]
-    ordering_fields = ["name", "capacity", "price_per_event", "created_at"]
+    ordering_fields = ["name", "capacity", "created_at"]
     ordering = ["-created_at"]
 
     def get_queryset(self):

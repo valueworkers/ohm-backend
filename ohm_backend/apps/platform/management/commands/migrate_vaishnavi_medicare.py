@@ -420,35 +420,28 @@ class Command(BaseCommand):
         self.stdout.write("Migrating Venues & Services...")
         # Venues
         cur.execute("""
-            SELECT id, name, description, contact, website, social_links, capacity,
-                   price_per_event, rooms, floors, parking_slots, external_decorators_allow,
-                   external_caterers_allow, amenities, seating_arrangement, is_active,
-                   is_deleted, created_at, updated_at, owner_id, location_id
+            SELECT id, name, description, contact, website, capacity, rooms, floors,
+                   amenities, is_active, is_deleted, created_at, updated_at,
+                   owner_id, location_id
             FROM venue_manager_venue;
         """)
         venues = cur.fetchall()
         for r in venues:
-            owner_id = id_maps["users"].get(r[19])
-            location_id = id_maps["locations"].get(r[20])
+            owner_id = id_maps["users"].get(r[14])
+            location_id = id_maps["locations"].get(r[15])
             venue = Venue.objects.create(
                 name=r[1],
                 description=r[2] or "",
                 contact=r[3],
                 website=r[4],
-                social_links=r[5],
-                capacity=r[6] or 0,
-                price_per_event=r[7],
-                rooms=r[8] or 0,
-                floors=r[9] or 0,
-                parking_slots=r[10] or {},
-                external_decorators_allow=r[11],
-                external_caterers_allow=r[12],
-                amenities=r[13] or [],
-                seating_arrangement=r[14] or [],
-                is_active=r[15],
-                is_deleted=r[16],
-                created_at=r[17],
-                updated_at=r[18],
+                capacity=r[5] or 0,
+                rooms=r[6] or 0,
+                floors=r[7] or 0,
+                amenities=r[8] or [],
+                is_active=r[9],
+                is_deleted=r[10],
+                created_at=r[11],
+                updated_at=r[12],
                 owner_id=owner_id,
                 location_id=location_id,
             )

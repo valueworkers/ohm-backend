@@ -9,11 +9,7 @@ class VenueFilter(django_filters.FilterSet):
     locality = django_filters.CharFilter(field_name="location__locality", lookup_expr="icontains")
     min_capacity = django_filters.NumberFilter(field_name="capacity", lookup_expr="gte")
     max_capacity = django_filters.NumberFilter(field_name="capacity", lookup_expr="lte")
-    min_price = django_filters.NumberFilter(field_name="price_per_event", lookup_expr="gte")
-    max_price = django_filters.NumberFilter(field_name="price_per_event", lookup_expr="lte")
     is_active = django_filters.BooleanFilter()
-    external_decorators_allow = django_filters.BooleanFilter()
-    external_caterers_allow = django_filters.BooleanFilter()
     location__city__iexact = django_filters.CharFilter(field_name="location__city", lookup_expr="iexact")
     location__city__icontains = django_filters.CharFilter(field_name="location__city", lookup_expr="icontains")
     location__state__iexact = django_filters.CharFilter(field_name="location__state", lookup_expr="iexact")
@@ -21,10 +17,6 @@ class VenueFilter(django_filters.FilterSet):
     capacity__exact = django_filters.NumberFilter(field_name="capacity", lookup_expr="exact")
     capacity__gte = django_filters.NumberFilter(field_name="capacity", lookup_expr="gte")
     capacity__lte = django_filters.NumberFilter(field_name="capacity", lookup_expr="lte")
-    price_per_event__gte = django_filters.NumberFilter(field_name="price_per_event", lookup_expr="gte")
-    price_per_event__lte = django_filters.NumberFilter(field_name="price_per_event", lookup_expr="lte")
-    external_decorators_allow__iexact = django_filters.BooleanFilter(field_name="external_decorators_allow", lookup_expr="exact")
-    external_caterers_allow__iexact = django_filters.BooleanFilter(field_name="external_caterers_allow", lookup_expr="exact")
     manager = django_filters.NumberFilter(field_name="manager__id")
     staff = django_filters.NumberFilter(field_name="staff__id")
     location = django_filters.NumberFilter(field_name="location__id")
@@ -50,10 +42,6 @@ class VenueFilter(django_filters.FilterSet):
             "is_active",
             "min_capacity",
             "max_capacity",
-            "min_price",
-            "max_price",
-            "external_decorators_allow",
-            "external_caterers_allow",
             "manager",
             "staff",
             "location",
@@ -75,10 +63,6 @@ class VenueFilter(django_filters.FilterSet):
             "capacity__exact",
             "capacity__gte",
             "capacity__lte",
-            "price_per_event__gte",
-            "price_per_event__lte",
-            "external_decorators_allow__iexact",
-            "external_caterers_allow__iexact",
         ]
 
     def filter_has_photos(self, queryset, name, value):

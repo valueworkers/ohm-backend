@@ -88,16 +88,10 @@ class VenueSerializer(serializers.ModelSerializer):
             "description",
             "contact",
             "website",
-            "social_links",
             "capacity",
-            "price_per_event",
             "rooms",
             "floors",
-            "parking_slots",
-            "external_decorators_allow",
-            "external_caterers_allow",
             "amenities",
-            "seating_arrangement",
             "is_active",
             "is_deleted",
             "created_at",
@@ -229,7 +223,7 @@ class VenueDropdownSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Venue
-        fields = ["id", "name", "locality", "city", "price_per_event", "capacity"]
+        fields = ["id", "name", "locality", "city", "capacity"]
 
 
 class ServiceSerializer(serializers.ModelSerializer):

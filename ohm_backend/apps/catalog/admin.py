@@ -75,12 +75,10 @@ class PhotosAdmin(TenantModelAdmin):
 @admin.register(Venue)
 class VenueAdmin(TenantModelAdmin):
     list_display = (
-        "id", "name", "owner", "capacity", "price_per_event",
-        "rooms", "floors", "is_active", "is_deleted", "created_at",
+        "id", "name", "owner", "capacity", "rooms", "floors", "is_active", "is_deleted", "created_at",
     )
     list_filter = (
         "is_active", "is_deleted",
-        "external_decorators_allow", "external_caterers_allow",
         "created_at",
     )
     search_fields = (

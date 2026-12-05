@@ -66,21 +66,13 @@ class Venue(models.Model):
     )
     contact = models.CharField(max_length=15, blank=True, null=True)
     website = models.URLField(max_length=500, blank=True, null=True, help_text="Official website")
-    social_links = models.JSONField(blank=True, null=True)
 
     capacity = models.PositiveIntegerField(default=0, help_text="Total pax capacity")
-    price_per_event = models.DecimalField(max_digits=12, decimal_places=2, blank=True, null=True)
     rooms = models.PositiveSmallIntegerField(default=0)
     floors = models.PositiveSmallIntegerField(default=0)
     packages = GenericRelation("billing.Package", related_query_name="venue_packages")
-    parking_slots = models.JSONField(default=dict, blank=True, null=True)
-
-    external_decorators_allow = models.BooleanField(default=False)
-    external_caterers_allow = models.BooleanField(default=False)
 
     amenities = models.JSONField(default=list, blank=True, null=True)
-    seating_arrangement = models.JSONField(default=list, blank=True, null=True)
-
     is_active = models.BooleanField(default=True)
     is_deleted = models.BooleanField(default=False)
 
