@@ -244,6 +244,8 @@ When building new operational features (e.g., `booking`, `payroll`, `analysis`):
    ```
 3. **Module Feature Flags**: Tenants have an `enabled_modules` list (`Tenant.modules`). Platform admins grant access via `PATCH /api/platform/tenants/{id}/permissions/`. Custom views can guard access using DRF permissions.
 
+4. **Cloudinary Media Isolation**: Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the OHM environment. Video model uploads use a schema-specific folder (`ohm/<schema_name>/content/videos`), so identical filenames and public IDs from different workspaces do not collide. The database stores each video reference in that tenant's schema.
+
 ## 9. Plans, Billing, and Subscription Entitlements
 
 Plans and billing records live in the public platform schema. Plans hold the current recurring or one-time price; subscriptions retain a pricing snapshot selected at signup. Quotations and invoices store monetary snapshots so later catalogue changes do not rewrite historical totals.

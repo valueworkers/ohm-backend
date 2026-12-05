@@ -1,6 +1,12 @@
 from cloudinary.models import CloudinaryField
 from django.core.validators import RegexValidator
-from django.db import models
+from django.db import connection, models
+
+
+def cloudinary_video_folder(instance):
+    """Place each schema's video uploads in a distinct Cloudinary folder."""
+    schema_name = getattr(connection, "schema_name", "public") or "public"
+    return f"ohm/{schema_name}/content/videos"
 
 
 class Contact(models.Model):
@@ -78,7 +84,12 @@ class FAQItem(models.Model):
 
 class Video(models.Model):
     video_name = models.CharField(max_length=255)
-    video_file = CloudinaryField(resource_type="video", null=True, blank=True)
+    video_file = CloudinaryField(
+        resource_type="video",
+        folder=cloudinary_video_folder,
+        null=True,
+        blank=True,
+    )
     video_url = models.URLField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
