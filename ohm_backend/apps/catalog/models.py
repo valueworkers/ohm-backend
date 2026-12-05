@@ -1,13 +1,25 @@
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
 from django.contrib.contenttypes.models import ContentType
-from django.db import models
+from django.db import connection, models
 
 from apps.billing.constants import BookingType
+from .storage import TenantMediaCloudinaryStorage
+
+
+def tenant_photo_upload_to(instance, filename):
+    """Keep catalog photo assets in a separate Cloudinary folder per tenant."""
+    from pathlib import PurePath
+
+    schema_name = getattr(connection, "schema_name", "public") or "public"
+    return f"ohm/{schema_name}/catalog/photos/{PurePath(filename).name}"
 
 
 class Photos(models.Model):
-    image = models.ImageField(upload_to="entity_photos/")
+    image = models.ImageField(
+        upload_to=tenant_photo_upload_to,
+        storage=TenantMediaCloudinaryStorage(),
+    )
     is_primary = models.BooleanField(default=False)
     uploaded_at = models.DateTimeField(auto_now_add=True)
 

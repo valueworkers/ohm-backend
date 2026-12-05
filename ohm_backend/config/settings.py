@@ -4,6 +4,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from corsheaders.defaults import default_headers
 from django.core.exceptions import ImproperlyConfigured
+import cloudinary
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -34,6 +35,13 @@ REDIS_URL = env("REDIS_URL", "redis://localhost:6379/0")
 CLOUDINARY_CLOUD_NAME = env("CLOUDINARY_CLOUD_NAME", "")
 CLOUDINARY_API_KEY = env("CLOUDINARY_API_KEY", "")
 CLOUDINARY_API_SECRET = env("CLOUDINARY_API_SECRET", "")
+if all((CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET)):
+    cloudinary.config(
+        cloud_name=CLOUDINARY_CLOUD_NAME,
+        api_key=CLOUDINARY_API_KEY,
+        api_secret=CLOUDINARY_API_SECRET,
+        secure=True,
+    )
 
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-insecure-change-me")
