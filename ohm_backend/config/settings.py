@@ -227,7 +227,9 @@ if not DEBUG:
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STORAGES = {
-    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # Keep uploaded files on Cloudinary so API responses from every app return
+    # fetchable hosted URLs instead of pointing at the backend's local /media path.
+    "default": {"BACKEND": "cloudinary_storage.storage.RawMediaCloudinaryStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
 }
 
