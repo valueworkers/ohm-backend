@@ -73,6 +73,7 @@ RESERVED_SLUGS = {
 SHARED_APPS = [
     "django_tenants",
     "apps.platform",
+    "apps.bug_report",
     "django.contrib.contenttypes",
     "django.contrib.auth",
     "django.contrib.sessions",
