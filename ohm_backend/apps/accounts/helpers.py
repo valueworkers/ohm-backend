@@ -1,11 +1,12 @@
 import secrets
 import time
+import requests
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.cache import cache
-from django.core.exceptions import ImproperlyConfigured
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.mail import EmailMultiAlternatives, send_mail
 from django.db import connection
 from django.db.models import Q
@@ -25,6 +26,7 @@ OTP_EMAIL_CONFIG = {
 DEFAULT_OTP_EMAIL = ("Your OHM verification code", "accounts/otp-login.html")
 
 OTP_EXPIRY_MINUTES = OTP_TTL_SECONDS // 60
+FAST2SMS_OTP_URL = "https://www.fast2sms.com/dev/otp/send"
 
 
 # ---------- user lookup / eligibility ----------
@@ -42,7 +44,35 @@ def has_password(user):
 
 
 
-# ---------- OTP ----------
+# ---------- SMS OTP ----------
+def send_fast2sms_otp(*, phone, code, purpose):
+    """Send the issued OTP through Fast2SMS."""
+    auth_key = getattr(settings, "FAST2SMS_AUTH_KEY", "").strip()
+    otp_id = getattr(settings, "FAST2SMS_OTP_ID", "").strip()
+    if not auth_key or not otp_id:
+        raise ImproperlyConfigured("Configure FAST2SMS_AUTH_KEY and FAST2SMS_OTP_ID to send SMS OTPs.")
+
+    mobile = "".join(character for character in str(phone) if character.isdigit())
+    if len(mobile) == 12 and mobile.startswith("91"):
+        mobile = mobile[2:]
+    if len(mobile) != 10:
+        raise ValidationError("Fast2SMS requires a valid 10-digit Indian mobile number.")
+
+    response = requests.post(
+        FAST2SMS_OTP_URL,
+        json={"mobile": mobile, "otp_id": otp_id, "otp_expiry": 5, "otp_length": 6, "otp": code},
+        headers={"authorization": auth_key, "Content-Type": "application/json"},
+        timeout=10,
+    )
+    response.raise_for_status()
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise RuntimeError("Fast2SMS returned an invalid response.") from exc
+    if result.get("return") is not True:
+        raise RuntimeError("Fast2SMS rejected the OTP delivery request.")
+
+
 def _otp_key(user, purpose):
     # User IDs repeat across schemas, so include the active schema in the key.
     return f"otp:{connection.schema_name}:{user.pk}:{purpose}"

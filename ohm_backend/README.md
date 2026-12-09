@@ -340,7 +340,9 @@ All endpoints are hosted on the unified API host (`api.ohm.com`).
 | `EMAIL_HOST_PASSWORD`| `""` | SMTP password. |
 | `DEFAULT_FROM_EMAIL`| `noreply@ohm.local` | Outgoing email sender address. |
 | `QUOTE_AMP_ALLOWED_SENDERS` | `DEFAULT_FROM_EMAIL` | Comma-separated sender addresses allowed to submit in-email quote actions. Register the production sender for AMP for Email and ensure it passes SPF, DKIM, and DMARC. |
-| `OHM_SMS_OTP_BACKEND`| `""` | Dotted Python path to custom SMS OTP sender callable. |
+| `OHM_SMS_OTP_BACKEND`| `apps.accounts.helpers.send_fast2sms_otp` | Dotted Python path to SMS OTP sender callable. |
+| `FAST2SMS_AUTH_KEY` | `""` | Fast2SMS authorization key used by the default SMS OTP sender. |
+| `FAST2SMS_OTP_ID` | `""` | Fast2SMS OTP template ID used by the default SMS OTP sender. |
 
 ---
 

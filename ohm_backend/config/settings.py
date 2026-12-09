@@ -244,7 +244,11 @@ EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "noreply@ohm.local")
 QUOTE_AMP_ALLOWED_SENDERS = env_csv("QUOTE_AMP_ALLOWED_SENDERS", [DEFAULT_FROM_EMAIL])
 
-OHM_SMS_OTP_BACKEND = env("OHM_SMS_OTP_BACKEND", "")
+OHM_SMS_OTP_BACKEND = env(
+    "OHM_SMS_OTP_BACKEND", "apps.accounts.helpers.send_fast2sms_otp"
+)
+FAST2SMS_AUTH_KEY = env("FAST2SMS_AUTH_KEY", "")
+FAST2SMS_OTP_ID = env("FAST2SMS_OTP_ID", "")
 
 # --- Cache ------------------------------------------------------------------
 CACHES = {
