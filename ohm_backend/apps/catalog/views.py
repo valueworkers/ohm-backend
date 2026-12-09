@@ -3,13 +3,13 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, status, views, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts.permissions import is_root_user, is_superadmin, is_tenant_admin
 from .filters import ResourceFilter, ServiceFilter, VenueFilter
 from .models import Photos, Resource, Service, Venue
-from .permissions import CanAssignUsers, can_manage_entity
+from .permissions import CanAssignUsers, EntityAccessPermission, can_manage_entity
 from .serializers import (
     EntityAssignUsersSerializer,
     PhotoUploadSerializer,
@@ -26,6 +26,7 @@ from .services import EntityAssignmentService, PhotoService
 
 class VenueViewSet(viewsets.ModelViewSet):
     serializer_class = VenueSerializer
+    permission_classes = [EntityAccessPermission]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filterset_class = VenueFilter
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
@@ -81,6 +82,7 @@ class VenueViewSet(viewsets.ModelViewSet):
 
 class ServiceViewSet(viewsets.ModelViewSet):
     serializer_class = ServiceSerializer
+    permission_classes = [EntityAccessPermission]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filterset_class = ServiceFilter
     search_fields = [
@@ -125,6 +127,40 @@ class ServiceViewSet(viewsets.ModelViewSet):
         queryset = self.filter_queryset(self.get_queryset())
         serializer = ServiceDropdownSerializer(queryset, many=True)
         return Response(serializer.data)
+
+
+class PublicVenueViewSet(VenueViewSet):
+    """Read-only public catalogue endpoint for active venues in this tenant."""
+
+    permission_classes = [AllowAny]
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        return Venue.objects.select_related("owner", "location").prefetch_related(
+            "manager", "staff", "photos"
+        ).filter(is_deleted=False, is_active=True)
+
+    @action(detail=False, methods=["get"], url_path="venue_dropdown")
+    def venue_dropdown(self, request):
+        queryset = self.filter_queryset(self.get_queryset())
+        return Response(VenueDropdownSerializer(queryset, many=True).data)
+
+
+class PublicServiceViewSet(ServiceViewSet):
+    """Read-only public catalogue endpoint for active services in this tenant."""
+
+    permission_classes = [AllowAny]
+    http_method_names = ["get", "head", "options"]
+
+    def get_queryset(self):
+        return Service.objects.select_related("owner").prefetch_related(
+            "manager", "staff", "venue", "photos"
+        ).filter(is_deleted=False, is_active=True)
+
+    @action(detail=False, methods=["get"], url_path="service_dropdown")
+    def service_dropdown(self, request):
+        queryset = self.filter_queryset(self.get_queryset())
+        return Response(ServiceDropdownSerializer(queryset, many=True).data)
 
 
 class ResourceViewSet(viewsets.ModelViewSet):

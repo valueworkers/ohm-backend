@@ -112,6 +112,26 @@ If unavailable or reserved:
 }
 ```
 
+### 1.4 Public Venue and Service Catalogue
+- **Tenant header**: `X-Tenant: <tenant-slug>` (required to select the workspace)
+- **Authentication**: None
+- `GET /api/catalog/public-venues/` and `/api/catalog/public-venues/{id}/` list and retrieve active venues.
+- `GET /api/catalog/public-venues/venue_dropdown/` returns the venue dropdown fields.
+- `GET /api/catalog/public-services/` and `/api/catalog/public-services/{id}/` list and retrieve active services.
+- `GET /api/catalog/public-services/service_dropdown/` returns the service dropdown fields.
+- Catalogue filtering and search use the tenant's existing venue and service filters. These public routes are read-only and never return inactive or deleted records.
+- The existing `GET /api/catalog/venues/` and `GET /api/catalog/services/` routes also allow public reads; writes remain authenticated and permission-checked.
+
+### 1.5 Public Content Reads
+- **Tenant header**: `X-Tenant: <tenant-slug>` (required to select the workspace)
+- **Authentication**: None for read methods
+- `GET /api/content/faq/`, `/api/content/faq/{id}/`
+- `GET /api/content/video/`, `/api/content/video/{id}/`
+- `GET /api/content/contacts/`, `/api/content/contacts/{id}/`
+- These endpoints are public read-only; create, update, and delete require an authenticated administrator or owner.
+
+The legacy owner-registration route is represented by `POST /api/platform/onboarding/requests/` in OHM. It submits a provider application for review and tenant provisioning, rather than creating an owner account outside a workspace.
+
 ---
 
 ## 2. Authentication
