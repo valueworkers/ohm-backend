@@ -1520,6 +1520,59 @@
                                 "strictSSL": false,
                                 "followRedirects": true
                             }
+                        },
+                        {
+                            "name": "Register customer (legacy route)",
+                            "description": "Public tenant customer registration. Requires X-Tenant; uses the same serializer as /registrations/.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "noauth"
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/auth/register/customer/",
+                                    "path": [
+                                        "api",
+                                        "auth",
+                                        "register",
+                                        "customer"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"email\": \"patient@example.com\",\n  \"password\": \"StrongPassword123!\",\n  \"first_name\": \"Asha\",\n  \"last_name\": \"Rao\",\n  \"mobile_number\": \"9876543210\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "response": []
                         }
                     ],
                     "event": [
@@ -23945,13 +23998,13 @@
                                             }
                                         ],
                                         "url": {
-                                            "raw": "{{baseUrl}}/api/billing/bookings/{{primaryOrderId}}/order-info/",
+                                            "raw": "{{baseUrl}}/api/billing/bookings/{{primaryOrderId}}/order_info/",
                                             "path": [
                                                 "api",
                                                 "billing",
                                                 "bookings",
                                                 "{{primaryOrderId}}",
-                                                "order-info"
+                                                "order_info"
                                             ],
                                             "host": [
                                                 "{{baseUrl}}"
@@ -23980,13 +24033,13 @@
                                                     }
                                                 ],
                                                 "url": {
-                                                    "raw": "{{baseUrl}}/api/billing/bookings/{{primaryOrderId}}/order-info/",
+                                                    "raw": "{{baseUrl}}/api/billing/bookings/{{primaryOrderId}}/order_info/",
                                                     "path": [
                                                         "api",
                                                         "billing",
                                                         "bookings",
                                                         "{{primaryOrderId}}",
-                                                        "order-info"
+                                                        "order_info"
                                                     ],
                                                     "host": [
                                                         "{{baseUrl}}"
@@ -24042,12 +24095,12 @@
                                             }
                                         ],
                                         "url": {
-                                            "raw": "{{baseUrl}}/api/billing/bookings/by-venue/",
+                                            "raw": "{{baseUrl}}/api/billing/bookings/by_venue/",
                                             "path": [
                                                 "api",
                                                 "billing",
                                                 "bookings",
-                                                "by-venue"
+                                                "by_venue"
                                             ],
                                             "host": [
                                                 "{{baseUrl}}"
@@ -24143,12 +24196,12 @@
                                                     }
                                                 ],
                                                 "url": {
-                                                    "raw": "{{baseUrl}}/api/billing/bookings/by-venue/",
+                                                    "raw": "{{baseUrl}}/api/billing/bookings/by_venue/",
                                                     "path": [
                                                         "api",
                                                         "billing",
                                                         "bookings",
-                                                        "by-venue"
+                                                        "by_venue"
                                                     ],
                                                     "host": [
                                                         "{{baseUrl}}"
@@ -24204,12 +24257,12 @@
                                             }
                                         ],
                                         "url": {
-                                            "raw": "{{baseUrl}}/api/billing/bookings/by-service/",
+                                            "raw": "{{baseUrl}}/api/billing/bookings/by_service/",
                                             "path": [
                                                 "api",
                                                 "billing",
                                                 "bookings",
-                                                "by-service"
+                                                "by_service"
                                             ],
                                             "host": [
                                                 "{{baseUrl}}"
@@ -24305,12 +24358,12 @@
                                                     }
                                                 ],
                                                 "url": {
-                                                    "raw": "{{baseUrl}}/api/billing/bookings/by-service/",
+                                                    "raw": "{{baseUrl}}/api/billing/bookings/by_service/",
                                                     "path": [
                                                         "api",
                                                         "billing",
                                                         "bookings",
-                                                        "by-service"
+                                                        "by_service"
                                                     ],
                                                     "host": [
                                                         "{{baseUrl}}"
@@ -24380,13 +24433,13 @@
                                             }
                                         ],
                                         "url": {
-                                            "raw": "{{baseUrl}}/api/billing/bookings/{{primaryOrderId}}/change-status/",
+                                            "raw": "{{baseUrl}}/api/billing/bookings/{{primaryOrderId}}/change_status/",
                                             "path": [
                                                 "api",
                                                 "billing",
                                                 "bookings",
                                                 "{{primaryOrderId}}",
-                                                "change-status"
+                                                "change_status"
                                             ],
                                             "host": [
                                                 "{{baseUrl}}"
@@ -24421,13 +24474,13 @@
                                                     }
                                                 ],
                                                 "url": {
-                                                    "raw": "{{baseUrl}}/api/billing/bookings/{{primaryOrderId}}/change-status/",
+                                                    "raw": "{{baseUrl}}/api/billing/bookings/{{primaryOrderId}}/change_status/",
                                                     "path": [
                                                         "api",
                                                         "billing",
                                                         "bookings",
                                                         "{{primaryOrderId}}",
-                                                        "change-status"
+                                                        "change_status"
                                                     ],
                                                     "host": [
                                                         "{{baseUrl}}"
@@ -25728,6 +25781,60 @@
                                         "strictSSL": false,
                                         "followRedirects": true
                                     }
+                                },
+                                {
+                                    "name": "Update service line on booking (POST)",
+                                    "description": "POST alias for updating a service line; same payload as PATCH.",
+                                    "event": [],
+                                    "auth": {},
+                                    "request": {
+                                        "auth": {
+                                            "type": "noauth"
+                                        },
+                                        "method": "POST",
+                                        "header": [
+                                            {
+                                                "key": "Accept",
+                                                "value": "application/json",
+                                                "type": "string"
+                                            },
+                                            {
+                                                "key": "X-Tenant",
+                                                "value": "{{tenantSlug}}",
+                                                "type": "string"
+                                            },
+                                            {
+                                                "key": "Content-Type",
+                                                "value": "application/json",
+                                                "type": "string"
+                                            }
+                                        ],
+                                        "url": {
+                                            "raw": "{{baseUrl}}/api/billing/bookings/{{primaryOrderId}}/update-ternary-service/",
+                                            "path": [
+                                                "api",
+                                                "billing",
+                                                "bookings",
+                                                "{{primaryOrderId}}",
+                                                "update-ternary-service"
+                                            ],
+                                            "host": [
+                                                "{{baseUrl}}"
+                                            ],
+                                            "query": [],
+                                            "variable": []
+                                        },
+                                        "body": {
+                                            "mode": "raw",
+                                            "raw": "{\n  \"ternary_order_id\": 1\n}",
+                                            "options": {
+                                                "raw": {
+                                                    "language": "json"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "response": []
                                 }
                             ],
                             "event": [
@@ -34813,6 +34920,244 @@
                         }
                     ],
                     "auth": {}
+                },
+                {
+                    "name": "Public Catalogue",
+                    "description": "Anonymous, read-only tenant catalogue endpoints. X-Tenant selects the workspace.",
+                    "item": [
+                        {
+                            "name": "List public venues",
+                            "description": "Lists active venues.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "noauth"
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/public-venues/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "public-venues"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Get public venue",
+                            "description": "Returns one active venue.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "noauth"
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/public-venues/{{venueId}}/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "public-venues",
+                                        "{{venueId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Public venue dropdown",
+                            "description": "Legacy-compatible venue dropdown action.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "noauth"
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/public-venues/venue_dropdown/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "public-venues",
+                                        "venue_dropdown"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "List public services",
+                            "description": "Lists active services.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "noauth"
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/public-services/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "public-services"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Get public service",
+                            "description": "Returns one active service.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "noauth"
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/public-services/{{serviceId}}/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "public-services",
+                                        "{{serviceId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Public service dropdown",
+                            "description": "Legacy-compatible service dropdown action.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "noauth"
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/public-services/service_dropdown/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "public-services",
+                                        "service_dropdown"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": []
+                        }
+                    ]
                 }
             ],
             "event": [
@@ -50423,365 +50768,35 @@
                             }
                         },
                         {
-                            "name": "PUT /api/platform/my/tenants/<recordId>/",
-                            "description": "Update tenant profile fields (supports application/json or multipart/form-data for logo file uploads).",
+                            "name": "Deactivate my tenant",
+                            "description": "Suspends the tenant selected by X-Tenant. Requires Tenant Admin access.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
-                                },
-                                "method": "PUT",
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"name\": \"Example Health\",\n  \"contact_email\": \"owner@example.com\",\n  \"contact_phone\": \"+15551234567\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"tags\": [\n    \"clinic\"\n  ],\n  \"default_currency\": \"INR\"\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                },
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json",
-                                        "description": "",
-                                        "type": "string"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json",
-                                        "description": "",
-                                        "type": "string"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/platform/my/tenants/{{recordId}}/",
-                                    "path": [
-                                        "api",
-                                        "platform",
-                                        "my",
-                                        "tenants",
-                                        "{{recordId}}"
-                                    ],
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "query": [],
-                                    "variable": []
-                                }
-                            },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "PUT",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/platform/my/tenants/{{recordId}}/",
-                                            "path": [
-                                                "api",
-                                                "platform",
-                                                "my",
-                                                "tenants",
-                                                "{{recordId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"name\": \"Example Health\",\n  \"contact_email\": \"owner@example.com\",\n  \"contact_phone\": \"+15551234567\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"tags\": [\n    \"clinic\"\n  ],\n  \"default_currency\": \"INR\"\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
-                        },
-                        {
-                            "name": "Get my tenant",
-                            "description": "Retrieve one owned tenant. Uses a platform-schema tenant-owner token; omit X-Tenant.",
-                            "event": [],
-                            "auth": {},
-                            "request": {
-                                "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
-                                },
-                                "method": "GET",
-                                "body": {},
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json",
-                                        "description": "",
-                                        "type": "string"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/platform/my/tenants/{{tenantId}}/",
-                                    "path": [
-                                        "api",
-                                        "platform",
-                                        "my",
-                                        "tenants",
-                                        "{{tenantId}}"
-                                    ],
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "query": [],
-                                    "variable": []
-                                }
-                            },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "GET",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/platform/my/tenants/{{tenantId}}/",
-                                            "path": [
-                                                "api",
-                                                "platform",
-                                                "my",
-                                                "tenants",
-                                                "{{tenantId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
-                        },
-                        {
-                            "name": "Update my tenant profile",
-                            "description": "Update tenant profile fields (supports application/json or multipart/form-data for logo file uploads).",
-                            "event": [],
-                            "auth": {},
-                            "request": {
-                                "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
-                                },
-                                "method": "PATCH",
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"name\": \"Example Health\",\n  \"contact_email\": \"owner@example.com\",\n  \"contact_phone\": \"+15551234567\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"tags\": [\n    \"clinic\"\n  ],\n  \"default_currency\": \"INR\"\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                },
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json",
-                                        "description": "",
-                                        "type": "string"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json",
-                                        "description": "",
-                                        "type": "string"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/platform/my/tenants/{{tenantId}}/",
-                                    "path": [
-                                        "api",
-                                        "platform",
-                                        "my",
-                                        "tenants",
-                                        "{{tenantId}}"
-                                    ],
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "query": [],
-                                    "variable": []
-                                }
-                            },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "PATCH",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/platform/my/tenants/{{tenantId}}/",
-                                            "path": [
-                                                "api",
-                                                "platform",
-                                                "my",
-                                                "tenants",
-                                                "{{tenantId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"name\": \"Example Health\",\n  \"contact_email\": \"owner@example.com\",\n  \"contact_phone\": \"+15551234567\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"tags\": [\n    \"clinic\"\n  ],\n  \"default_currency\": \"INR\"\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
-                        },
-                        {
-                            "name": "Activate my tenant",
-                            "description": "Owner can activate only a provisioning tenant after required profile fields are complete. Uses a platform-schema tenant-owner token; omit X-Tenant.",
-                            "event": [],
-                            "auth": {},
-                            "request": {
-                                "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth"
                                 },
                                 "method": "POST",
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                },
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
-                                        "description": "",
                                         "type": "string"
                                     },
                                     {
-                                        "key": "Content-Type",
-                                        "value": "application/json",
-                                        "description": "",
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
                                         "type": "string"
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/platform/my/tenants/{{tenantId}}/activate/",
+                                    "raw": "{{baseUrl}}/api/platform/my/tenants/deactivate/",
                                     "path": [
                                         "api",
                                         "platform",
                                         "my",
                                         "tenants",
-                                        "{{tenantId}}",
-                                        "activate"
+                                        "deactivate"
                                     ],
                                     "host": [
                                         "{{baseUrl}}"
@@ -50790,63 +50805,7 @@
                                     "variable": []
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/platform/my/tenants/{{tenantId}}/activate/",
-                                            "path": [
-                                                "api",
-                                                "platform",
-                                                "my",
-                                                "tenants",
-                                                "{{tenantId}}",
-                                                "activate"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         }
                     ],
                     "event": [
