@@ -7,7 +7,7 @@ API views for the billing, quotation, order, and invoice domain.
 from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import CharField, Count, DateTimeField, IntegerField, Max, Min, Prefetch, Q
+from django.db.models import CharField, Count, DateTimeField, IntegerField, Max, Min, Prefetch, Q, Sum
 from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -878,6 +878,23 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             "sent_at": invoice.sent_at,
         })
 
+    @action(detail=False, methods=['get'])
+    def summary(self, request):
+        """Get invoice summary statistics for the current user."""
+        queryset = self.filter_queryset(self.get_queryset())
+        total_stats = queryset.aggregate(
+            generated_invoices=Count('id'),
+            total_amount=Sum('total_amount'),
+            paid_amount=Sum('paid_amount'),
+            remaining_amount=Sum('remaining_amount'),
+            unpaid_count=Count('id', filter=Q(status=InvoiceStatus.UNPAID)),
+            partially_paid_count=Count('id', filter=Q(status=InvoiceStatus.PARTIALLY_PAID)),
+            paid_count=Count('id', filter=Q(status=InvoiceStatus.PAID))
+        )
+
+        serializer = InvoiceSummarySerializer(total_stats)
+        return Response(serializer.data)
+
 
 class PaymentViewSet(viewsets.ModelViewSet):
     queryset = Payment.objects.select_related("invoice", "patient")
@@ -921,6 +938,23 @@ class PaymentViewSet(viewsets.ModelViewSet):
             else:
                 queryset = queryset.filter(Q(patient__isnull=True) | Q(invoice__isnull=True))
         return queryset
+
+    @action(detail=False, methods=["get"])
+    def summary(self, request):
+        """Return totals for payments matching the current payment filters."""
+        queryset = self.filter_queryset(self.get_queryset())
+        summary = queryset.aggregate(
+            total_payments=Count("id"),
+            total_amount=Sum("amount"),
+            verified_payments=Count("id", filter=Q(is_verified=True)),
+            unverified_payments=Count("id", filter=Q(is_verified=False)),
+            mapped_payments=Count("id", filter=Q(patient__isnull=False, invoice__isnull=False)),
+            unmapped_payments=Count(
+                "id", filter=Q(patient__isnull=True) | Q(invoice__isnull=True)
+            ),
+        )
+        summary["total_amount"] = summary["total_amount"] or Decimal("0.00")
+        return Response(summary)
 
     @action(detail=True, methods=["post"])
     def verify(self, request, pk=None):
