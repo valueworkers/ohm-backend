@@ -80,8 +80,19 @@ class OrderQuerySet(QuerySet):
 
     def with_related(self):
         return self.select_related(
-            "patient", "venue", "service", "package", "user"
-        ).prefetch_related("secondary_orders__ternary_orders")
+            "patient", "user"
+        ).prefetch_related(
+            Prefetch(
+                "secondary_orders",
+                queryset=SecondaryOrder.objects.select_related(
+                    "venue", "service", "package"
+                ).prefetch_related(
+                    "ternary_orders__venue",
+                    "ternary_orders__service",
+                    "ternary_orders__package",
+                ),
+            )
+        )
 
     def exclude_status(self, statuses: list):
         return self.exclude(status__in=statuses)

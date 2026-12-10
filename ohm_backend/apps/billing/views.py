@@ -760,9 +760,16 @@ class InvoiceViewSet(viewsets.ModelViewSet):
     """
   
     queryset = Invoice.objects.select_related(
-        'secondary_order__primary_order__venue__location',
-        'secondary_order__primary_order__service',
-        'secondary_order__primary_order__package',
+        'secondary_order__primary_order__patient',
+        'secondary_order__primary_order__user',
+        'secondary_order__venue__location',
+        'secondary_order__service',
+        'secondary_order__package',
+        'ternary_order__secondary_order__primary_order__patient',
+        'ternary_order__secondary_order__primary_order__user',
+        'ternary_order__secondary_order__venue__location',
+        'ternary_order__secondary_order__service',
+        'ternary_order__secondary_order__package',
         'ternary_order__venue__location',
         'ternary_order__service',
         'ternary_order__package',
