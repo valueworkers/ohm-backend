@@ -736,7 +736,7 @@ class Command(BaseCommand):
         self.stdout.write("Migrating Invoices and Payments...")
         cur.execute("""
             SELECT id, total_amount, paid_amount, remaining_amount, status, due_date,
-                   created_at, updated_at, patient_id, user_id, invoice_number, issued_date,
+                   created_at, updated_at, patient_id, user_id, invoice_number, issue_date,
                    tax_amount, period_end, period_start, subtotal, secondary_order_id,
                    discount_amount, parent_invoice_id, premium_amount, ternary_order_id
             FROM booking_totalinvoice;

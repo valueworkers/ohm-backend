@@ -570,6 +570,20 @@ class SendEmailSerializer(serializers.Serializer):
 # Invoice & Payment Serializers
 # ---------------------------------------------------------------------------
 
+class InvoiceItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = InvoiceItem
+        fields = [
+            "id", "position", "line_type", "description", "hsn_sac",
+            "specification", "quantity", "uom", "unit_price",
+            "discount_percent", "lead_time", "gst_rate", "discount_amount",
+            "taxable_value", "cgst_amount", "sgst_amount", "igst_amount", "amount",
+        ]
+        read_only_fields = [
+            "id", "discount_amount", "taxable_value", "cgst_amount",
+            "sgst_amount", "igst_amount", "amount",
+        ]
+
 class PaymentSerializer(serializers.ModelSerializer):
     """Serializer for Payment model"""
     patient_name = serializers.CharField(
@@ -636,6 +650,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
 
     payments = PaymentSerializer(many=True, read_only=True)
     booking = serializers.SerializerMethodField(read_only=True)
+    items = InvoiceItemSerializer(many=True, required=False)
 
     class Meta:
         model = Invoice
@@ -653,10 +668,17 @@ class InvoiceSerializer(serializers.ModelSerializer):
             'remaining_amount',
             'status',
             'due_date',
-            'issued_date',
+            'issue_date',
             'created_at',
             'updated_at',
-            
+            'invoice_type_tag', 'booking_entity', 'venue', 'service', 'resource',
+            'quote', 'secondary_order', 'ternary_order', 'parent_invoice',
+            'patient', 'user', 'customer_name', 'attention', 'address',
+            'buyer_email', 'cc_emails', 'bcc_emails', 'gstin', 'state',
+            'state_code', 'is_interstate', 'ship_to', 'your_ref', 'issuer',
+            'due_days', 'currency', 'taxable_amount',
+            'cgst_amount', 'sgst_amount', 'igst_amount', 'round_off',
+            'amount_received', 'terms', 'notes', 'pdf', 'sent_at', 'items',
             'booking',
             'payments',
         ]
@@ -666,7 +688,21 @@ class InvoiceSerializer(serializers.ModelSerializer):
             'total_amount',
             'remaining_amount',
             'paid_amount',
+            'state_code', 'is_interstate', 'taxable_amount', 'cgst_amount',
+            'sgst_amount', 'igst_amount', 'round_off', 'sent_at',
         ]
+
+    def create(self, validated_data):
+        items_data = validated_data.pop("items", [])
+        from .services import save_invoice
+        return save_invoice(Invoice(**validated_data), items_data)
+
+    def update(self, instance, validated_data):
+        items_data = validated_data.pop("items", None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        from .services import save_invoice
+        return save_invoice(instance, items_data)
 
     def validate_discount_amount(self, value):
         if value < 0:
@@ -709,13 +745,13 @@ class InvoiceSerializer(serializers.ModelSerializer):
 
             return {
                 "order_id": secondary.order_id,
-                "venue": booking_obj.venue.name if booking_obj.venue else None,
-                "locality": booking_obj.venue.location.locality if booking_obj.venue else None,
-                "location": booking_obj.venue.location.full_address() if booking_obj.venue else None,
+                "venue": secondary.venue.name if secondary.venue else None,
+                "locality": secondary.venue.location.locality if secondary.venue and secondary.venue.location else None,
+                "location": secondary.venue.location.full_address() if secondary.venue and secondary.venue.location else None,
                 "service": secondary.booking_service,
                 "package": secondary.booking_package,
-                "location_type": booking_obj.booking_type,
-                "address": _resolve_location(booking_obj, booking_obj.venue),
+                "location_type": secondary.booking_type,
+                "address": _resolve_location(secondary, secondary.venue),
             }
 
         # Case 2: Ternary Order
@@ -728,9 +764,9 @@ class InvoiceSerializer(serializers.ModelSerializer):
 
             return {
                 "order_id": ternary.order_id,
-                "venue": booking_obj.venue.name if booking_obj.venue else None,
-                "locality": booking_obj.venue.location.locality if booking_obj.venue else None,
-                "location": booking_obj.venue.location.full_address() if booking_obj.venue else None,
+                "venue": ternary.venue.name if ternary.venue else None,
+                "locality": ternary.venue.location.locality if ternary.venue and ternary.venue.location else None,
+                "location": ternary.venue.location.full_address() if ternary.venue and ternary.venue.location else None,
                 "service": ternary.booking_service,
                 "package": ternary.booking_package,
                 "location_type": ternary.booking_type,

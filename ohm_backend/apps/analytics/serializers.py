@@ -118,7 +118,7 @@ class InvoiceListSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
-    issued_date = serializers.DateField(source="issue_date", read_only=True)
+    issue_date = serializers.DateField(source="issue_date", read_only=True)
 
     class Meta:
         model = Invoice
@@ -143,5 +143,5 @@ class InvoiceListSerializer(serializers.ModelSerializer):
             "remaining_amount",
             "status",
             "due_date",
-            "issued_date",
+            "issue_date",
         )

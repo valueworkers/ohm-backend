@@ -176,8 +176,6 @@ class TotalInvoiceFilter(django_filters.FilterSet):
 
     issue_date_after = django_filters.DateFilter(field_name="issue_date", lookup_expr="gte")
     issue_date_before = django_filters.DateFilter(field_name="issue_date", lookup_expr="lte")
-    issued_date_after = django_filters.DateFilter(field_name="issue_date", lookup_expr="gte")
-    issued_date_before = django_filters.DateFilter(field_name="issue_date", lookup_expr="lte")
 
     due_date_after = django_filters.DateFilter(field_name="due_date", lookup_expr="gte")
     due_date_before = django_filters.DateFilter(field_name="due_date", lookup_expr="lte")

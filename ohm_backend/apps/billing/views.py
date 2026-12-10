@@ -798,7 +798,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
     ordering_fields = [
         'user', 'patient','patient__first_name','patient__last_name',
         'created_at', 'period_start', 'period_end',
-        'issued_date', 'status', 'total_amount'
+        'issue_date', 'status', 'total_amount'
     ]
     ordering = ['-created_at']
     
@@ -957,12 +957,12 @@ class InvoiceViewSet(viewsets.ModelViewSet):
                 patient = first_invoice.patient
 
                 grouped_data.append({
-                    "user_id": user.id,
-                    "user_name": user.get_full_name(),
-                    "patient_id": patient.id,
-                    "patient_name": patient.get_full_name(),
-                    "patient_registration_date": patient.registration_date,
-                    "patient_phone": patient.phone,
+                    "user_id": user.id if user else None,
+                    "user_name": user.get_full_name() if user else None,
+                    "patient_id": patient.id if patient else None,
+                    "patient_name": patient.get_full_name() if patient else None,
+                    "patient_registration_date": patient.registration_date if patient else None,
+                    "patient_phone": patient.phone if patient else None,
                     "total_invoice_amount": str(g['total_invoice_amount']),
                     "total_paid": str(g['total_paid']),
                     "total_balance": str(g['total_balance']),
@@ -1247,7 +1247,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
                 )
                     
         if user.is_customer:
-            queryset = queryset.filter(Q(patient__registered_by=user)|Q(user=user))
+            queryset = queryset.filter(Q(patient__registered_by=user) | Q(recorded_by=user))
     
         return queryset
     
@@ -1281,6 +1281,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
         payment = Payment.objects.create(
             invoice=invoice,
             patient=invoice.patient,
+            recorded_by=request.user,
             **serializer.validated_data
         )
                 
@@ -1328,6 +1329,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
         payment = Payment.objects.create(
             invoice=invoice,
             patient=patient,
+            recorded_by=request.user,
             **serializer.validated_data
         )
 
@@ -1570,6 +1572,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
                 is_verified=payment.is_verified,
                 patient=None,
                 invoice=None,
+                recorded_by=payment.recorded_by,
             )
 
         with transaction.atomic():

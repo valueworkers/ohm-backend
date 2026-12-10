@@ -1951,13 +1951,3 @@ class Payment(models.Model):
     def unverify(self) -> bool:
         return self._set_verified(False)
 
-
-# ---------------------------------------------------------------------------
-# Aliases for backwards compatibility
-# ---------------------------------------------------------------------------
-TotalInvoice = Invoice
-QuotationInvoice = Invoice
-Quotation = Quote
-QuotationItem = QuoteLine
-QuotationInvoiceItem = InvoiceItem
-QuotationPayment = Payment
