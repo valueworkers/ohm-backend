@@ -411,6 +411,14 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
         self.client = APIClient()
         self.public_schema = get_public_schema_name()
 
+        # Tenant-local account used to exercise Ops Manager CRUD endpoints.
+        self.ops_group, _ = Group.objects.get_or_create(name="Ops Manager")
+        self.tenant_admin_group, _ = Group.objects.get_or_create(name="Tenant Admin")
+        self.tenant_admin = User.objects.create_user(
+            email="tenant-admin@example.com", password="TenantPassword123!",
+        )
+        self.tenant_admin.groups.add(self.tenant_admin_group)
+
         # Create superuser and regular user in public schema
         with schema_context(self.public_schema):
             self.superuser = User.objects.create_user(
@@ -444,6 +452,69 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
                 is_staff=False,
                 is_active=True,
             )
+
+    def test_ops_manager_crud_api(self):
+        self.client.force_authenticate(user=self.tenant_admin)
+        create = self.client.post(
+            "/api/auth/ops-admins/",
+            {
+                "email": "ops-manager@example.com",
+                "password": "ManagerPassword123!",
+                "first_name": "Ops",
+                "last_name": "Manager",
+                "role": "OPS_MANAGER",
+            },
+            format="json",
+            HTTP_X_TENANT=self.tenant.schema_name,
+        )
+        self.assertEqual(create.status_code, 201, create.data)
+        manager_id = create.data["id"]
+        manager = User.objects.get(pk=manager_id)
+        self.assertTrue(manager.groups.filter(name="Ops Manager").exists())
+
+        listing = self.client.get(
+            "/api/auth/ops-admins/", HTTP_X_TENANT=self.tenant.schema_name,
+        )
+        self.assertEqual(listing.status_code, 200, listing.data)
+        self.assertEqual([item["id"] for item in listing.data], [manager_id])
+
+        retrieve = self.client.get(
+            f"/api/auth/ops-admins/{manager_id}/", HTTP_X_TENANT=self.tenant.schema_name,
+        )
+        self.assertEqual(retrieve.status_code, 200, retrieve.data)
+
+        update = self.client.patch(
+            f"/api/auth/ops-admins/{manager_id}/",
+            {"first_name": "Updated"},
+            format="json",
+            HTTP_X_TENANT=self.tenant.schema_name,
+        )
+        self.assertEqual(update.status_code, 200, update.data)
+        manager.refresh_from_db()
+        self.assertEqual(manager.first_name, "Updated")
+        self.assertTrue(manager.groups.filter(name="Ops Manager").exists())
+
+        delete = self.client.delete(
+            f"/api/auth/ops-admins/{manager_id}/", HTTP_X_TENANT=self.tenant.schema_name,
+        )
+        self.assertEqual(delete.status_code, 204, getattr(delete, "data", None))
+        manager.refresh_from_db()
+        self.assertTrue(manager.is_deleted)
+        self.assertFalse(manager.is_active)
+
+    def test_ops_manager_api_rejects_non_manager_role(self):
+        self.client.force_authenticate(user=self.tenant_admin)
+        response = self.client.post(
+            "/api/auth/ops-admins/",
+            {
+                "email": "not-manager@example.com",
+                "password": "ManagerPassword123!",
+                "role": "STAFF",
+            },
+            format="json",
+            HTTP_X_TENANT=self.tenant.schema_name,
+        )
+        self.assertEqual(response.status_code, 400, response.data)
 
     def test_superuser_can_login_to_tenant_schema_with_creds(self):
         # Superuser logs in targeting the tenant workspace using their credentials
