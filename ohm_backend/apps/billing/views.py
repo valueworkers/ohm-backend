@@ -408,7 +408,6 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
             raise serializers.ValidationError({"end_datetime": "End datetime must be after start datetime."})
         data["booking_entity"] = BookingEntity.VENUE if venue else BookingEntity.SERVICE
         data["booking_type"] = package.package_type
-        data["status"] = BookingStatus.LOBBY
         order = PrimaryOrder.objects.create(user=request.user, **data)
         patient = order.patient
         if not patient.is_registration_fees_paid and package.registration_fees > 0:
@@ -423,14 +422,15 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
             order.generate_secondary_from_random_dates(
                 parsed_dates, package=package, service=service, venue=venue,
                 client_address=client_address, booking_type=package.package_type,
-                secondary_status=BookingStatus.LOBBY,
+                secondary_status=None,
             )
         else:
             order.generate_secondary_full_range_dates(
                 package=package, service=service, venue=venue,
                 client_address=client_address, booking_type=package.package_type,
-                secondary_status=BookingStatus.LOBBY,
+                secondary_status=None,
             )
+        order.refresh_from_secondaries()
         order = self._base_queryset().get(pk=order.pk)
         return Response(PrimaryOrderSerializer(order, context=self.get_serializer_context()).data, status=status.HTTP_201_CREATED)
 
@@ -1491,10 +1491,15 @@ class PaymentViewSet(viewsets.ModelViewSet):
             payment = Payment.objects.create(
                 invoice=invoice,
                 patient=invoice.patient,
+                mapping_status=PaymentMappingStatus.MANUAL,
                 **{**validated, 'amount': amount_for_this}  # override amount per invoice
             )
             invoice.recalculate_payments()
             created_payments.append(payment)
+
+        # Keep the parent booking's status aligned with its service periods
+        # after the upfront-payment invoice split has completed.
+        primary_order.refresh_from_secondaries()
 
         return Response(
             {

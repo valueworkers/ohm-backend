@@ -84,10 +84,27 @@ def reconcile_invoices():
 
 @shared_task(base=TenantTask)
 def update_statuses_by_time():
+    # Child bookings define the state of a care plan. Recompute them first,
+    # then derive each parent from its (now current) service periods. Updating
+    # PrimaryOrder directly from its broad date range can mark a plan fulfilled
+    # while later periods are still scheduled, or leave it in the wrong state.
+    secondary_updated = bulk_update_status(SecondaryOrder.objects.all(), SecondaryOrder)
+    ternary_updated = bulk_update_status(TernaryOrder.objects.all(), TernaryOrder)
+
+    primary_updated = 0
+    for order in PrimaryOrder.objects.filter(status_locked=False).iterator(chunk_size=200):
+        new_status = order._derive_status_from_secondaries()
+        if new_status != order.status:
+            PrimaryOrder.objects.filter(pk=order.pk, status_locked=False).update(
+                status=new_status,
+                updated_at=timezone.now(),
+            )
+            primary_updated += 1
+
     return {
-        "primary_updated": bulk_update_status(PrimaryOrder.objects.all(), PrimaryOrder),
-        "secondary_updated": bulk_update_status(SecondaryOrder.objects.all(), SecondaryOrder),
-        "ternary_updated": bulk_update_status(TernaryOrder.objects.all(), TernaryOrder),
+        "primary_updated": primary_updated,
+        "secondary_updated": secondary_updated,
+        "ternary_updated": ternary_updated,
         "patient_sync": sync_patient_active_status(),
     }
 

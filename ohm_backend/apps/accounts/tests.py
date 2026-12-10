@@ -463,6 +463,11 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
                 "first_name": "Ops",
                 "last_name": "Manager",
                 "role": "OPS_MANAGER",
+                "employee_profile": {
+                    "employee_id": "OPS-1001",
+                    "designation": "Operations Manager",
+                    "department": "Operations",
+                },
             },
             format="json",
             HTTP_X_TENANT=self.tenant.schema_name,
@@ -471,6 +476,7 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
         manager_id = create.data["id"]
         manager = User.objects.get(pk=manager_id)
         self.assertTrue(manager.groups.filter(name="Ops Manager").exists())
+        self.assertEqual(manager.employee_profile.employee_id, "OPS-1001")
 
         listing = self.client.get(
             "/api/auth/ops-admins/", HTTP_X_TENANT=self.tenant.schema_name,
@@ -485,13 +491,17 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
 
         update = self.client.patch(
             f"/api/auth/ops-admins/{manager_id}/",
-            {"first_name": "Updated"},
+            {
+                "first_name": "Updated",
+                "employee_profile": {"designation": "Senior Operations Manager"},
+            },
             format="json",
             HTTP_X_TENANT=self.tenant.schema_name,
         )
         self.assertEqual(update.status_code, 200, update.data)
         manager.refresh_from_db()
         self.assertEqual(manager.first_name, "Updated")
+        self.assertEqual(manager.employee_profile.designation, "Senior Operations Manager")
         self.assertTrue(manager.groups.filter(name="Ops Manager").exists())
 
         delete = self.client.delete(

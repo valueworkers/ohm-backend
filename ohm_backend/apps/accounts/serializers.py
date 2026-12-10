@@ -509,6 +509,7 @@ class UserSerializer(serializers.ModelSerializer):
 
 class OpsManagerSerializer(UserSerializer):
     """CRUD fields for a tenant Ops Manager account; its role cannot be changed."""
+    employee_profile = EmployeeProfileSerializer(required=False)
     role = serializers.ChoiceField(
         source="primary_role",
         choices=(("OPS_MANAGER", "Ops Manager"),),
@@ -521,6 +522,27 @@ class OpsManagerSerializer(UserSerializer):
             "id", "email", "first_name", "middle_name", "last_name", "mobile_number",
             "is_active", "role", "date_joined", "employee_profile", "password",
         )
+
+    @transaction.atomic
+    def create(self, validated_data):
+        profile_data = validated_data.pop("employee_profile", {})
+        user = super().create(validated_data)
+        profile = EmployeeProfile(user=user, **profile_data)
+        profile.full_clean()
+        profile.save()
+        return user
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        profile_data = validated_data.pop("employee_profile", None)
+        user = super().update(instance, validated_data)
+        if profile_data is not None:
+            profile, _ = EmployeeProfile.objects.get_or_create(user=user)
+            for field, value in profile_data.items():
+                setattr(profile, field, value)
+            profile.full_clean()
+            profile.save()
+        return user
 
 
 class PermissionSerializer(serializers.ModelSerializer):

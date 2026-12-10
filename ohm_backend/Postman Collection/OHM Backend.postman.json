@@ -17700,7 +17700,7 @@
                                 },
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"email\": \"ops.manager@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"first_name\": \"Alex\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Manager\",\n  \"mobile_number\": \"5550001234\",\n  \"is_active\": true,\n  \"role\": \"OPS_MANAGER\"\n}",
+                                    "raw": "{\n  \"email\": \"ops.manager@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"first_name\": \"Alex\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Manager\",\n  \"mobile_number\": \"5550001234\",\n  \"is_active\": true,\n  \"role\": \"OPS_MANAGER\",\n  \"employee_profile\": {\n    \"employee_id\": \"OPS-1001\",\n    \"designation\": \"Operations Manager\",\n    \"department\": \"Operations\"\n  }\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -17771,7 +17771,7 @@
                                 },
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"first_name\": \"Alex\",\n  \"last_name\": \"Updated\",\n  \"mobile_number\": \"5550004321\",\n  \"is_active\": true\n}",
+                                    "raw": "{\n  \"first_name\": \"Alex\",\n  \"last_name\": \"Updated\",\n  \"mobile_number\": \"5550004321\",\n  \"is_active\": true,\n  \"employee_profile\": {\n    \"designation\": \"Senior Operations Manager\"\n  }\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"

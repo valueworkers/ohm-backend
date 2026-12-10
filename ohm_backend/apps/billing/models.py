@@ -1690,9 +1690,9 @@ class Invoice(models.Model):
     def recalculate_payments(self) -> None:
         """Recompute paid_amount, remaining_amount and status from payments."""
         self.paid_amount = (
-            self.payments.filter(
-                is_verified=True
-            ).aggregate(total=Coalesce(Sum("amount"), Decimal("0.00")))["total"]
+            self.payments.aggregate(
+                total=Coalesce(Sum("amount"), Decimal("0.00"))
+            )["total"]
             + (self.amount_received or Decimal("0.00"))
         )
         self.remaining_amount = self.balance_due
