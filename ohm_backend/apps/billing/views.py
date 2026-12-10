@@ -13,6 +13,7 @@ from django.db.models import CharField, Count, DateTimeField, IntegerField, Max,
 from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+import django_filters
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -140,12 +141,26 @@ class ContactBookingViewSet(viewsets.ModelViewSet):
         serializer.save(booked_by=self.request.user)
 
 
+class PackageFilter(django_filters.FilterSet):
+    # Filter by the generic target's model name (for example, ``service``).
+    content_type_name = django_filters.CharFilter(
+        field_name="content_type__model", lookup_expr="iexact"
+    )
+
+    class Meta:
+        model = Package
+        fields = (
+            "owner", "content_type", "object_id", "package_type", "period",
+            "is_active",
+        )
+
+
 class PackageViewSet(viewsets.ModelViewSet):
     """Manage care packages inside the active tenant schema."""
 
     queryset = Package.objects.select_related("owner", "content_type").all()
     serializer_class = PackageSerializer
-    filterset_fields = ("owner", "content_type", "object_id", "package_type", "period", "is_active")
+    filterset_class = PackageFilter
     search_fields = ("name", "description")
     ordering_fields = ("created_at", "price", "name", "registration_fees")
     ordering = ("-created_at",)
