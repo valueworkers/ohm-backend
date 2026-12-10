@@ -9,7 +9,7 @@ from collections import Counter
 from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import CharField, Count, DateTimeField, IntegerField, Max, Min, Prefetch, Q, Sum
+from django.db.models import CharField, Count, DateTimeField, IntegerField, Max, Min, Prefetch, Q,F, Sum
 from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
