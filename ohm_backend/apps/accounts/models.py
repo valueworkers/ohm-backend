@@ -153,6 +153,13 @@ class User(AbstractBaseUser, PermissionsMixin):
         return None
 
     @property
+    def is_customer(self):
+        """Whether this user belongs to one of the customer groups."""
+        return self.groups.filter(
+            name__in=("CUSTOMER", "Customer", "Customer / User")
+        ).exists()
+
+    @property
     def employee_id(self):
         profile = getattr(self, "employee_profile", None)
         return profile.employee_id if profile else None

@@ -96,7 +96,7 @@ class BookingAccessPermission(permissions.BasePermission):
             return True
         return bool(
             isinstance(view, PrimaryOrderViewSet)
-            and getattr(user, "primary_role", None) == "Customer"
+            and getattr(user, "is_customer", False)
             and getattr(obj, "user_id", None) == user.pk
             and request.method in ("PUT", "PATCH")
         )
@@ -347,7 +347,7 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         qs = self._base_queryset()
         user = self.request.user
-        if getattr(user, "primary_role", None) == "Customer":
+        if getattr(user, "is_customer", False):
             qs = qs.filter(user=user)
         params = self.request.query_params
         if params.get("package"):
@@ -582,7 +582,7 @@ class SecondaryOrderViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = SecondaryOrder.objects.select_related("primary_order__patient", "primary_order__user", "package", "venue", "service").prefetch_related("ternary_orders__package", "ternary_orders__venue", "ternary_orders__service")
-        if getattr(self.request.user, "primary_role", None) == "Customer":
+        if getattr(self.request.user, "is_customer", False):
             qs = qs.filter(primary_order__user=self.request.user)
         params = self.request.query_params
         if params.get("from"):
@@ -643,7 +643,7 @@ class PatientMonthAvailabilityView(APIView):
         values = serializer.validated_data
         patient = get_object_or_404(Patient, pk=values["patient_id"])
         user = self.request.user
-        if getattr(user, "primary_role", None) == "Customer" and not PrimaryOrder.objects.filter(
+        if getattr(user, "is_customer", False) and not PrimaryOrder.objects.filter(
             patient=patient, user=user
         ).exists():
             return Response({"detail": "Patient was not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -890,7 +890,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         user = self.request.user
 
         # Filter by customer
-        if user.is_customer:
+        if getattr(user, "is_customer", False):
             queryset = queryset.filter(Q(patient__registered_by=user)|Q(user=user))
 
         return self._apply_period_filter(queryset)
@@ -1246,7 +1246,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
                     Q(invoice__isnull=True)
                 )
                     
-        if user.is_customer:
+        if getattr(user, "is_customer", False):
             queryset = queryset.filter(Q(patient__registered_by=user) | Q(recorded_by=user))
     
         return queryset

@@ -25888,52 +25888,37 @@
                 },
                 {
                     "name": "Invoices",
-                    "description": "",
+                    "description": "Billing invoice endpoints for invoice listing, lifecycle queries, payments, and Razorpay.",
                     "item": [
                         {
                             "name": "Create billing invoice",
-                            "description": "Create a billing invoice with itemized GST lines. Saves id to billingInvoiceId.",
+                            "description": "Create an invoice with customer and item details. The response includes issue_date and calculated totals.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "POST",
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"invoice_type_tag\": \"STANDARD\",\n  \"booking_entity\": \"SERVICE\",\n  \"service\": \"{{serviceId}}\",\n  \"patient\": \"{{patientId}}\",\n  \"customer_name\": \"Sunrise Healthcare\",\n  \"attention\": \"Dr. Ramesh\",\n  \"address\": \"123 Indiranagar, Bangalore\",\n  \"buyer_email\": \"accounts@sunrise.example\",\n  \"gstin\": \"29AAAAA0000A1ZY\",\n  \"state\": \"Karnataka\",\n  \"due_days\": 15,\n  \"currency\": \"INR\",\n  \"items\": [\n    {\n      \"position\": 1,\n      \"line_type\": \"service\",\n      \"description\": \"Physiotherapy Package\",\n      \"hsn_sac\": \"9993\",\n      \"quantity\": \"1.00\",\n      \"uom\": \"SET\",\n      \"unit_price\": \"15000.00\",\n      \"discount_percent\": \"0.00\",\n      \"gst_rate\": \"18.00\"\n    }\n  ]\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                },
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     },
                                     {
                                         "key": "Content-Type",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -25948,99 +25933,42 @@
                                     ],
                                     "query": [],
                                     "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"invoice_type_tag\": \"STANDARD\",\n  \"booking_entity\": \"SERVICE\",\n  \"patient\": \"{{patientId}}\",\n  \"customer_name\": \"Sunrise Healthcare\",\n  \"buyer_email\": \"accounts@example.com\",\n  \"state\": \"Karnataka\",\n  \"due_days\": 15,\n  \"currency\": \"INR\",\n  \"items\": [\n    {\n      \"line_type\": \"service\",\n      \"description\": \"Consultation service\",\n      \"quantity\": \"1.00\",\n      \"uom\": \"PCS\",\n      \"unit_price\": \"5000.00\",\n      \"discount_percent\": \"0.00\",\n      \"gst_rate\": \"18.00\"\n    }\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"invoice_type_tag\": \"STANDARD\",\n  \"booking_entity\": \"SERVICE\",\n  \"service\": \"{{serviceId}}\",\n  \"patient\": \"{{patientId}}\",\n  \"customer_name\": \"Sunrise Healthcare\",\n  \"attention\": \"Dr. Ramesh\",\n  \"address\": \"123 Indiranagar, Bangalore\",\n  \"buyer_email\": \"accounts@sunrise.example\",\n  \"gstin\": \"29AAAAA0000A1ZY\",\n  \"state\": \"Karnataka\",\n  \"due_days\": 15,\n  \"currency\": \"INR\",\n  \"items\": [\n    {\n      \"position\": 1,\n      \"line_type\": \"service\",\n      \"description\": \"Physiotherapy Package\",\n      \"hsn_sac\": \"9993\",\n      \"quantity\": \"1.00\",\n      \"uom\": \"SET\",\n      \"unit_price\": \"15000.00\",\n      \"discount_percent\": \"0.00\",\n      \"gst_rate\": \"18.00\"\n    }\n  ]\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
                             "name": "List billing invoices",
-                            "description": "",
+                            "description": "List invoices grouped by user and patient. Period filters default to the current calendar year.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "GET",
-                                "body": {},
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -26055,45 +25983,27 @@
                                     ],
                                     "query": [
                                         {
-                                            "key": "page",
-                                            "value": "{{page}}",
-                                            "description": "",
+                                            "key": "year",
+                                            "value": "2026",
+                                            "description": "Calendar year, or fiscal year when year_type=FY",
                                             "type": "string"
                                         },
                                         {
-                                            "key": "page_size",
-                                            "value": "{{pageSize}}",
-                                            "description": "",
+                                            "key": "month",
+                                            "value": "12",
+                                            "description": "Optional month number 1-12",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "year_type",
+                                            "value": "CY",
+                                            "description": "CY or FY",
                                             "type": "string"
                                         },
                                         {
                                             "key": "status",
-                                            "value": "DRAFT",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "invoice_type_tag",
-                                            "value": "STANDARD",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "booking_entity",
-                                            "value": "SERVICE",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "is_interstate",
-                                            "value": "false",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "search",
-                                            "value": "Sunrise",
-                                            "description": "",
+                                            "value": "UNPAID",
+                                            "description": "Invoice status",
                                             "type": "string"
                                         },
                                         {
@@ -26103,351 +26013,59 @@
                                             "type": "string"
                                         },
                                         {
-                                            "key": "user",
-                                            "value": "{{userId}}",
-                                            "description": "User ID",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "status__in",
-                                            "value": "DRAFT,PAID",
-                                            "description": "Comma-separated statuses",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "patient__first_name__icontains",
-                                            "value": "Ravi",
-                                            "description": "Partial patient first name",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "patient__last_name__icontains",
-                                            "value": "Kumar",
-                                            "description": "Partial patient last name",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "period_start__gte",
-                                            "value": "2026-12-01T00:00:00Z",
-                                            "description": "Invoice period starts after",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "period_end__lte",
-                                            "value": "2026-12-31T23:59:59Z",
-                                            "description": "Invoice period ends before",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "issue_date__gte",
-                                            "value": "2026-12-01",
-                                            "description": "Issued on or after",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "issue_date__lte",
-                                            "value": "2026-12-31",
-                                            "description": "Issued on or before",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "due_date__gte",
-                                            "value": "2026-12-01",
-                                            "description": "Due on or after",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "due_date__lte",
-                                            "value": "2026-12-31",
-                                            "description": "Due on or before",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "due_date__isnull",
-                                            "value": "false",
-                                            "description": "Whether a due date exists",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "total_amount__gte",
-                                            "value": "1000",
-                                            "description": "Minimum invoice total",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "total_amount__lte",
-                                            "value": "10000",
-                                            "description": "Maximum invoice total",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "remaining_amount__gte",
-                                            "value": "0",
-                                            "description": "Minimum remaining balance",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "remaining_amount__lte",
-                                            "value": "10000",
-                                            "description": "Maximum remaining balance",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "secondary_order__booking_type",
-                                            "value": "OPD",
-                                            "description": "Secondary booking type",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "ternary_order__booking_type",
-                                            "value": "OPD",
-                                            "description": "Ternary booking type",
+                                            "key": "search",
+                                            "value": "Sunrise",
+                                            "description": "Search invoice number, patient, user, or status",
                                             "type": "string"
                                         },
                                         {
                                             "key": "ordering",
-                                            "value": "-issue_date",
-                                            "description": "Sort by patient, user, period, dates, status, and amounts",
+                                            "value": "-total_balance",
+                                            "description": "Supported grouped ordering: registration_date, totals, patient_first_name, patient_last_name",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "page",
+                                            "value": "{{page}}",
+                                            "description": "Page number",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "page_size",
+                                            "value": "{{pageSize}}",
+                                            "description": "Page size",
                                             "type": "string"
                                         }
                                     ],
                                     "variable": []
-                                }
+                                },
+                                "body": {}
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "GET",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [
-                                                {
-                                                    "key": "page",
-                                                    "value": "{{page}}",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "page_size",
-                                                    "value": "{{pageSize}}",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "status",
-                                                    "value": "DRAFT",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "invoice_type_tag",
-                                                    "value": "STANDARD",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "booking_entity",
-                                                    "value": "SERVICE",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "is_interstate",
-                                                    "value": "false",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "search",
-                                                    "value": "Sunrise",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "patient",
-                                                    "value": "{{patientId}}",
-                                                    "description": "Patient ID",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "user",
-                                                    "value": "{{userId}}",
-                                                    "description": "User ID",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "status__in",
-                                                    "value": "DRAFT,PAID",
-                                                    "description": "Comma-separated statuses",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "patient__first_name__icontains",
-                                                    "value": "Ravi",
-                                                    "description": "Partial patient first name",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "patient__last_name__icontains",
-                                                    "value": "Kumar",
-                                                    "description": "Partial patient last name",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "period_start__gte",
-                                                    "value": "2026-12-01T00:00:00Z",
-                                                    "description": "Invoice period starts after",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "period_end__lte",
-                                                    "value": "2026-12-31T23:59:59Z",
-                                                    "description": "Invoice period ends before",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "issue_date__gte",
-                                                    "value": "2026-12-01",
-                                                    "description": "Issued on or after",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "issue_date__lte",
-                                                    "value": "2026-12-31",
-                                                    "description": "Issued on or before",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "due_date__gte",
-                                                    "value": "2026-12-01",
-                                                    "description": "Due on or after",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "due_date__lte",
-                                                    "value": "2026-12-31",
-                                                    "description": "Due on or before",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "due_date__isnull",
-                                                    "value": "false",
-                                                    "description": "Whether a due date exists",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "total_amount__gte",
-                                                    "value": "1000",
-                                                    "description": "Minimum invoice total",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "total_amount__lte",
-                                                    "value": "10000",
-                                                    "description": "Maximum invoice total",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "remaining_amount__gte",
-                                                    "value": "0",
-                                                    "description": "Minimum remaining balance",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "remaining_amount__lte",
-                                                    "value": "10000",
-                                                    "description": "Maximum remaining balance",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "secondary_order__booking_type",
-                                                    "value": "OPD",
-                                                    "description": "Secondary booking type",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "ternary_order__booking_type",
-                                                    "value": "OPD",
-                                                    "description": "Ternary booking type",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "ordering",
-                                                    "value": "-issue_date",
-                                                    "description": "Sort by patient, user, period, dates, status, and amounts",
-                                                    "type": "string"
-                                                }
-                                            ],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
                             "name": "Get billing invoice",
-                            "description": "",
+                            "description": "Retrieve one invoice and its payments.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "GET",
-                                "body": {},
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -26463,100 +26081,40 @@
                                     ],
                                     "query": [],
                                     "variable": []
-                                }
+                                },
+                                "body": {}
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "GET",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices",
-                                                "{{billingInvoiceId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
                             "name": "Update billing invoice",
-                            "description": "",
+                            "description": "Update invoice fields or replace line items. Only draft or issued invoices can be updated.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "PATCH",
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"notes\": \"Updated invoice notes\"\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                },
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     },
                                     {
                                         "key": "Content-Type",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -26572,114 +26130,48 @@
                                     ],
                                     "query": [],
                                     "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"customer_name\": \"Sunrise Healthcare\",\n  \"issue_date\": \"2026-12-10\",\n  \"items\": [\n    {\n      \"line_type\": \"service\",\n      \"description\": \"Consultation service\",\n      \"quantity\": \"1.00\",\n      \"uom\": \"PCS\",\n      \"unit_price\": \"5000.00\",\n      \"discount_percent\": \"0.00\",\n      \"gst_rate\": \"18.00\"\n    }\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "PATCH",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices",
-                                                "{{billingInvoiceId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"notes\": \"Updated invoice notes\"\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
                             "name": "Replace billing invoice",
-                            "description": "",
+                            "description": "Replace invoice fields. Only draft or issued invoices can be updated.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "PUT",
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"customer_name\": \"Sunrise Healthcare\",\n  \"state\": \"Karnataka\",\n  \"due_days\": 15\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                },
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     },
                                     {
                                         "key": "Content-Type",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -26695,100 +26187,42 @@
                                     ],
                                     "query": [],
                                     "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"invoice_type_tag\": \"STANDARD\",\n  \"patient\": \"{{patientId}}\",\n  \"customer_name\": \"Sunrise Healthcare\",\n  \"state\": \"Karnataka\",\n  \"issue_date\": \"2026-12-10\",\n  \"due_days\": 15,\n  \"currency\": \"INR\",\n  \"items\": [\n    {\n      \"line_type\": \"service\",\n      \"description\": \"Consultation service\",\n      \"quantity\": \"1.00\",\n      \"uom\": \"PCS\",\n      \"unit_price\": \"5000.00\",\n      \"discount_percent\": \"0.00\",\n      \"gst_rate\": \"18.00\"\n    }\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "PUT",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices",
-                                                "{{billingInvoiceId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"customer_name\": \"Sunrise Healthcare\",\n  \"state\": \"Karnataka\",\n  \"due_days\": 15\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
                             "name": "Delete billing invoice",
-                            "description": "",
+                            "description": "Delete an invoice.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "DELETE",
-                                "body": {},
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -26804,377 +26238,207 @@
                                     ],
                                     "query": [],
                                     "variable": []
-                                }
+                                },
+                                "body": {}
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "DELETE",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices",
-                                                "{{billingInvoiceId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
-                            "name": "Issue billing invoice",
-                            "description": "",
+                            "name": "Invoice summary",
+                            "description": "Return invoice counts and amount totals for the selected period.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
-                                "method": "POST",
-                                "body": {},
+                                "method": "GET",
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/issue/",
+                                    "raw": "{{baseUrl}}/api/billing/invoices/summary/",
                                     "path": [
                                         "api",
                                         "billing",
                                         "invoices",
-                                        "{{billingInvoiceId}}",
-                                        "issue"
+                                        "summary"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "year",
+                                            "value": "2026",
+                                            "description": "Calendar year or fiscal year",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "month",
+                                            "value": "12",
+                                            "description": "Optional month number 1-12",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "year_type",
+                                            "value": "CY",
+                                            "description": "CY or FY",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "status",
+                                            "value": "UNPAID",
+                                            "description": "Optional invoice status",
+                                            "type": "string"
+                                        }
+                                    ],
+                                    "variable": []
+                                },
+                                "body": {}
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "List overdue invoices",
+                            "description": "List invoices with a past due date and UNPAID or PARTIALLY_PAID status.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "noauth",
+                                    "noauth": []
+                                },
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "disabled": false
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/invoices/overdue/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "invoices",
+                                        "overdue"
                                     ],
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
                                     "query": [],
                                     "variable": []
-                                }
+                                },
+                                "body": {}
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/issue/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices",
-                                                "{{billingInvoiceId}}",
-                                                "issue"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
-                            "name": "Raise billing invoice (alias)",
-                            "description": "",
+                            "name": "Invoice dropdown",
+                            "description": "Return unpaid invoices for select controls.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
-                                "method": "POST",
-                                "body": {},
+                                "method": "GET",
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/raise/",
+                                    "raw": "{{baseUrl}}/api/billing/invoices/dropdown/",
                                     "path": [
                                         "api",
                                         "billing",
                                         "invoices",
-                                        "{{billingInvoiceId}}",
-                                        "raise"
+                                        "dropdown"
                                     ],
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [],
-                                    "variable": []
-                                }
-                            },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/raise/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices",
-                                                "{{billingInvoiceId}}",
-                                                "raise"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
+                                    "query": [
+                                        {
+                                            "key": "patient",
+                                            "value": "{{patientId}}",
+                                            "description": "Patient ID",
+                                            "type": "string"
                                         },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                                        {
+                                            "key": "status",
+                                            "value": "UNPAID",
+                                            "description": "Invoice status",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "Sunrise",
+                                            "description": "Search term",
+                                            "type": "string"
+                                        }
+                                    ],
+                                    "variable": []
+                                },
+                                "body": {}
+                            },
+                            "response": []
                         },
                         {
-                            "name": "Void billing invoice",
-                            "description": "",
+                            "name": "Recalculate invoice payments",
+                            "description": "Recalculate paid and remaining amounts from verified payments.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
-                                "method": "POST",
-                                "body": {},
+                                "method": "GET",
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/void/",
-                                    "path": [
-                                        "api",
-                                        "billing",
-                                        "invoices",
-                                        "{{billingInvoiceId}}",
-                                        "void"
-                                    ],
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "query": [],
-                                    "variable": []
-                                }
-                            },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/void/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices",
-                                                "{{billingInvoiceId}}",
-                                                "void"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
-                        },
-                        {
-                            "name": "Recalculate billing invoice",
-                            "description": "",
-                            "event": [],
-                            "auth": {},
-                            "request": {
-                                "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
-                                },
-                                "method": "POST",
-                                "body": {},
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json",
-                                        "description": "",
-                                        "type": "string"
-                                    },
-                                    {
-                                        "key": "X-Tenant",
-                                        "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -27191,431 +26455,170 @@
                                     ],
                                     "query": [],
                                     "variable": []
-                                }
+                                },
+                                "body": {}
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/recalculate/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices",
-                                                "{{billingInvoiceId}}",
-                                                "recalculate"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
-                            "name": "Record payment on invoice",
-                            "description": "",
+                            "name": "Add payment to invoice",
+                            "description": "Record a payment against this invoice. WALLET payments debit the customer wallet.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "POST",
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"amount\": \"5000.00\",\n  \"method\": \"UPI\",\n  \"reference\": \"UPI-TXN-12345\"\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                },
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     },
                                     {
                                         "key": "Content-Type",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/record-payment/",
+                                    "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/add_payment/",
                                     "path": [
                                         "api",
                                         "billing",
                                         "invoices",
                                         "{{billingInvoiceId}}",
-                                        "record-payment"
+                                        "add_payment"
                                     ],
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
                                     "query": [],
                                     "variable": []
-                                }
-                            },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/record-payment/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices",
-                                                "{{billingInvoiceId}}",
-                                                "record-payment"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"amount\": \"5000.00\",\n  \"method\": \"UPI\",\n  \"reference\": \"UPI-TXN-12345\"\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
-                        },
-                        {
-                            "name": "Record payment on invoice (snake_case alias)",
-                            "description": "",
-                            "event": [],
-                            "auth": {},
-                            "request": {
-                                "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
                                 },
-                                "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"amount\": \"5000.00\",\n  \"method\": \"UPI\",\n  \"reference\": \"UPI-TXN-12345\"\n}",
+                                    "raw": "{\n  \"amount\": \"5000.00\",\n  \"method\": \"UPI\",\n  \"paid_date\": \"2026-12-10T10:00:00Z\",\n  \"is_verified\": true\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
                                         }
                                     }
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Initiate Razorpay payment",
+                            "description": "Create a Razorpay order for the outstanding invoice balance.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
+                                "method": "POST",
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/record_payment/",
+                                    "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/initiate_razorpay/",
                                     "path": [
                                         "api",
                                         "billing",
                                         "invoices",
                                         "{{billingInvoiceId}}",
-                                        "record_payment"
+                                        "initiate_razorpay"
                                     ],
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
                                     "query": [],
                                     "variable": []
-                                }
+                                },
+                                "body": {}
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/record_payment/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices",
-                                                "{{billingInvoiceId}}",
-                                                "record_payment"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"amount\": \"5000.00\",\n  \"method\": \"UPI\",\n  \"reference\": \"UPI-TXN-12345\"\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
-                            "name": "Send billing invoice email",
-                            "description": "",
+                            "name": "Verify Razorpay payment",
+                            "description": "Verify the Razorpay signature and record the payment.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "POST",
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"recipients\": [\n    \"accounts@sunrise.example\"\n  ]\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                },
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     },
                                     {
                                         "key": "Content-Type",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/send_email/",
+                                    "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/verify_razorpay/",
                                     "path": [
                                         "api",
                                         "billing",
                                         "invoices",
                                         "{{billingInvoiceId}}",
-                                        "send_email"
+                                        "verify_razorpay"
                                     ],
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
                                     "query": [],
                                     "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"razorpay_order_id\": \"{{razorpayOrderId}}\",\n  \"razorpay_payment_id\": \"{{razorpayPaymentId}}\",\n  \"razorpay_signature\": \"{{razorpaySignature}}\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/send_email/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "invoices",
-                                                "{{billingInvoiceId}}",
-                                                "send_email"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"recipients\": [\n    \"accounts@sunrise.example\"\n  ]\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         }
                     ],
                     "event": [
@@ -27644,52 +26647,37 @@
                 },
                 {
                     "name": "Payments",
-                    "description": "",
+                    "description": "Billing payment endpoints for recording, mapping, querying, and managing payments.",
                     "item": [
                         {
                             "name": "Create payment",
-                            "description": "",
+                            "description": "Record a payment linked to an invoice. Pass invoice_id in addition to the payment fields.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "POST",
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"invoice\": \"{{billingInvoiceId}}\",\n  \"patient\": \"{{patientId}}\",\n  \"amount\": \"5000.00\",\n  \"currency\": \"INR\",\n  \"method\": \"UPI\",\n  \"gateway\": \"razorpay\"\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                },
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     },
                                     {
                                         "key": "Content-Type",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -27704,99 +26692,42 @@
                                     ],
                                     "query": [],
                                     "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"invoice_id\": \"{{billingInvoiceId}}\",\n  \"amount\": \"5000.00\",\n  \"method\": \"UPI\",\n  \"paid_date\": \"2026-12-10T10:00:00Z\",\n  \"reference\": \"REC-2026-001\",\n  \"is_verified\": false\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/payments/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "payments"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"invoice\": \"{{billingInvoiceId}}\",\n  \"patient\": \"{{patientId}}\",\n  \"amount\": \"5000.00\",\n  \"currency\": \"INR\",\n  \"method\": \"UPI\",\n  \"gateway\": \"razorpay\"\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
                             "name": "List payments",
-                            "description": "",
+                            "description": "List and filter billing payments.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "GET",
-                                "body": {},
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -27813,37 +26744,43 @@
                                         {
                                             "key": "page",
                                             "value": "{{page}}",
-                                            "description": "",
+                                            "description": "Page number",
                                             "type": "string"
                                         },
                                         {
                                             "key": "page_size",
                                             "value": "{{pageSize}}",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "method",
-                                            "value": "UPI",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "is_verified",
-                                            "value": "true",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "mapping_status",
-                                            "value": "AUTO_MAPPED",
-                                            "description": "",
+                                            "description": "Page size",
                                             "type": "string"
                                         },
                                         {
                                             "key": "invoice_id",
                                             "value": "{{billingInvoiceId}}",
                                             "description": "Invoice ID",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "patient",
+                                            "value": "{{patientId}}",
+                                            "description": "Patient ID",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "method",
+                                            "value": "UPI",
+                                            "description": "Payment method",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_verified",
+                                            "value": "true",
+                                            "description": "Verification state",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "mapping_status",
+                                            "value": "AUTO_MAPPED",
+                                            "description": "Mapping status",
                                             "type": "string"
                                         },
                                         {
@@ -27859,38 +26796,14 @@
                                             "type": "string"
                                         },
                                         {
-                                            "key": "paid_date__date",
-                                            "value": "2026-12-05",
-                                            "description": "Paid date",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "paid_date__gte",
-                                            "value": "2026-12-01T00:00:00Z",
-                                            "description": "Paid at or after",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "paid_date__lte",
-                                            "value": "2026-12-31T23:59:59Z",
-                                            "description": "Paid at or before",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "patient",
-                                            "value": "{{patientId}}",
-                                            "description": "Patient ID",
-                                            "type": "string"
-                                        },
-                                        {
                                             "key": "invoice__invoice_number__icontains",
-                                            "value": "INV-",
+                                            "value": "INV",
                                             "description": "Partial invoice number",
                                             "type": "string"
                                         },
                                         {
                                             "key": "invoice__status",
-                                            "value": "PAID",
+                                            "value": "PARTIALLY_PAID",
                                             "description": "Invoice status",
                                             "type": "string"
                                         },
@@ -27909,265 +26822,63 @@
                                         {
                                             "key": "invoice__remaining_amount__gte",
                                             "value": "0",
-                                            "description": "Minimum remaining balance",
+                                            "description": "Minimum balance",
                                             "type": "string"
                                         },
                                         {
                                             "key": "invoice__remaining_amount__lte",
                                             "value": "10000",
-                                            "description": "Maximum remaining balance",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "amount__gte",
-                                            "value": "100",
-                                            "description": "Minimum payment amount",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "amount__lte",
-                                            "value": "5000",
-                                            "description": "Maximum payment amount",
+                                            "description": "Maximum balance",
                                             "type": "string"
                                         },
                                         {
                                             "key": "is_mapped",
                                             "value": "true",
-                                            "description": "Payments linked to both a patient and invoice",
+                                            "description": "Whether payment has both patient and invoice",
                                             "type": "string"
                                         },
                                         {
                                             "key": "search",
-                                            "value": "REF-",
-                                            "description": "Search payment and invoice identifiers",
+                                            "value": "REC-",
+                                            "description": "Search by invoice or patient fields",
                                             "type": "string"
                                         },
                                         {
                                             "key": "ordering",
                                             "value": "-created_at",
-                                            "description": "Sort by patient, invoice, amount, verification, method, or date",
+                                            "description": "Payment ordering field",
                                             "type": "string"
                                         }
                                     ],
                                     "variable": []
-                                }
+                                },
+                                "body": {}
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "GET",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/payments/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "payments"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [
-                                                {
-                                                    "key": "page",
-                                                    "value": "{{page}}",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "page_size",
-                                                    "value": "{{pageSize}}",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "method",
-                                                    "value": "UPI",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "is_verified",
-                                                    "value": "true",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "mapping_status",
-                                                    "value": "AUTO_MAPPED",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "invoice_id",
-                                                    "value": "{{billingInvoiceId}}",
-                                                    "description": "Invoice ID",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "paid_date__month",
-                                                    "value": "12",
-                                                    "description": "Paid month",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "paid_date__year",
-                                                    "value": "2026",
-                                                    "description": "Paid year",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "paid_date__date",
-                                                    "value": "2026-12-05",
-                                                    "description": "Paid date",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "paid_date__gte",
-                                                    "value": "2026-12-01T00:00:00Z",
-                                                    "description": "Paid at or after",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "paid_date__lte",
-                                                    "value": "2026-12-31T23:59:59Z",
-                                                    "description": "Paid at or before",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "patient",
-                                                    "value": "{{patientId}}",
-                                                    "description": "Patient ID",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "invoice__invoice_number__icontains",
-                                                    "value": "INV-",
-                                                    "description": "Partial invoice number",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "invoice__status",
-                                                    "value": "PAID",
-                                                    "description": "Invoice status",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "invoice__total_amount__gte",
-                                                    "value": "1000",
-                                                    "description": "Minimum invoice total",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "invoice__total_amount__lte",
-                                                    "value": "10000",
-                                                    "description": "Maximum invoice total",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "invoice__remaining_amount__gte",
-                                                    "value": "0",
-                                                    "description": "Minimum remaining balance",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "invoice__remaining_amount__lte",
-                                                    "value": "10000",
-                                                    "description": "Maximum remaining balance",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "amount__gte",
-                                                    "value": "100",
-                                                    "description": "Minimum payment amount",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "amount__lte",
-                                                    "value": "5000",
-                                                    "description": "Maximum payment amount",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "is_mapped",
-                                                    "value": "true",
-                                                    "description": "Payments linked to both a patient and invoice",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "search",
-                                                    "value": "REF-",
-                                                    "description": "Search payment and invoice identifiers",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "ordering",
-                                                    "value": "-created_at",
-                                                    "description": "Sort by patient, invoice, amount, verification, method, or date",
-                                                    "type": "string"
-                                                }
-                                            ],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
                             "name": "Get payment",
-                            "description": "",
+                            "description": "Retrieve a payment.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "GET",
-                                "body": {},
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -28183,100 +26894,40 @@
                                     ],
                                     "query": [],
                                     "variable": []
-                                }
+                                },
+                                "body": {}
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "GET",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/payments/{{paymentId}}/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "payments",
-                                                "{{paymentId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
                             "name": "Update payment",
-                            "description": "",
+                            "description": "Update payment fields.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "PATCH",
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"mapping_status\": \"MANUAL\"\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                },
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     },
                                     {
                                         "key": "Content-Type",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -28292,114 +26943,48 @@
                                     ],
                                     "query": [],
                                     "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"mapping_status\": \"REVIEW\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "PATCH",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/payments/{{paymentId}}/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "payments",
-                                                "{{paymentId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"mapping_status\": \"MANUAL\"\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
                             "name": "Replace payment",
-                            "description": "",
+                            "description": "Replace payment fields.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "PUT",
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"invoice\": \"{{billingInvoiceId}}\",\n  \"patient\": \"{{patientId}}\",\n  \"amount\": \"5000.00\",\n  \"currency\": \"INR\",\n  \"method\": \"UPI\"\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                },
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     },
                                     {
                                         "key": "Content-Type",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -28415,100 +27000,42 @@
                                     ],
                                     "query": [],
                                     "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"invoice\": \"{{billingInvoiceId}}\",\n  \"patient\": \"{{patientId}}\",\n  \"amount\": \"5000.00\",\n  \"currency\": \"INR\",\n  \"method\": \"UPI\",\n  \"paid_date\": \"2026-12-10T10:00:00Z\",\n  \"is_verified\": false,\n  \"mapping_status\": \"UNMAPPED\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "PUT",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/payments/{{paymentId}}/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "payments",
-                                                "{{paymentId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"invoice\": \"{{billingInvoiceId}}\",\n  \"patient\": \"{{patientId}}\",\n  \"amount\": \"5000.00\",\n  \"currency\": \"INR\",\n  \"method\": \"UPI\"\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
                             "name": "Delete payment",
-                            "description": "",
+                            "description": "Delete a payment.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "DELETE",
-                                "body": {},
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
@@ -28524,249 +27051,294 @@
                                     ],
                                     "query": [],
                                     "variable": []
-                                }
+                                },
+                                "body": {}
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "DELETE",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/payments/{{paymentId}}/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "payments",
-                                                "{{paymentId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
-                            "name": "Verify payment",
-                            "description": "",
+                            "name": "Create unmapped payment",
+                            "description": "Record a payment without an invoice or patient. invoice_id or patient_id can optionally be supplied.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
                                 "method": "POST",
-                                "body": {},
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/billing/payments/{{paymentId}}/verify/",
+                                    "raw": "{{baseUrl}}/api/billing/payments/create-unmapped/",
                                     "path": [
                                         "api",
                                         "billing",
                                         "payments",
-                                        "{{paymentId}}",
-                                        "verify"
+                                        "create-unmapped"
                                     ],
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
                                     "query": [],
                                     "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"amount\": \"2500.00\",\n  \"method\": \"CASH\",\n  \"paid_date\": \"2026-12-10T10:00:00Z\",\n  \"reference\": \"UNMAPPED-001\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/payments/{{paymentId}}/verify/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "payments",
-                                                "{{paymentId}}",
-                                                "verify"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
-                            "name": "Unverify payment",
-                            "description": "",
+                            "name": "List unmapped payments",
+                            "description": "List payments missing an invoice or patient.",
                             "event": [],
                             "auth": {},
                             "request": {
                                 "auth": {
-                                    "type": "bearer",
-                                    "bearer": [
-                                        {
-                                            "key": "token",
-                                            "value": "{{accessToken}}",
-                                            "type": "string"
-                                        }
-                                    ]
+                                    "type": "noauth",
+                                    "noauth": []
                                 },
-                                "method": "POST",
-                                "body": {},
+                                "method": "GET",
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
                                         "description": "",
-                                        "type": "string"
+                                        "disabled": false
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
-                                        "type": "string"
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
                                     }
                                 ],
                                 "url": {
-                                    "raw": "{{baseUrl}}/api/billing/payments/{{paymentId}}/unverify/",
+                                    "raw": "{{baseUrl}}/api/billing/payments/unmapped-payments/",
                                     "path": [
                                         "api",
                                         "billing",
                                         "payments",
-                                        "{{paymentId}}",
-                                        "unverify"
+                                        "unmapped-payments"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "page",
+                                            "value": "{{page}}",
+                                            "description": "Page number",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "page_size",
+                                            "value": "{{pageSize}}",
+                                            "description": "Page size",
+                                            "type": "string"
+                                        }
+                                    ],
+                                    "variable": []
+                                },
+                                "body": {}
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Record upfront payment",
+                            "description": "Split one payment across outstanding invoices for a primary order.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "noauth",
+                                    "noauth": []
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "disabled": false
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "disabled": false
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/payments/upfront-payment/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "payments",
+                                        "upfront-payment"
                                     ],
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
                                     "query": [],
                                     "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"primary_order_id\": \"{{primaryOrderId}}\",\n  \"amount\": \"10000.00\",\n  \"method\": \"CASH\",\n  \"reference\": \"UPFRONT-001\",\n  \"paid_date\": \"2026-12-10T10:00:00Z\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/billing/payments/{{paymentId}}/unverify/",
-                                            "path": [
-                                                "api",
-                                                "billing",
-                                                "payments",
-                                                "{{paymentId}}",
-                                                "unverify"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
+                            "response": []
+                        },
+                        {
+                            "name": "Bulk map payments",
+                            "description": "Map payment rows to invoices and patients. Optional amount can partially map a payment; excess remains unmapped.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "noauth",
+                                    "noauth": []
+                                },
+                                "method": "PATCH",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "disabled": false
                                     },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "disabled": false
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/payments/bulk-map-payments/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "payments",
+                                        "bulk-map-payments"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "[\n  {\n    \"id\": \"{{paymentId}}\",\n    \"invoice\": \"{{billingInvoiceId}}\",\n    \"patient\": \"{{patientId}}\",\n    \"amount\": \"2500.00\"\n  }\n]",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
                                 }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Auto-map payments",
+                            "description": "Preview or perform automatic mapping. Omit payment_ids to process a limited batch.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "noauth",
+                                    "noauth": []
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "disabled": false
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "disabled": false
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "disabled": false
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/payments/auto-map/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "payments",
+                                        "auto-map"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"preview\": true,\n  \"payment_ids\": [\n    \"{{paymentId}}\"\n  ]\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "response": []
                         }
                     ],
                     "event": [
