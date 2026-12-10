@@ -510,7 +510,10 @@ class UserSerializer(serializers.ModelSerializer):
 class OpsManagerSerializer(UserSerializer):
     """CRUD fields for a tenant Ops Manager account; its role cannot be changed."""
     role = serializers.ChoiceField(
-        choices=(("OPS_MANAGER", "Ops Manager"),), required=False, default="OPS_MANAGER"
+        source="primary_role",
+        choices=(("OPS_MANAGER", "Ops Manager"),),
+        required=False,
+        default="OPS_MANAGER",
     )
 
     class Meta(UserSerializer.Meta):
