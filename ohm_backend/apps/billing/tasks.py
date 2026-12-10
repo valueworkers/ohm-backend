@@ -110,6 +110,22 @@ def update_statuses_by_time():
 
 
 @shared_task(base=TenantTask)
+def update_invoice_statuses_by_time():
+    """Reconcile tenant invoice balances and due-date statuses daily."""
+    updated = 0
+    invoices = Invoice.objects.exclude(
+        status__in=["DRAFT", "VOID", "CANCELLED", "REFUNDED"]
+    ).iterator(chunk_size=200)
+    for invoice in invoices:
+        before = (invoice.paid_amount, invoice.remaining_amount, invoice.status)
+        invoice.recalculate_payments()
+        after = (invoice.paid_amount, invoice.remaining_amount, invoice.status)
+        if before != after:
+            updated += 1
+    return {"updated": updated}
+
+
+@shared_task(base=TenantTask)
 def trigger_auto_continue_secondary_orders():
     """
     Runs nightly. For every active PrimaryOrder whose end_datetime falls

@@ -1672,7 +1672,12 @@ class Invoice(models.Model):
 
     def refresh_payment_status(self):
         """Update invoice status based on amount paid vs total."""
-        if self.status in {InvoiceStatus.VOID, InvoiceStatus.CANCELLED}:
+        if self.status in {
+            InvoiceStatus.DRAFT,
+            InvoiceStatus.VOID,
+            InvoiceStatus.CANCELLED,
+            InvoiceStatus.REFUNDED,
+        }:
             return
         paid = self.paid_amount
         if self.total_amount > 0 and paid >= self.total_amount:

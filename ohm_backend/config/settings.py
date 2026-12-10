@@ -295,6 +295,11 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 3600,
         "args": ["apps.billing.tasks.update_statuses_by_time"],
     },
+    "billing-update-invoice-statuses-daily": {
+        "task": "apps.platform.tasks.fanout",
+        "schedule": 86400,
+        "args": ["apps.billing.tasks.update_invoice_statuses_by_time"],
+    },
 }
 
 LANGUAGE_CODE = "en-us"
