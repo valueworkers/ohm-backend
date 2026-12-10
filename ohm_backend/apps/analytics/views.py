@@ -1196,12 +1196,10 @@ class InvoiceListViewSet(viewsets.ReadOnlyModelViewSet):
     """
 
     queryset = Invoice.objects.select_related(
-        "secondary_order__primary_order__venue__location",
-        "secondary_order__primary_order__venue",
-        "secondary_order__primary_order__service",
-        "secondary_order__primary_order__package",
-        "secondary_order__primary_order",
         "secondary_order",
+        "secondary_order__venue__location",
+        "secondary_order__service",
+        "secondary_order__package",
     )
 
     serializer_class = InvoiceListSerializer
