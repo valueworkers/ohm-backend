@@ -3,7 +3,9 @@ apps/billing/views.py
 ─────────────────────
 API views for the billing, quotation, order, and invoice domain.
 """
-
+import calendar
+from datetime import date
+from collections import Counter
 from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -17,7 +19,15 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .constants import BookingEntity, BookingStatus, MANUAL_STATUS_TRANSITIONS, PAYMENT_METHOD_NORMALIZE
+from .constants import (
+    BookingEntity,
+    BookingStatus,
+    InvoiceStatus,
+    PaymentMappingStatus,
+    PaymentMethod,
+    MANUAL_STATUS_TRANSITIONS,
+    PAYMENT_METHOD_NORMALIZE
+)
 
 from .models import (
     ContactBooking,
@@ -35,8 +45,10 @@ from .models import (
     TernaryOrder,
 )
 from .serializers import (
-    InvoiceCompatibilitySerializer,
+    InvoiceDropdownSerializer,
     InvoiceSerializer,
+    PaymentCreateSerializer,
+    PaymentSerializer,
     ContactBookingSerializer,
     LocationSerializer,
     MonthAvailabilityRequestSerializer,
@@ -67,7 +79,7 @@ from .services import (
     send_quote,
     void_invoice,
 )
-from .utils import DateParser, MonthAvailabilityChecker, SecondaryOrderHelper
+from .utils import DateParser, PaymentMappingService, MonthAvailabilityChecker, SecondaryOrderHelper
 
 
 class BookingAccessPermission(permissions.BasePermission):
@@ -738,145 +750,383 @@ class QuoteViewSet(viewsets.ModelViewSet):
 # ---------------------------------------------------------------------------
 
 class InvoiceViewSet(viewsets.ModelViewSet):
+    """
+    ViewSet for managing invoices.
+        
+    Handles:
+    - Manual invoice creation for specific periods
+    - Retrieving invoice details and payments
+    - Manual recalculation endpoints
+    """
+  
     queryset = Invoice.objects.select_related(
-        "patient", "user", "quote", "secondary_order", "ternary_order",
-        "secondary_order__primary_order", "secondary_order__venue__location",
-        "ternary_order__secondary_order__primary_order",
-        "ternary_order__secondary_order__venue__location", "ternary_order__venue__location",
-        "venue", "service", "resource"
-    ).prefetch_related("items", "payments")
-    serializer_class = InvoiceCompatibilitySerializer
+        'secondary_order__primary_order__venue__location',
+        'secondary_order__primary_order__service',
+        'secondary_order__primary_order__package',
+        'ternary_order__venue__location',
+        'ternary_order__service',
+        'ternary_order__package',
+        'user',
+        'patient',
+    ).prefetch_related('payments')
+
+    serializer_class = InvoiceSerializer
+    search_fields = [
+        'invoice_number',
+        'patient__id',
+        'patient__patient_id',
+        '=patient__phone',
+        '=patient__email',
+        'patient__first_name',
+        'patient__last_name',
+        'user__first_name',
+        'user__last_name',
+        'status'
+    ]
+    
     filterset_fields = {
-        "status": ["exact", "in"],
-        "invoice_type_tag": ["exact"],
-        "booking_entity": ["exact"],
-        "is_interstate": ["exact"],
-        "patient": ["exact"],
-        "user": ["exact"],
-        "patient__first_name": ["exact", "icontains"],
-        "patient__last_name": ["exact", "icontains"],
-        "period_start": ["gte", "lte"],
-        "period_end": ["gte", "lte"],
-        "issue_date": ["exact", "gte", "lte"],
-        "due_date": ["exact", "gte", "lte", "isnull"],
-        "total_amount": ["exact", "gte", "lte"],
-        "remaining_amount": ["exact", "gte", "lte"],
-        "secondary_order__booking_type": ["exact"],
-        "ternary_order__booking_type": ["exact"],
+        'patient__first_name': ['exact', 'icontains'], 
+        'patient__last_name': ['exact', 'icontains'],
+        'patient': ['exact'],
+        'period_start': ['gte'],
+        'period_end': ['lte'],
+        'secondary_order__primary_order__booking_type': ['exact'],
+        'ternary_order__booking_type': ['exact'],
+        'status': ['exact'],
     }
-    search_fields = (
-        "invoice_number", "customer_name", "buyer_email", "gstin",
-        "patient__first_name", "patient__last_name", "user__first_name",
-        "user__last_name", "user__email",
-    )
-    ordering_fields = (
-        "user", "patient", "patient__first_name", "patient__last_name",
-        "created_at", "period_start", "period_end", "issue_date", "due_date",
-        "status", "total_amount", "paid_amount", "remaining_amount",
-    )
-    ordering = ("-issue_date",)
 
-    def get_serializer_class(self):
-        if self.action in ("create", "update", "partial_update"):
-            return InvoiceSerializer
-        return InvoiceCompatibilitySerializer
+    ordering_fields = [
+        'user', 'patient','patient__first_name','patient__last_name',
+        'created_at', 'period_start', 'period_end',
+        'issued_date', 'status', 'total_amount'
+    ]
+    ordering = ['-created_at']
+    
+      # ── Constants ──────────────────────────────────────────────────────────────
 
-    def create(self, request, *args, **kwargs):
-        serializer = InvoiceSerializer(data=request.data, context=self.get_serializer_context())
-        serializer.is_valid(raise_exception=True)
-        self.perform_create(serializer)
-        headers = self.get_success_headers(serializer.data)
-        response_serializer = InvoiceCompatibilitySerializer(
-            serializer.instance, context=self.get_serializer_context()
+    FY_START_MONTH = 4
+
+    # ── FY helpers ─────────────────────────────────────────────────────────────
+
+    def _get_fy_range(self, fy_year):
+        """
+        FY2025 = Apr 2024 → Mar 2025
+        Returns (start_year, start_month, end_year, end_month)
+        """
+        return (fy_year - 1, self.FY_START_MONTH, fy_year, self.FY_START_MONTH - 1)
+
+    def _current_fy(self):
+        today = date.today()
+        return today.year if today.month < self.FY_START_MONTH else today.year + 1
+
+    def _cy_to_fy(self, cy_year, cy_month):
+        return cy_year + 1 if cy_month >= self.FY_START_MONTH else cy_year
+
+    # ── Filter parsers ─────────────────────────────────────────────────────────
+
+    def _parse_filters(self, request):
+        """
+        Parse year / month / year_type from query params.
+        month=0 → all months.
+        """
+        year_param      = request.query_params.get("year")
+        month_param     = request.query_params.get("month")
+        year_type_param = request.query_params.get("year_type", "CY").upper()
+
+        if year_type_param not in ("CY", "FY"):
+            raise ValidationError("year_type must be 'CY' or 'FY'.")
+
+        if not year_param:
+            year = self._current_fy() if year_type_param == "FY" else date.today().year
+        else:
+            try:
+                year = int(year_param)
+            except ValueError:
+                raise ValidationError("Year must be a valid integer.")
+
+        if month_param:
+            try:
+                month = int(month_param)
+            except ValueError:
+                raise ValidationError("Month must be a valid integer between 1 and 12.")
+            if not 1 <= month <= 12:
+                raise ValidationError("Month must be between 1 and 12.")
+        else:
+            month = 0
+
+        return year, month, year_type_param
+
+    def _apply_period_filter(self, queryset):
+        year, month, year_type = self._parse_filters(self.request)
+
+        if year_type == "FY":
+            start_year, start_month, end_year, end_month = self._get_fy_range(year)
+            if month == 0:
+                queryset = queryset.filter(
+                    period_end__gte=date(start_year, start_month, 1),
+                    period_end__lte=date(end_year, end_month, calendar.monthrange(end_year, end_month)[1])
+                )
+            else:
+                cy_year = start_year if month >= self.FY_START_MONTH else end_year
+                queryset = queryset.filter(
+                    period_end__year=cy_year,
+                    period_end__month=month
+                )
+        else:
+            # CY
+            if month == 0:
+                queryset = queryset.filter(period_end__year=year)
+            else:
+                queryset = queryset.filter(
+                    period_end__year=year,
+                    period_end__month=month
+                )
+
+        return queryset
+
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        user = self.request.user
+
+        # Filter by customer
+        if user.is_customer:
+            queryset = queryset.filter(Q(patient__registered_by=user)|Q(user=user))
+
+        return self._apply_period_filter(queryset)
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+
+        allowed_ordering = {
+            'registration_date', '-registration_date',
+            'total_invoice_amount', '-total_invoice_amount',
+            'total_paid', '-total_paid',
+            'total_balance', '-total_balance',
+            'patient_first_name', '-patient_first_name',
+            'patient_last_name', '-patient_last_name',
+        }
+        ordering_param = request.query_params.get('ordering')
+
+        groups = (
+            queryset
+            .values('user_id', 'patient_id')
+            .annotate(
+                total_invoice_amount=Sum('total_amount'),
+                total_paid=Sum('paid_amount'),
+                total_balance=Sum('remaining_amount'),
+                patient_first_name=F('patient__first_name'),
+                patient_last_name=F('patient__last_name'),   
+                registration_date=F('patient__registration_date'),
+            )
         )
-        return Response(response_serializer.data, status=status.HTTP_201_CREATED, headers=headers)
+        if ordering_param in allowed_ordering:
+            groups = groups.order_by(ordering_param)
+        else:
+            groups = groups.order_by('user_id', 'patient_id')
 
-    def update(self, request, *args, **kwargs):
-        partial = kwargs.pop("partial", False)
-        instance = self.get_object()
-        serializer = InvoiceSerializer(
-            instance, data=request.data, partial=partial, context=self.get_serializer_context()
-        )
-        serializer.is_valid(raise_exception=True)
-        self.perform_update(serializer)
-        if getattr(instance, "_prefetched_objects_cache", None):
-            instance._prefetched_objects_cache = {}
-        response_serializer = InvoiceCompatibilitySerializer(
-            serializer.instance, context=self.get_serializer_context()
-        )
-        return Response(response_serializer.data)
+        page = self.paginate_queryset(list(groups))
+        active_groups = page if page is not None else list(groups)
 
-    @action(detail=True, methods=["post"])
-    def issue(self, request, pk=None):
-        """Issue a draft invoice."""
-        invoice = self.get_object()
-        invoice = issue_invoice(invoice)
-        return Response(InvoiceCompatibilitySerializer(invoice).data)
+        if not active_groups:
+            grouped_data = []
+        else:
+            pair_filter = Q()
+            for g in active_groups:
+                pair_filter |= Q(user_id=g['user_id'], patient_id=g['patient_id'])
 
-    @action(detail=True, methods=["post"], url_path="raise")
-    def raise_invoice(self, request, pk=None):
-        """Alias for issue to match platform invoice conventions."""
-        return self.issue(request, pk=pk)
+            invoices = (
+                queryset
+                .filter(pair_filter)
+                .select_related('user', 'patient')
+                .order_by('user_id', 'patient_id')
+            )
 
-    @action(detail=True, methods=["post"])
-    def void(self, request, pk=None):
-        """Mark an invoice as VOID."""
-        invoice = self.get_object()
-        invoice = void_invoice(invoice)
-        return Response(InvoiceCompatibilitySerializer(invoice).data)
+            invoices_by_pair = {}
+            for inv in invoices:
+                invoices_by_pair.setdefault((inv.user_id, inv.patient_id), []).append(inv)
 
-    @action(detail=True, methods=["post"])
+            grouped_data = []
+            for g in active_groups:
+                pair = (g['user_id'], g['patient_id'])
+                invoices_list = invoices_by_pair.get(pair, [])
+                if not invoices_list:
+                    continue
+                first_invoice = invoices_list[0]
+                user = first_invoice.user
+                patient = first_invoice.patient
+
+                grouped_data.append({
+                    "user_id": user.id,
+                    "user_name": user.get_full_name(),
+                    "patient_id": patient.id,
+                    "patient_name": patient.get_full_name(),
+                    "patient_registration_date": patient.registration_date,
+                    "patient_phone": patient.phone,
+                    "total_invoice_amount": str(g['total_invoice_amount']),
+                    "total_paid": str(g['total_paid']),
+                    "total_balance": str(g['total_balance']),
+                    "invoices": self.serializer_class(invoices_list, many=True).data
+                })
+
+        if page is not None:
+            return self.get_paginated_response(grouped_data)
+        return Response(grouped_data)
+
+ 
+    @action(detail=True, methods=['get'])
     def recalculate(self, request, pk=None):
-        """Recalculate line item totals and payments."""
+        """
+        Manually recalculate invoice totals based on current bookings and payments.
+        """
         invoice = self.get_object()
-        invoice.recalculate_from_items()
         invoice.recalculate_payments()
-        return Response(InvoiceCompatibilitySerializer(invoice).data)
-
-    @action(detail=True, methods=["post"], url_path="record-payment")
-    def record_payment(self, request, pk=None):
-        """Record a manual payment against this invoice."""
-        invoice = self.get_object()
-        amount = Decimal(str(request.data.get("amount", 0)))
-        raw_method = str(request.data.get("method", "CASH")).strip().lower()
-        method = PAYMENT_METHOD_NORMALIZE.get(raw_method, raw_method.upper())
-        reference = request.data.get("reference", "")
-
-        payment = record_payment(
-            invoice,
-            amount=amount,
-            method=method,
-            reference=reference,
-            user=request.user if request.user.is_authenticated else None,
-        )
-        return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
-
-    @action(detail=True, methods=["post"], url_path="record_payment")
-    def record_payment_alias(self, request, pk=None):
-        """Backward-compatible snake_case alias for record-payment."""
-        return self.record_payment(request, pk=pk)
-
-    @action(detail=True, methods=["post"])
-    def send_email(self, request, pk=None):
+        
+        serializer = TotalInvoiceSerializer(invoice)
+        return Response(serializer.data)
+    
+    @action(detail=True, methods=['post'])
+    def add_payment(self, request, pk=None):
         """
-        Send this invoice via email.
-        Accepts optional `recipients` list in request body.
+        Add a payment to an invoice.
+        When method='WALLET', balance is debited from the customer's wallet atomically.
         """
+        from django.db import transaction as db_transaction
+        from wallet.models import Wallet
+
         invoice = self.get_object()
-        serializer = SendEmailSerializer(data=request.data)
+
+        serializer = PaymentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        recipients = serializer.validated_data.get("recipients")
 
-        invoice = send_invoice_email(
-            invoice,
-            user=request.user if request.user.is_authenticated else None,
-            test_recipients=recipients,
-        )
-        return Response({
-            "status": "sent",
-            "invoice_number": invoice.invoice_number,
-            "sent_at": invoice.sent_at,
+        data = serializer.validated_data
+        method = data.get('method')
+
+        with db_transaction.atomic():
+            if method == PaymentMethod.WALLET:
+                wallet = Wallet.objects.select_for_update().get_or_create(user=invoice.user)[0]
+                amount = data['amount']
+                if not wallet.can_debit(amount):
+                    return Response(
+                        {'error': f'Insufficient wallet balance. Available: {wallet.balance}, Required: {amount}'},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+                txn = wallet.debit(
+                    amount=amount,
+                    source_type='ORDER_PAYMENT',
+                    reference_id=str(invoice.id),
+                    description=f'Payment for invoice {invoice.invoice_number}',
+                )
+                data = {
+                    **data,
+                    'reference': txn.transaction_id,
+                    'is_verified': True,
+                    'mapping_status':PaymentMappingStatus.AUTO_MAPPED
+                }
+
+            payment = Payment.objects.create(
+                invoice=invoice,
+                
+                patient=invoice.patient,
+                **data
+            )
+            invoice.recalculate_payments()
+
+        payment_serializer = PaymentSerializer(payment)
+        return Response(payment_serializer.data, status=status.HTTP_201_CREATED)
+    
+    @action(detail=True, methods=['post'])
+    def initiate_razorpay(self, request, pk=None):
+        """
+        Create a Razorpay order for a specific invoice.
+        Returns order details needed to open the checkout popup.
+        """
+        invoice = self.get_object()
+
+        # Don't allow payment on already-paid invoices
+        if invoice.status == InvoiceStatus.PAID:
+            return Response(
+                {'error': 'Invoice is already fully paid.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Use remaining_amount so partial payments work correctly
+        amount_paise = int(invoice.remaining_amount * 100)
+
+        if amount_paise <= 0:
+            return Response(
+                {'error': 'No outstanding balance on this invoice.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        order = RAZORPAY_CLIENT.order.create({
+            'amount':          amount_paise,
+            'currency':        'INR',
+            'payment_capture': 1,
+            'notes': {
+                'invoice_number': invoice.invoice_number,
+                'invoice_id':     str(invoice.id),
+                'patient':        invoice.patient.get_full_name() if invoice.patient else '',
+            }
         })
+
+        return Response({
+            'order_id':       order['id'],
+            'amount':         amount_paise,
+            'currency':       'INR',
+            'key_id':         settings.RAZORPAY_KEY_ID,
+            'invoice_number': invoice.invoice_number,
+            'patient_name':   invoice.patient.get_full_name() if invoice.patient else '',
+        })
+
+    @action(detail=True, methods=['post'])
+    def verify_razorpay(self, request, pk=None):
+        """
+        Verify Razorpay signature and record the payment on the invoice.
+        On success, creates a verified Payment and recalculates the invoice.
+        """
+        invoice = self.get_object()
+
+        razorpay_order_id   = request.data.get('razorpay_order_id')
+        razorpay_payment_id = request.data.get('razorpay_payment_id')
+        razorpay_signature  = request.data.get('razorpay_signature')
+
+        if not all([razorpay_order_id, razorpay_payment_id, razorpay_signature]):
+            return Response(
+                {'error': 'razorpay_order_id, razorpay_payment_id and razorpay_signature are required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # HMAC-SHA256 signature verification — never skip this
+        msg      = f"{razorpay_order_id}|{razorpay_payment_id}".encode()
+        expected = hmac.new(
+            settings.RAZORPAY_KEY_SECRET.encode(),
+            msg, hashlib.sha256
+        ).hexdigest()
+
+        if not hmac.compare_digest(expected, razorpay_signature):
+            return Response(
+                {'error': 'Payment verification failed. Invalid signature.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Fetch actual amount charged from Razorpay (source of truth)
+        rz_payment = RAZORPAY_CLIENT.payment.fetch(razorpay_payment_id)
+        amount_paid = Decimal(rz_payment['amount']) / 100  # paise → rupees
+
+        with transaction.atomic():
+            payment = Payment.objects.create(
+                invoice     = invoice,
+                patient     = invoice.patient,
+                amount      = amount_paid,
+                method      = PaymentMethod.RAZORPAY,
+                reference   = razorpay_payment_id,  # overrides the auto-generated PAY-xxx
+                is_verified = True,                 # signature verified above
+            )
+            invoice.recalculate_payments()
+
+        serializer = PaymentSerializer(payment)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=['get'])
     def summary(self, request):
@@ -891,79 +1141,543 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             partially_paid_count=Count('id', filter=Q(status=InvoiceStatus.PARTIALLY_PAID)),
             paid_count=Count('id', filter=Q(status=InvoiceStatus.PAID))
         )
-
+        
         serializer = InvoiceSummarySerializer(total_stats)
         return Response(serializer.data)
+    
+    @action(detail=False, methods=['get'])
+    def overdue(self, request):
+        """Get all overdue invoices (due_date passed and status not PAID)."""
+        today = timezone.now().date()
+        overdue_invoices = self.get_queryset().filter(
+            due_date__lt=today,
+            status__in=['UNPAID', 'PARTIALLY_PAID']
+        )
+        
+        serializer = self.serializer_class(overdue_invoices, many=True)
+        return Response(serializer.data)
+        
+    @action(detail=False, methods=['get'])
+    def dropdown(self, request):
+        """
+        Returns a lightweight list of invoices for use in dropdown/select inputs.
+        Supports ?patient=, ?status=, ?search= for filtering.
+        """
+        queryset = Invoice.objects.select_related(
+            'patient'
+        ).order_by('-created_at').exclude(status=InvoiceStatus.PAID)
 
+        queryset = self.filter_queryset(queryset)
+
+        serializer = InvoiceDropdownSerializer(queryset, many=True)
+        return Response(serializer.data)
 
 class PaymentViewSet(viewsets.ModelViewSet):
-    queryset = Payment.objects.select_related("invoice", "patient")
-    serializer_class = PaymentSerializer
+    """
+    ViewSet for managing payments.
+        
+    Handles:
+    - Recording payments
+    - Verifying/unverifying payments
+    - Tracking payment methods
+    """
+    search_fields = [
+        "=invoice__invoice_number",
+        "patient__first_name",
+        "patient__last_name",
+        "=patient__phone",
+        "patient__id",
+    ]
+
     filterset_fields = {
-        "invoice_id": ["exact"],
-        "is_verified": ["exact"],
-        "method": ["exact"],
-        "paid_date": ["month", "year", "date", "gte", "lte"],
-        "patient": ["exact"],
-        "mapping_status": ["exact"],
-        "invoice__invoice_number": ["exact", "icontains"],
-        "invoice__status": ["exact"],
-        "invoice__total_amount": ["exact", "gte", "lte"],
-        "invoice__remaining_amount": ["exact", "gte", "lte"],
-        "amount": ["exact", "gte", "lte"],
+        'invoice_id': ['exact'],
+        'is_verified': ['exact'],
+        'method': ['exact'],
+        'paid_date': ['month', 'year'],
+
+        # Patient filters
+        'patient': ['exact'],
+        'mapping_status': ['exact'],
+
+        # Invoice filters
+        'invoice__invoice_number': ['exact', 'icontains'],
+        'invoice__status': ['exact'],
+        'invoice__total_amount': ['exact', 'gte', 'lte'],
+        'invoice__remaining_amount': ['exact', 'gte', 'lte'],
     }
-    search_fields = (
-        "=invoice__invoice_number", "patient__first_name", "patient__last_name",
-        "=patient__phone", "patient__id", "reference", "gateway_order_id", "gateway_payment_id",
-    )
-    ordering_fields = (
-        "id", "reference", "method", "is_verified", "mapping_status",
-        ("patient__first_name", "patient"),
-        ("patient__phone", "patient_phone_number"),
-        ("invoice__invoice_number", "invoice_number"),
-        ("invoice__status", "invoice_status"),
-        ("invoice__total_amount", "total_amount"),
-        ("invoice__remaining_amount", "remaining_amount"),
-        "amount", "paid_date", "created_at", "updated_at",
-    )
-    ordering = ("-created_at",)
-
+    
+    ordering_fields = [
+        'id',
+        'reference',
+        'method',
+        'is_verified',
+        'mapping_status',
+        ('patient__first_name', 'patient'),
+        ('patient__phone', 'patient_phone_number'),
+        ('invoice__invoice_number', 'invoice_number'),
+        ('invoice__status', 'invoice_status'),
+        ('invoice__total_amount', 'total_amount'),
+        ('invoice__remaining_amount', 'remaining_amount'),
+        'amount',
+        'paid_date',
+        'created_at',
+        'updated_at',
+    ]
+    ordering = ['-created_at']
+    
     def get_queryset(self):
-        queryset = super().get_queryset()
+        """Get payments for invoices belonging to current user"""
+        queryset = Payment.objects.select_related('invoice', 'patient')
+        user = self.request.user
+
         is_mapped = self.request.query_params.get("is_mapped")
+
         if is_mapped is not None:
-            mapped = is_mapped.lower() in ("true", "1", "yes")
-            if mapped:
-                queryset = queryset.filter(patient__isnull=False, invoice__isnull=False)
+            is_mapped = is_mapped.lower() == "true"
+
+            if is_mapped:
+                queryset = queryset.filter(
+                    patient__isnull=False,
+                    invoice__isnull=False,
+                )
             else:
-                queryset = queryset.filter(Q(patient__isnull=True) | Q(invoice__isnull=True))
+                queryset = queryset.filter(
+                    Q(patient__isnull=True) |
+                    Q(invoice__isnull=True)
+                )
+                    
+        if user.is_customer:
+            queryset = queryset.filter(Q(patient__registered_by=user)|Q(user=user))
+    
         return queryset
-
-    @action(detail=False, methods=["get"])
-    def summary(self, request):
-        """Return totals for payments matching the current payment filters."""
-        queryset = self.filter_queryset(self.get_queryset())
-        summary = queryset.aggregate(
-            total_payments=Count("id"),
-            total_amount=Sum("amount"),
-            verified_payments=Count("id", filter=Q(is_verified=True)),
-            unverified_payments=Count("id", filter=Q(is_verified=False)),
-            mapped_payments=Count("id", filter=Q(patient__isnull=False, invoice__isnull=False)),
-            unmapped_payments=Count(
-                "id", filter=Q(patient__isnull=True) | Q(invoice__isnull=True)
-            ),
+    
+    def get_serializer_class(self):
+        """Return appropriate serializer based on action"""
+        if self.action == 'create':
+            return PaymentCreateSerializer
+        return PaymentSerializer
+    
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        """
+        Create a new payment.
+        Invoice status is automatically recalculated.
+        """
+        invoice_id = request.data.get('invoice_id')
+        
+        try:
+            invoice = Invoice.objects.get(
+                id=invoice_id
+            )
+        except Invoice.DoesNotExist:
+            return Response(
+                {'error': 'Invoice not found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        
+        serializer = PaymentCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        payment = Payment.objects.create(
+            invoice=invoice,
+            patient=invoice.patient,
+            **serializer.validated_data
         )
-        summary["total_amount"] = summary["total_amount"] or Decimal("0.00")
-        return Response(summary)
+                
+        output_serializer = PaymentSerializer(payment)
+        return Response(output_serializer.data, status=status.HTTP_201_CREATED)
+    
+    @transaction.atomic
+    @action(detail=False, methods=['post'], url_path='create-unmapped')
+    def create_unmapped_payment(self, request, *args, **kwargs):
+        """
+        Create an unmapped payment entry.
+        Invoice and patient are optional.
+        """
 
-    @action(detail=True, methods=["post"])
-    def verify(self, request, pk=None):
-        payment = self.get_object()
-        changed = payment.verify()
-        return Response({"changed": changed, "is_verified": payment.is_verified})
+        serializer = PaymentCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
 
-    @action(detail=True, methods=["post"])
-    def unverify(self, request, pk=None):
-        payment = self.get_object()
-        changed = payment.unverify()
-        return Response({"changed": changed, "is_verified": payment.is_verified})
+        invoice = None
+        patient = None
+
+        invoice_id = request.data.get('invoice_id')
+        patient_id = request.data.get('patient_id')
+
+        # Optional invoice lookup
+        if invoice_id:
+            try:
+                invoice = Invoice.objects.get(id=invoice_id)
+                patient = invoice.patient
+            except Invoice.DoesNotExist:
+                return Response(
+                    {'error': 'Invoice not found'},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+        # Optional patient lookup if invoice is not provided
+        elif patient_id:
+            try:
+                patient = Patient.objects.get(id=patient_id)
+            except Patient.DoesNotExist:
+                return Response(
+                    {'error': 'Patient not found'},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+        payment = Payment.objects.create(
+            invoice=invoice,
+            patient=patient,
+            **serializer.validated_data
+        )
+
+        output_serializer = PaymentSerializer(payment)
+
+        return Response(
+            output_serializer.data,
+            status=status.HTTP_201_CREATED
+        )
+    
+    @action(detail=False, methods=['get'], url_path='unmapped-payments')
+    def unmapped_payments(self, request):
+        """Get all verified payments."""
+        queryset = self.get_queryset().filter(
+            Q(invoice__isnull=True) | Q(patient__isnull=True)
+        )
+        queryset = self.filter_queryset(queryset)
+
+        page = self.paginate_queryset(queryset)
+        serializer = self.get_serializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
+
+    @action(detail=False, methods=['post'], url_path='upfront-payment')
+    @transaction.atomic
+    def upfront_payment(self, request):
+        """
+        Accept one lump-sum payment for an entire PrimaryOrder.
+        Creates invoices (if not exist) for each SecondaryOrder,
+        then splits and maps the payment across them.
+
+        Payload:
+        {
+            "primary_order_id": 12,
+            "amount": "30000",
+            "method": "CASH",
+            "reference": "REC-2026-001",
+            "paid_date": "2026-06-05"
+        }
+        """
+        primary_order_id = request.data.get('primary_order_id')
+
+        if not primary_order_id:
+            return Response(
+                {'error': 'primary_order_id is required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # ── Validate payment fields via existing serializer ────────────────────
+        serializer = PaymentCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated = serializer.validated_data
+
+        amount = validated['amount']
+        
+        # ── Fetch PrimaryOrder ─────────────────────────────────────────────────
+        try:
+            primary_order = PrimaryOrder.objects.prefetch_related(
+                'secondary_orders'
+            ).get(id=primary_order_id)
+        except PrimaryOrder.DoesNotExist:
+            return Response({'error': 'PrimaryOrder not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        secondary_orders = primary_order.secondary_orders.exclude(
+            status=BookingStatus.CANCELLED
+        )
+
+        if not secondary_orders.exists():
+            return Response(
+                {'error': 'No active secondary orders found for this order.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # ── Get or create invoices per SecondaryOrder ──────────────────────────
+        invoices = []
+        for secondary in secondary_orders:
+            invoice, created = Invoice.objects.get_or_create(
+                secondary_order=secondary,
+                period_start=secondary.start_datetime,
+                period_end=secondary.end_datetime,
+                defaults={
+                    "patient":          primary_order.patient,
+                    "user":             primary_order.user,
+                    "subtotal":         secondary.subtotal,
+                    "status":           InvoiceStatus.UNPAID
+                },
+            )
+
+            if not created:
+                invoice.subtotal         = secondary.subtotal
+                invoice.total_amount     = (
+                    invoice.subtotal +
+                    invoice.premium_amount +
+                    invoice.tax_amount -
+                    invoice.discount_amount
+                )
+                invoice.remaining_amount = max(
+                    invoice.total_amount - (invoice.paid_amount or Decimal("0.00")),
+                    Decimal("0.00"),
+                )
+                invoice.save(
+                    update_fields=["subtotal", "total_amount", "remaining_amount"]
+                )
+                
+            if invoice.status != InvoiceStatus.PAID:
+                invoices.append(invoice)
+
+        if not invoices:
+            return Response(
+                {'error': 'All invoices for this order are already fully paid.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # ── Validate amount doesn't exceed total remaining ─────────────────────
+        total_remaining = sum(inv.remaining_amount for inv in invoices)
+
+        if amount > total_remaining:
+            return Response(
+                {
+                    'error': f'Payment amount {amount} exceeds total outstanding balance {total_remaining}.',
+                    'total_remaining': str(total_remaining),
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # ── Split and map payment across invoices ──────────────────────────────
+        remaining_pot = amount
+        created_payments = []
+
+        for invoice in invoices:
+            if remaining_pot <= 0:
+                break
+
+            amount_for_this = min(invoice.remaining_amount, remaining_pot)
+            remaining_pot -= amount_for_this
+
+            payment = Payment.objects.create(
+                invoice=invoice,
+                patient=invoice.patient,
+                **{**validated, 'amount': amount_for_this}  # override amount per invoice
+            )
+            invoice.recalculate_payments()
+            created_payments.append(payment)
+
+        return Response(
+            {
+                'message': f'{len(created_payments)} payments created successfully.',
+                'total_paid': str(amount),
+                'payments': PaymentSerializer(created_payments, many=True).data,
+            },
+            status=status.HTTP_201_CREATED
+        )
+
+    @action(detail=False, methods=['patch'], url_path='bulk-map-payments')
+    def bulk_map_payments(self, request):
+        """
+        Bulk map unmapped payments to invoices and patients.
+
+        - Multiple payments can be mapped to the same invoice in one request.
+        - Each entry supports an optional `amount` field for partial mapping.
+        If provided, only that amount is mapped; the remainder becomes a new
+        unmapped payment entry.
+        - If the total of mapped payments still exceeds the invoice's remaining
+        balance, the excess is trimmed from the last entries first.
+        - Trimmed portions are created as new unmapped payment entries.
+        """
+        data = request.data
+
+        if not isinstance(data, list) or not data:
+            return Response(
+                {"detail": "Payload must be a non-empty list."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        payment_ids = [item.get("id")      for item in data if item.get("id")]
+        patient_ids = [item.get("patient") for item in data if item.get("patient")]
+        invoice_ids = [item.get("invoice") for item in data if item.get("invoice")]
+
+        # ── Fetch all referenced objects in bulk ───────────────────────────────
+        payments = {p.id: p for p in self.get_queryset().filter(id__in=payment_ids)}
+        patients = set(Patient.objects.filter(id__in=patient_ids).values_list("id", flat=True))
+        invoices = {inv.id: inv for inv in Invoice.objects.filter(id__in=invoice_ids)}
+
+        # ── Validate all IDs exist before touching the DB ──────────────────────
+        errors = {}
+        missing_payments = set(payment_ids) - payments.keys()
+        missing_patients = set(patient_ids) - patients
+        missing_invoices = set(invoice_ids) - invoices.keys()
+
+        if missing_payments: errors["payments_not_found"] = sorted(missing_payments)
+        if missing_patients: errors["patients_not_found"] = sorted(missing_patients)
+        if missing_invoices: errors["invoices_not_found"] = sorted(missing_invoices)
+
+        # ── Validate custom amounts ────────────────────────────────────────────
+        amount_errors = {}
+        for item in data:
+            raw_amount = item.get("amount")
+            if raw_amount is None:
+                continue
+            payment = payments.get(item.get("id"))
+            if not payment:
+                continue  # already caught above
+            try:
+                requested = Decimal(str(raw_amount))
+            except Exception:
+                amount_errors[item.get("id")] = "Invalid amount format."
+                continue
+            if requested <= 0:
+                amount_errors[item.get("id")] = "Amount must be greater than zero."
+            elif requested > payment.amount:
+                amount_errors[item.get("id")] = (
+                    f"Requested amount {requested} exceeds payment amount {payment.amount}."
+                )
+        if amount_errors:
+            errors["invalid_amounts"] = amount_errors
+
+        if errors:
+            return Response(errors, status=status.HTTP_404_NOT_FOUND)
+
+        # ── Group request entries by invoice ───────────────────────────────────
+        invoice_payment_map = {}
+        for item in data:
+            payment = payments.get(item.get("id"))
+            invoice = invoices.get(item.get("invoice"))
+            if not payment or not invoice:
+                continue
+            group = invoice_payment_map.setdefault(invoice.id, {"invoice": invoice, "entries": []})
+            group["entries"].append((item, payment))
+
+        # ── Process & write ────────────────────────────────────────────────────
+        updated_payments = []
+        new_payments     = []
+
+        def _make_unmapped_copy(payment: Payment, amount: Decimal) -> Payment:
+            """Return a new unsaved Payment with no invoice/patient (unmapped remainder)."""
+            return Payment(
+                amount=amount,
+                method=payment.method,
+                paid_date=payment.paid_date,
+                reference=payment.reference,
+                is_verified=payment.is_verified,
+                patient=None,
+                invoice=None,
+            )
+
+        with transaction.atomic():
+            for invoice_id, group in invoice_payment_map.items():
+                invoice = group["invoice"]
+                entries = group["entries"]
+
+                # ── Apply per-entry custom amounts first ───────────────────────
+                # If a custom amount is requested, split off the remainder as a
+                # new unmapped payment before the invoice-cap logic runs.
+                for item, payment in entries:
+                    raw_amount = item.get("amount")
+                    if raw_amount is None:
+                        continue
+                    requested = Decimal(str(raw_amount))
+                    remainder = payment.amount - requested
+                    if remainder > 0:
+                        new_payments.append(_make_unmapped_copy(payment, amount=remainder))
+                    payment.amount = requested  # trim in-place for cap logic below
+
+                # ── Invoice-cap: trim excess from last entries first ───────────
+                total_of_entries    = sum(p.amount for _, p in entries)
+                remaining_to_create = total_of_entries - invoice.remaining_amount
+
+                if remaining_to_create > 0:
+                    cut = remaining_to_create
+                    for item, payment in reversed(entries):
+                        if cut <= 0:
+                            break
+                        deduct         = min(payment.amount, cut)
+                        payment.amount -= deduct
+                        cut            -= deduct
+                        new_payments.append(_make_unmapped_copy(payment, amount=deduct))
+
+                # ── Map trimmed (or untouched) entries to the invoice ──────────
+                for item, payment in entries:
+                    if payment.amount <= 0:
+                        continue
+                    payment.patient_id = item.get("patient")
+                    payment.invoice_id = invoice_id
+                    updated_payments.append(payment)
+
+            Payment.objects.bulk_update(updated_payments, ["patient", "invoice", "amount"])
+            Payment.objects.bulk_create(new_payments)
+
+            affected_invoice_ids = {item.get("invoice") for item in data if item.get("invoice")}
+            transaction.on_commit(lambda: [
+                inv.recalculate_payments()
+                for inv in Invoice.objects.filter(id__in=affected_invoice_ids)
+            ])
+
+        return Response(
+            {
+                "message": f"{len(updated_payments)} payments mapped successfully.",
+                **({"remainder_payments_created": len(new_payments)} if new_payments else {}),
+            },
+            status=status.HTTP_200_OK
+        )
+
+    @action(detail=False,methods=["post"],url_path="auto-map")
+    def auto_map(self, request):
+        MAX_SYNC_BATCH = 200
+        if not isinstance(request.data, dict):
+            raise ValidationError({"detail": "Payload must be an object."})
+
+        payment_ids = request.data.get("payment_ids")
+        preview_value = request.data.get("preview", False)
+        if not isinstance(preview_value, bool):
+            raise ValidationError({"preview": "Must be a boolean."})
+        preview = preview_value
+
+        if payment_ids is not None:
+            if not isinstance(payment_ids, list) or not payment_ids:
+                raise ValidationError({"payment_ids": "Must be a non-empty list of payment IDs."})
+            if any(isinstance(value, bool) or not isinstance(value, int) or value <= 0 for value in payment_ids):
+                raise ValidationError({"payment_ids": "Every payment ID must be a positive integer."})
+            payment_ids = list(dict.fromkeys(payment_ids))
+
+        # Use the viewset queryset so customer scoping and API filters apply.
+        queryset = self.get_queryset().filter(
+            invoice__isnull=True,
+            mapping_status__in=["UNMAPPED", "REVIEW"],
+        ).order_by("id")
+        if payment_ids:
+            queryset = queryset.filter(id__in=payment_ids)
+
+        total = queryset.count()
+        if not preview and not payment_ids and total > MAX_SYNC_BATCH:
+            return Response(
+                {
+                    "error": (
+                        f"{total} payments match — that's over the {MAX_SYNC_BATCH} "
+                        "sync limit. Run the auto_map_unmapped_payments celery task "
+                        "for a full batch, or pass payment_ids / preview=true here."
+                    )
+                },
+                status=400,
+            )
+
+        results = [PaymentMappingService(payment).run(dry_run=preview) for payment in queryset]
+        summary = Counter(r["status"] for r in results)
+
+        return Response(
+            {
+                "preview": preview,
+                "processed": len(results),
+                "summary": dict(summary),
+                "results": results,
+            }
+        )
+    

@@ -570,206 +570,215 @@ class SendEmailSerializer(serializers.Serializer):
 # Invoice & Payment Serializers
 # ---------------------------------------------------------------------------
 
-class InvoiceItemSerializer(serializers.ModelSerializer):
-    uom = serializers.ChoiceField(choices=Uom.choices, default=Uom.PCS)
-
-    class Meta:
-        model = InvoiceItem
-        fields = [
-            "id", "position", "line_type", "description", "hsn_sac",
-            "specification", "quantity", "uom", "unit_price",
-            "discount_percent", "lead_time", "gst_rate",
-            "discount_amount", "taxable_value", "cgst_amount",
-            "sgst_amount", "igst_amount", "amount",
-        ]
-        read_only_fields = [
-            "id", "discount_amount", "taxable_value",
-            "cgst_amount", "sgst_amount", "igst_amount", "amount",
-        ]
-
-
 class PaymentSerializer(serializers.ModelSerializer):
-    patient_name = serializers.CharField(source="patient.get_full_name", read_only=True, default=None)
-    invoice_number = serializers.CharField(source="invoice.invoice_number", read_only=True, default=None)
-
-    class Meta:
-        model = Payment
-        fields = "__all__"
-        read_only_fields = ("reference", "created_at", "updated_at")
-
-    def to_internal_value(self, data):
-        if isinstance(data, dict) and "method" in data:
-            data = data.copy()
-            raw_method = str(data["method"]).strip().lower()
-            normalized = PAYMENT_METHOD_NORMALIZE.get(raw_method)
-            if normalized:
-                data["method"] = normalized
-            elif isinstance(data["method"], str):
-                data["method"] = data["method"].upper()
-        return super().to_internal_value(data)
-
-
-class InvoiceSerializer(serializers.ModelSerializer):
-    items = InvoiceItemSerializer(many=True, required=False)
-    payments = PaymentSerializer(many=True, read_only=True)
-    balance_due = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
-    invoice_type = serializers.CharField(read_only=True)
-    patient_name = serializers.CharField(source="patient.get_full_name", read_only=True, default=None)
-
-    class Meta:
-        model = Invoice
-        fields = [
-            "id", "invoice_number", "status", "invoice_type_tag", "invoice_type",
-            "booking_entity", "venue", "service", "resource",
-            "quote", "secondary_order", "ternary_order", "parent_invoice",
-            "patient", "patient_name", "user",
-            "customer_name", "attention", "address", "buyer_email",
-            "cc_emails", "bcc_emails", "gstin", "state", "state_code",
-            "is_interstate", "ship_to", "your_ref", "issuer",
-            "issue_date", "due_days", "due_date", "period_start", "period_end",
-            "currency", "subtotal", "discount_amount", "premium_amount",
-            "taxable_amount", "cgst_amount", "sgst_amount", "igst_amount",
-            "tax_amount", "round_off", "total_amount", "amount_received",
-            "paid_amount", "remaining_amount", "balance_due",
-            "terms", "notes", "pdf", "sent_at",
-            "created_at", "updated_at",
-            "items", "payments",
-        ]
-        read_only_fields = [
-            "id", "invoice_number", "invoice_type", "state_code",
-            "is_interstate", "subtotal", "discount_amount", "taxable_amount",
-            "cgst_amount", "sgst_amount", "igst_amount", "tax_amount",
-            "round_off", "total_amount", "paid_amount", "remaining_amount",
-            "balance_due", "sent_at", "created_at", "updated_at",
-        ]
-
-    def to_representation(self, instance):
-        if not instance.pk:
-            fields = [f for f in self.fields.values() if f.field_name not in ["items", "payments"]]
-            ret = {}
-            for field in fields:
-                try:
-                    attribute = field.get_attribute(instance)
-                    ret[field.field_name] = field.to_representation(attribute) if attribute is not None else None
-                except Exception:
-                    ret[field.field_name] = None
-            ret["items"] = []
-            ret["payments"] = []
-            return ret
-        return super().to_representation(instance)
-
-    def create(self, validated_data):
-        items_data = validated_data.pop("items", [])
-        invoice = Invoice(**validated_data)
-        from .services import save_invoice
-        return save_invoice(invoice, items_data)
-
-    def update(self, instance, validated_data):
-        items_data = validated_data.pop("items", None)
-        for attr, val in validated_data.items():
-            setattr(instance, attr, val)
-        from .services import save_invoice
-        return save_invoice(instance, items_data)
-
-
-class InvoicePaymentCompatibilitySerializer(serializers.ModelSerializer):
-    """Payment fields exposed by Vaishnavi's invoice detail response."""
-
-    patient_name = serializers.CharField(source="patient.get_full_name", read_only=True, default=None)
-    patient_phone_number = serializers.CharField(source="patient.phone", read_only=True, default=None)
-    is_mapped = serializers.SerializerMethodField()
-    invoice_status = serializers.CharField(source="invoice.status", read_only=True, default=None)
+    """Serializer for Payment model"""
+    patient_name = serializers.CharField(
+        source="patient.get_full_name",
+        read_only=True,
+        default=None
+    )
+    patient_phone_number = serializers.CharField(
+        source="patient.phone",
+        read_only=True,
+        default=None
+    )
+    is_mapped = serializers.SerializerMethodField(read_only=True)
+    invoice_status = serializers.CharField(
+        source="invoice.status",
+        read_only=True
+    )
     total_amount = serializers.DecimalField(
-        source="invoice.total_amount", max_digits=12, decimal_places=2, read_only=True, default=None
+        source="invoice.total_amount",
+        read_only=True,
+        max_digits=10,
+        decimal_places=2
     )
     remaining_amount = serializers.DecimalField(
-        source="invoice.remaining_amount", max_digits=12, decimal_places=2, read_only=True, default=None
-    )
+            source="invoice.remaining_amount",
+            read_only=True,
+            max_digits=10,
+            decimal_places=2
+        )
+    class Meta:
+        model = Payment
+        fields = '__all__'
+        read_only_fields = ['id', 'reference','created_at','updated_at',]
+
+    def get_is_mapped(self, obj):
+        return True if obj.patient and obj.invoice else False
+
+class PaymentCreateSerializer(serializers.ModelSerializer):
+    """Serializer for creating payments"""
 
     class Meta:
         model = Payment
-        fields = (
-            "id", "invoice", "patient", "amount", "method", "paid_date", "reference",
-            "is_verified", "mapping_status", "mapping_meta", "created_at", "updated_at",
-            "patient_name", "patient_phone_number", "is_mapped", "invoice_status",
-            "total_amount", "remaining_amount",
-        )
+        fields = [
+            'amount',
+            'method',
+            'reference',
+            'paid_date',
+            'mapping_status',
+            'is_verified',
+        ]
 
-    def get_is_mapped(self, obj):
-        return bool(obj.invoice_id and obj.patient_id)
+    def validate_amount(self, value):
+        if value <= 0:
+            raise serializers.ValidationError(
+                "Payment amount must be greater than zero."
+            )
+        return value
 
+class InvoiceSerializer(serializers.ModelSerializer):
+    """
+    Unified serializer for Invoice list and detail views.
+    'booking' now refers to a PrimaryOrder.
+    """
 
-class InvoiceCompatibilitySerializer(serializers.ModelSerializer):
-    """Invoice response shape used by Vaishnavi's booking invoice endpoint."""
-
-    issued_date = serializers.DateField(source="issue_date", read_only=True)
-    booking = serializers.SerializerMethodField()
-    payments = InvoicePaymentCompatibilitySerializer(many=True, read_only=True)
+    payments = PaymentSerializer(many=True, read_only=True)
+    booking = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = Invoice
-        fields = (
-            "id", "invoice_number", "period_start", "period_end", "subtotal",
-            "discount_amount", "premium_amount", "tax_amount", "total_amount",
-            "paid_amount", "remaining_amount", "status", "due_date", "issued_date",
-            "created_at", "updated_at", "booking", "payments",
-        )
-        read_only_fields = ("id", "invoice_number", "total_amount", "remaining_amount", "paid_amount")
+        fields = [
+            'id',
+            'invoice_number',
+            'period_start',
+            'period_end',
+            'subtotal',
+            'discount_amount',
+            'premium_amount',
+            'tax_amount',
+            'total_amount',
+            'paid_amount',
+            'remaining_amount',
+            'status',
+            'due_date',
+            'issued_date',
+            'created_at',
+            'updated_at',
+            
+            'booking',
+            'payments',
+        ]
+        read_only_fields = [
+            'id',
+            'invoice_number',
+            'total_amount',
+            'remaining_amount',
+            'paid_amount',
+        ]
 
-    @staticmethod
-    def _resolve_location(entity, venue, booking_type=None):
-        booking_type = booking_type or entity.booking_type
-        client_address = getattr(entity, "client_address", None)
-        if booking_type == BookingType.CLIENT_SIDE:
-            return client_address
-        if booking_type == BookingType.IN_HOUSE:
-            return venue.name if venue else None
-        return client_address or (venue.name if venue else None)
+    def validate_discount_amount(self, value):
+        if value < 0:
+            raise serializers.ValidationError("Discount amount cannot be negative.")
+        return value
 
-    @staticmethod
-    def _venue_data(venue):
-        location = getattr(venue, "location", None) if venue else None
-        full_address = getattr(location, "full_address", None) if location else None
-        if callable(full_address):
-            full_address = full_address()
-        return (
-            venue.name if venue else None,
-            getattr(location, "locality", None),
-            full_address,
-        )
-
+    def validate_tax_amount(self, value):
+        if value < 0:
+            raise serializers.ValidationError("Tax amount cannot be negative.")
+        return value
+    
     def get_booking(self, obj):
+        """Extract booking details from secondary or ternary order"""
+
+        def _resolve_location(entity, venue):
+            """
+            entity: object exposing `booking_type` and `client_address`
+            venue:  the Venue instance (or None) associated with that entity
+            """
+            booking_type = entity.booking_type
+    
+            if booking_type == BookingType.CLIENT_SIDE:
+                return entity.client_address
+    
+            if booking_type == BookingType.IN_HOUSE:
+                return venue.name if venue else None
+    
+            # OPD — prefer client_address, fall back to venue
+            return entity.client_address or (venue.name if venue else None)
+
         secondary = obj.secondary_order
         ternary = obj.ternary_order
+
+        if not secondary and not ternary:
+            return None
+
+        # Case 1: Secondary Order
         if secondary:
-            primary = secondary.primary_order
-            venue = secondary.venue
-            venue_name, locality, location = self._venue_data(venue)
-            location_entity = primary or secondary
+            booking_obj = secondary.primary_order
+
             return {
                 "order_id": secondary.order_id,
-                "venue": venue_name,
-                "locality": locality,
-                "location": location,
+                "venue": booking_obj.venue.name if booking_obj.venue else None,
+                "locality": booking_obj.venue.location.locality if booking_obj.venue else None,
+                "location": booking_obj.venue.location.full_address() if booking_obj.venue else None,
                 "service": secondary.booking_service,
                 "package": secondary.booking_package,
-                "location_type": location_entity.booking_type,
-                "address": self._resolve_location(secondary, venue, location_entity.booking_type),
+                "location_type": booking_obj.booking_type,
+                "address": _resolve_location(booking_obj, booking_obj.venue),
             }
+
+        # Case 2: Ternary Order
         if ternary:
             secondary = ternary.secondary_order
-            primary = secondary.primary_order if secondary else None
-            if not primary:
+            booking_obj = secondary.primary_order if secondary else None
+
+            if not booking_obj:
                 return None
-            venue_name, locality, location = self._venue_data(secondary.venue)
+
             return {
                 "order_id": ternary.order_id,
-                "venue": venue_name,
-                "locality": locality,
-                "location": location,
+                "venue": booking_obj.venue.name if booking_obj.venue else None,
+                "locality": booking_obj.venue.location.locality if booking_obj.venue else None,
+                "location": booking_obj.venue.location.full_address() if booking_obj.venue else None,
                 "service": ternary.booking_service,
                 "package": ternary.booking_package,
                 "location_type": ternary.booking_type,
-                "address": self._resolve_location(ternary, ternary.venue),
+                "address": _resolve_location(ternary, ternary.venue),
             }
-        return None
+    
+class InvoiceSummarySerializer(serializers.Serializer):
+    """Serializer for invoice summary / statistics"""
+
+    generated_invoices    = serializers.IntegerField()
+    total_amount          = serializers.DecimalField(max_digits=12, decimal_places=2)
+    paid_amount           = serializers.DecimalField(max_digits=12, decimal_places=2)
+    remaining_amount      = serializers.DecimalField(max_digits=12, decimal_places=2)
+    unpaid_count          = serializers.IntegerField()
+    partially_paid_count  = serializers.IntegerField()
+    paid_count            = serializers.IntegerField()
+
+class InvoiceDropdownSerializer(serializers.ModelSerializer):
+    patient_name = serializers.CharField(source="patient.get_full_name",read_only=True)
+
+    class Meta:
+        model = Invoice
+        fields = [
+            'id',
+            'invoice_number',
+            'patient',
+            'patient_name',
+            'period_start',
+            'period_end',
+            'total_amount',
+            
+
+        ]
+        
+class SecondaryBulkActionSerializer(serializers.Serializer):
+    ids = serializers.ListField(
+        child=serializers.IntegerField(),
+        min_length=1,
+        error_messages={"min_length": "At least one id is required."}
+    )
+    action = serializers.ChoiceField(choices=list(("APPROVE","REJECT","HOLD")))
+    
+    reason = serializers.CharField(
+        required=False,
+        max_length=500
+    )
+    notify_customer = serializers.BooleanField(
+        required=False,
+        default=True,
+        help_text="Whether to notify customer of Action"
+    )
