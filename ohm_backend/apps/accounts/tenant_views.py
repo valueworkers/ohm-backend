@@ -37,6 +37,7 @@ from apps.accounts.serializers import (
     OwnerCreateSerializer,
     OwnerSerializer,
     UserSerializer,
+    OpsManagerSerializer,
     GroupSerializer,
     PermissionSerializer,
     CustomerListSerializer,
@@ -106,6 +107,21 @@ class UserViewSet(
             )
 
         return queryset.distinct()
+
+
+class OpsManagerViewSet(viewsets.ModelViewSet):
+    """Tenant-admin CRUD for accounts assigned to the Ops Manager group."""
+    serializer_class = OpsManagerSerializer
+    permission_classes = [IsTenantAdmin, IsTenantSchema]
+    http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return User.objects.filter(
+            groups__name__in=("OPS_MANAGER", "Ops Manager"), is_deleted=False
+        ).distinct().order_by("id").prefetch_related("groups")
+
+    def perform_destroy(self, instance):
+        instance.soft_delete()
 
 class GroupViewSet(viewsets.ModelViewSet):
     """CRUD for Django permission groups (used as roles); managed by Superadmin, Root user, and Tenant Admin."""

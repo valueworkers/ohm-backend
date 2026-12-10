@@ -342,6 +342,18 @@ the public account and tenant mirrors.
 > [!NOTE]
 > Email cannot be changed. Deactivating the last active Tenant Admin is blocked with HTTP 400.
 
+### 4.5 Ops Admin (Manager) CRUD
+
+Tenant Admins can manage Ops Manager accounts in the selected tenant schema:
+
+- `GET /api/auth/ops-admins/` — list Ops Managers.
+- `POST /api/auth/ops-admins/` — create an account and assign the `Ops Manager` group. Requires `email` and `password`.
+- `GET /api/auth/ops-admins/{id}/` — retrieve a manager.
+- `PUT/PATCH /api/auth/ops-admins/{id}/` — update manager account fields.
+- `DELETE /api/auth/ops-admins/{id}/` — soft-delete (deactivate) the account.
+
+The resource is backed by tenant `User` records. The role is fixed to `OPS_MANAGER`; group assignment is not editable through this endpoint.
+
 ---
 
 ## 5. Provider Onboarding & Review

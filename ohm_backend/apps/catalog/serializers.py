@@ -318,9 +318,10 @@ class ServiceSerializer(serializers.ModelSerializer):
 
 
 class ServiceDropdownSerializer(serializers.ModelSerializer):
+    venue = VenueDropdownSerializer(many=True, read_only=True)
     class Meta:
         model = Service
-        fields = ["id", "name", "service_type", "city"]
+        fields = ["id", "name", "service_type", "city", "venue"]
 
 
 class ResourceSerializer(serializers.ModelSerializer):

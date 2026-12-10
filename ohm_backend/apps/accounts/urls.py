@@ -8,7 +8,7 @@ from .public_views import (
     UserProfileView, UserSessionsView,
 )
 from .tenant_views import (
-    BulkEmployeeUploadAPIView, CustomerViewSet, EmployeeViewSet,
+    BulkEmployeeUploadAPIView, CustomerViewSet, EmployeeViewSet, OpsManagerViewSet,
     GroupViewSet, PermissionViewSet,
     ShiftScheduleViewSet,
     StaffForHireViewSet, TenantRegistrationCreateView, UserDocumentViewSet, UserViewSet,
@@ -20,6 +20,7 @@ from .settings_views import (
 
 router = DefaultRouter()
 router.register("users", UserViewSet, basename="tenant-user")
+router.register("ops-admins", OpsManagerViewSet, basename="ops-admin")
 router.register("owner", OwnerViewSet, basename="owner")
 router.register("groups", GroupViewSet, basename="tenant-group")
 router.register("permissions", PermissionViewSet, basename="tenant-permission")
