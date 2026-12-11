@@ -597,6 +597,8 @@ Approved onboarding tenants are active after provisioning completes. The activat
 
 *The RBAC system utilizes Django's native Permissions (`auth.Permission`) and Permission Groups (`auth.Group`) as roles, mirroring the Django Admin dashboard's permission structure. This eliminates the need to manage roles and role assignments as separate entities. Managed by Superadmin and Root user in the Public Schema, and Tenant Admin in tenant workspaces.*
 
+New tenant schemas are seeded with `Super Admin` (tenant-wide permissions), `Customer` (account and booking permissions; booking ownership is enforced by the booking APIs), and `Ops Admin` (accounts and billing permissions), alongside the existing operational roles. The platform Super Admin is mirrored into each provisioned tenant with both `Super Admin` and `Tenant Admin` membership; the public-schema account retains its `Super User` group.
+
 ### 10.1 List Permission Groups (Roles)
 - **Endpoint**: `GET /api/groups/`
 - **Query Parameters**: `?search=nurse`, `?ordering=name`

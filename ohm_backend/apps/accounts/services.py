@@ -11,10 +11,10 @@ logger = logging.getLogger(__name__)
 MANAGED_ROLES = ("TENANT_ADMIN", "CUSTOMER")
 
 ROLE_GROUP_NAMES = {
-    "SUPER_ADMIN": "Super User",
+    "SUPER_ADMIN": "Super Admin",
     "TENANT_ADMIN": "Tenant Admin",
-    "OPS_MANAGER": "Ops Manager",
-    "STAFF": "Staff Member",
+    "OPS_ADMIN": "Ops Admin",
+    "CUSTOMER": "Customer",
 }
 
 
@@ -35,7 +35,7 @@ class AccountsService:
 
     @classmethod
     def assign_all_permissions_to_superuser(cls, user):
-        """Assign the Super User group in the public schema if it exists."""
+        """Assign the Super Admin group in the public schema if it exists."""
         from django.contrib.auth.models import Group
 
         public_schema = get_public_schema_name()
@@ -54,7 +54,7 @@ class AccountsService:
             if updated_fields:
                 user.save(update_fields=updated_fields)
 
-            logger.info("Assigned all permissions to superuser %s in public schema.", user.email)
+            logger.info("Assigned all permissions to Super Admin %s in public schema.", user.email)
 
     @classmethod
     def assign_default_permissions_to_public_root_user(cls, user):
@@ -220,7 +220,7 @@ class AccountsService:
 
         admin_group, _ = Group.objects.get_or_create(name="Tenant Admin")
         user.groups.add(admin_group)
-        super_group = Group.objects.filter(name="Super User").first()
+        super_group = Group.objects.filter(name="Super Admin").first()
         if super_group:
             user.groups.add(super_group)
         return user

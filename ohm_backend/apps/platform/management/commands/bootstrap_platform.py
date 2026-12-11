@@ -3,10 +3,10 @@ apps/platform/management/commands/bootstrap_platform.py
 
 One-shot initial setup for the O-hm platform (idempotent, safe to re-run):
   1. Public (control-plane) tenant + root domains
-  2. Groups & Roles: "Super User" (all perms), "Tenant Admin" (see TENANT_ADMIN rules)
+  2. Groups & Roles: "Super Admin" (all perms), "Tenant Admin" (see TENANT_ADMIN rules)
   3. Default Trial plan
   4. Super Admin user + PlatformAdmin profile
-  5. Super User group + SUPER_ADMIN role assigned to the Super Admin
+  5. Super Admin group + SUPER_ADMIN role assigned to the Super Admin
 
 python manage.py bootstrap_platform --email admin@ohm.com --password admin --first-name "Pankaj" --last-name "shinde" --mobile-number "9518972842"
 
@@ -40,9 +40,12 @@ ROLE_SPECS = [
     {
         "code": "SUPER_ADMIN",
         "role_name": "Super Admin",
-        "group": "Super User",
+        "group": "Super Admin",
         "rank": 100,
-        "scopes": {"public": [{}]},
+        "scopes": {
+            "public": [{}],
+            "tenant": [{"exclude_apps": SYSTEM_APPS + ["platform"]}],
+        },
     },
     {
         "code": "TENANT_ADMIN",
@@ -66,31 +69,19 @@ ROLE_SPECS = [
     {
         "code": "CUSTOMER",
         "role_name": "Customer / User",
-        "group": "CUSTOMER",
+        "group": "Customer",
         "rank": 10,
-        "scopes": {"tenant": []},
+        # Own-booking access is enforced by the booking APIs; Django model
+        # permissions alone cannot express row ownership.
+        "scopes": {"tenant": [{"apps": ["accounts", "billing"], "prefixes": ["view_", "add_"]}]},
     },
     {
-        "code": "VENUE_ADMIN",
-        "role_name": "Venue Admin",
-        "group": "VENUE_ADMIN",
+        "code": "OPS_ADMIN",
+        "role_name": "Ops Admin",
+        "group": "Ops Admin",
         "rank": 70,
-        "scopes": {"tenant": []},
-    },
-    {
-        "code": "SERVICE_ADMIN",
-        "role_name": "Service Admin",
-        "group": "SERVICE_ADMIN",
-        "rank": 70,
-        "scopes": {"tenant": []},
-    },
-    {
-        "code": "RESOURCE_ADMIN",
-        "role_name": "Resource Admin",
-        "group": "RESOURCE_ADMIN",
-        "rank": 70,
-        "scopes": {"tenant": []},
-    },
+        "scopes": {"tenant": [{"apps": ["accounts", "billing"], "exclude_apps": [],}]},
+    }
 ]
 
 # Trial plan matches apps.platform.models.Plan (code, name, description, max_employees,
@@ -130,7 +121,7 @@ def permission_ids(rules):
 
 class Command(BaseCommand):
     help = (
-        "Initial platform setup: public tenant + domains, Super User / Tenant Admin "
+        "Initial platform setup: public tenant + domains, Super Admin / Tenant Admin "
         "groups & roles, Trial plan, Super Admin user with group + role. Idempotent. "
         "Use --groups-only to only generate groups and roles."
     )
@@ -307,8 +298,8 @@ class Command(BaseCommand):
                 profile.title = opts["title"]
                 profile.save(update_fields=["title"])
 
-            # 5. Assign Super User group (platform-wide)
-            super_group = Group.objects.filter(name="Super User").first()
+            # 5. Assign Super Admin group (platform-wide)
+            super_group = Group.objects.filter(name="Super Admin").first()
             if super_group:
                 user.groups.add(super_group)
             AccountsService.assign_all_permissions_to_superuser(user)
@@ -330,5 +321,5 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f"Platform ready on: {', '.join(hosts)}\n"
             f"Admin: {user.email} ({'created' if created_user else 'existing'}), "
-            f"title: {profile.title}, group: Super User"
+            f"title: {profile.title}, group: Super Admin"
         ))

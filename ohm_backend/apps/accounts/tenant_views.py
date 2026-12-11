@@ -136,7 +136,7 @@ class GroupViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         group = self.get_object()
-        if group.name in {"Super User", "Tenant Admin"}:
+        if group.name in {"Super User", "Super Admin", "Tenant Admin"}:
             raise ValidationError({"name": "Built-in permission groups cannot be deleted."})
         return super().destroy(request, *args, **kwargs)
 
