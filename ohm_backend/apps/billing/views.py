@@ -802,6 +802,8 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         '=patient__email',
         'patient__first_name',
         'patient__last_name',
+        'patient__first_name',
+        'patient__last_name',
         'user__first_name',
         'user__last_name',
         'status'
@@ -880,6 +882,12 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         return year, month, year_type_param
 
     def _apply_period_filter(self, queryset):
+        params = self.request.query_params
+
+        # No period filter passed: return the queryset unchanged
+        if not any(params.get(key) for key in ("year", "month", "year_type")):
+            return queryset
+
         year, month, year_type = self._parse_filters(self.request)
 
         if year_type == "FY":
@@ -911,11 +919,9 @@ class InvoiceViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         user = self.request.user
-
         # Filter by customer
         if getattr(user, "is_customer", False):
             queryset = queryset.filter(Q(patient__registered_by=user)|Q(user=user))
-
         return self._apply_period_filter(queryset)
 
     def list(self, request, *args, **kwargs):
