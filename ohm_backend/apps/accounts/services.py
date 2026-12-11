@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 MANAGED_ROLES = ("TENANT_ADMIN", "CUSTOMER")
 
 ROLE_GROUP_NAMES = {
-    "SUPER_ADMIN": "Super Admin",
+    "SUPER_ADMIN": "Super User",
     "TENANT_ADMIN": "Tenant Admin",
     "OPS_ADMIN": "Ops Admin",
     "CUSTOMER": "Customer",

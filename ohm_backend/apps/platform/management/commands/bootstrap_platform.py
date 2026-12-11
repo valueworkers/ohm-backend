@@ -3,21 +3,26 @@ apps/platform/management/commands/bootstrap_platform.py
 
 One-shot initial setup for the O-hm platform (idempotent, safe to re-run):
   1. Public (control-plane) tenant + root domains
-  2. Groups & Roles: "Super Admin" (all perms), "Tenant Admin" (see TENANT_ADMIN rules)
+  2. Django Groups: "Super User" (all perms), "Tenant Admin" (public),
+     "Super Admin" (tenant), etc. (see ROLE_SPECS)
   3. Default Trial plan
   4. Super Admin user + PlatformAdmin profile
-  5. Super Admin group + SUPER_ADMIN role assigned to the Super Admin
+  5. "Super User" group assigned to the Super Admin
 
-python manage.py bootstrap_platform --email admin@ohm.com --password admin --first-name "Pankaj" --last-name "shinde" --mobile-number "9518972842"
+python manage.py bootstrap_platform --email admin@ohm.com --password '<strong-password>' \
+    --first-name Pankaj --last-name Shinde --mobile-number <number>
 
-Optional: only generate groups & roles (no tenant, domains, plans, or users created)
+--password is only needed when the user is being created, or with --reset-password.
+
+Optional: only generate groups (no tenant, domains, plans, or users created)
   --groups-only
 
-Optional: also seed groups/roles inside tenant schemas
+Optional: also seed groups inside tenant schemas
   --all-tenants            every existing tenant schema
   --schema acme            specific tenant schema (repeatable)
 Run after `migrate_schemas` (Permission rows are created on post_migrate).
 """
+from django.apps import apps as django_apps
 from django.conf import settings
 from django.contrib.auth.models import Group, Permission
 from django.core.management.base import BaseCommand, CommandError
@@ -28,59 +33,90 @@ from django_tenants.utils import get_public_schema_name, get_tenant_model, schem
 
 from apps.accounts.models import User
 from apps.accounts.services import AccountsService
-from apps.platform.models import Domain, PlatformAdmin, Plan, Tenant
+from apps.platform.models import Domain, Feature, PlatformAdmin, Plan, Tenant
 
 DEFAULT_HOSTS = ["o-hm.com", "admin.o-hm.com", "api.o-hm.com"]
 
 SYSTEM_APPS = ["admin", "auth", "contenttypes", "sessions"]
 
-# Each scope is a list of rules; a role gets the UNION of its rules. {} = every permission.
+# Each group has a name and, per schema scope, a list of permission rules.
+# A group gets the UNION of its rules. {} = every permission.
 # Rule keys: apps, models, exclude_apps, prefixes.
+# Row-level scoping (own branch / own records) must be enforced in the APIs.
+
 ROLE_SPECS = [
     {
-        "code": "SUPER_ADMIN",
-        "role_name": "Super Admin",
-        "group": "Super Admin",
-        "rank": 100,
-        "scopes": {
-            "public": [{}],
-            "tenant": [{"exclude_apps": SYSTEM_APPS + ["platform"]}],
-        },
+        "name": "Super Admin",
+        "permissions": {"public": [{}]},
+    },
+    # The tenant owner is one person with two groups:
+    #   public schema -> "Tenant Admin", own tenant schema -> "Super Admin".
+    {
+        "name": "Super Admin",
+        "permissions": {"tenant": [{"exclude_apps": SYSTEM_APPS + ["tenants"]}]},
     },
     {
-        "code": "TENANT_ADMIN",
-        "role_name": "Tenant Admin",
-        "group": "Tenant Admin",
-        "rank": 80,
-        "scopes": {
-            # Public schema: read platform data + view/change User.
-            # "Own data only" must be enforced in the accounts API (filter to request.user).
+        "name": "Tenant Admin",
+        "permissions": {
+            # "Own data only" MUST be enforced in the APIs (querysets filtered to
+            # request.user / their tenant). These perms alone are not row-level.
             "public": [
-                {"apps": ["platform"], "prefixes": ["view_"]},
+                {"apps": ["tenants"], "prefixes": ["view_"]},
                 {"apps": ["accounts"], "models": ["user"], "prefixes": ["view_", "change_"]},
             ],
-            # Tenant schema: everything in his own schema.
-            "tenant": [{"exclude_apps": SYSTEM_APPS + ["platform"]}],
         },
     },
-    # The account app uses these built-in roles for its tenant workflows. Keep
-    # their empty permission groups in the bootstrap catalogue so runtime code
-    # can assign them without creating a second set of groups.
+    # Keep built-in workflow groups in the seed catalogue so runtime code can
+    # assign their canonical names without creating duplicate groups.
     {
-        "code": "CUSTOMER",
-        "role_name": "Customer / User",
-        "group": "Customer",
-        "rank": 10,
-        # Own-booking access is enforced by the booking APIs; Django model
-        # permissions alone cannot express row ownership.
-        "scopes": {"tenant": [{"apps": ["accounts", "billing"], "prefixes": ["view_", "add_"]}]},
+        "name": "Customer",
+        # Own-record access is enforced by the APIs; Django model permissions
+        # cannot express row ownership. Never grant blanket add_ on accounts:
+        # that would include adding users and role assignments.
+        "permissions": {"tenant": [
+            {"apps": ["accounts"], "models": ["user"], "prefixes": ["view_"]},
+            {
+                "apps": ["accounts"],
+                "models": ["patientprofile", "patientdocument", "patientdocumentfile"],
+                "prefixes": ["view_", "add_"],
+            },
+            {"apps": ["billing"], "prefixes": ["view_", "add_"]},
+        ]},
     },
     {
-        "code": "OPS_ADMIN",
-        "role_name": "Ops Admin",
-        "group": "Ops Admin",
-        "rank": 70,
-        "scopes": {"tenant": [{"apps": ["accounts", "billing"], "exclude_apps": [],}]},
+        "name": "Ops Admin",
+        "permissions": {"tenant": [{"apps": ["accounts", "billing"]}]},
+    },
+    {
+        "name": "Manager",
+        "permissions": {"tenant": [
+            {"apps": ["accounts"], "models": ["user"], "prefixes": ["view_"]},
+            {
+                "apps": ["accounts"],
+                "models": ["employeeprofile", "shiftschedule", "staffforhire",
+                            "userdocument", "userdocumentfile"],
+                "prefixes": ["view_", "add_", "change_"],
+            },
+            {"apps": ["payroll"], "models": ["attendance"],
+                "prefixes": ["view_", "add_", "change_"]},
+            {"apps": ["payroll"],
+                "models": ["attendancestatus", "salaryreport", "salarystructure", "salarytransaction"],
+                "prefixes": ["view_"]},
+        ]},
+    },
+    {
+        "name": "Staff",
+        "permissions": {"tenant": [
+            {"apps": ["accounts"],
+                "models": ["user", "employeeprofile", "shiftschedule"],
+                "prefixes": ["view_"]},
+            {"apps": ["accounts"], "models": ["userdocument", "userdocumentfile"],
+                "prefixes": ["view_", "add_"]},
+            {"apps": ["payroll"], "models": ["attendance"], "prefixes": ["view_", "add_"]},
+            {"apps": ["payroll"],
+                "models": ["attendancestatus", "salaryreport", "salarytransaction"],
+                "prefixes": ["view_"]},
+        ]},
     }
 ]
 
@@ -90,7 +126,6 @@ ROLE_SPECS = [
 TRIAL_DAYS = 14
 TRIAL_PLANS = [
     {
-        "code": "trial",
         "name": "Trial",
         "description": f"Free {TRIAL_DAYS}-day trial for newly onboarded tenants.",
         "max_employees": 5,
@@ -119,30 +154,43 @@ def permission_ids(rules):
     return ids
 
 
+def unknown_app_labels():
+    """App labels referenced in ROLE_SPECS that are not installed (they match nothing)."""
+    installed = {config.label for config in django_apps.get_app_configs()}
+    referenced = {
+        label
+        for spec in ROLE_SPECS
+        for rules in spec["permissions"].values()
+        for rule in rules
+        for label in rule.get("apps", [])
+    }
+    return sorted(referenced - installed)
+
+
 class Command(BaseCommand):
     help = (
-        "Initial platform setup: public tenant + domains, Super Admin / Tenant Admin "
-        "groups & roles, Trial plan, Super Admin user with group + role. Idempotent. "
-        "Use --groups-only to only generate groups and roles."
+        "Initial platform setup: public tenant + domains, groups, Trial plan, "
+        "Super Admin user. Idempotent. Use --groups-only to only generate groups."
     )
 
     def add_arguments(self, parser):
         parser.add_argument("--groups-only", action="store_true",
-                            help="Only generate/seed groups and roles without creating tenants, domains, plans, or users.")
+                            help="Only seed groups; no tenants, domains, plans, or users.")
         parser.add_argument("--email", default=None,
-                            help="Email for the platform super admin (required unless --groups-only is set).")
+                            help="Platform super admin email (required unless --groups-only).")
         parser.add_argument("--password", default=None,
-                            help="Password for the platform super admin (required unless --groups-only is set).")
+                            help="Required when creating the user or with --reset-password.")
         parser.add_argument("--first-name", default=None)
         parser.add_argument("--last-name", default=None)
         parser.add_argument("--mobile-number", default=None)
-        parser.add_argument("--title", default="Super Admin")
+        parser.add_argument("--title", default=None,
+                            help="PlatformAdmin title (new profiles default to 'Super Admin').")
         parser.add_argument("--reset-password", action="store_true",
                             help="Set the password even if the user already exists.")
         parser.add_argument("--all-tenants", action="store_true",
-                            help="Also seed groups/roles in every tenant schema.")
+                            help="Also seed groups in every tenant schema.")
         parser.add_argument("--schema", action="append", default=[],
-                            help="Also seed groups/roles in this tenant schema (repeatable).")
+                            help="Also seed groups in this tenant schema (repeatable).")
 
     # ------------------------------------------------------------------ helpers
     def _hosts(self):
@@ -151,24 +199,28 @@ class Command(BaseCommand):
             getattr(settings, "PLATFORM_HOST", None),
             *getattr(settings, "API_HOSTS", []),
         ]
-        hosts = [h.strip().lower() for h in [*DEFAULT_HOSTS, *configured] if h]
+        hosts = []
+        for host in [*DEFAULT_HOSTS, *configured]:
+            # django-tenants matches on hostname only: drop ports and leading dots.
+            host = (host or "").strip().lower().split(":")[0].lstrip(".")
+            if host and host != "*":
+                hosts.append(host)
         return list(dict.fromkeys(hosts))  # de-dupe, keep order
 
     def seed_roles(self, scope):
         """Create/sync Groups for the current schema ('public' or 'tenant' scope)."""
         for spec in ROLE_SPECS:
-            rules = spec["scopes"].get(scope)
+            rules = spec["permissions"].get(scope)
             if rules is None:
                 continue
-            perms = Permission.objects.filter(pk__in=permission_ids(rules))
+            ids = permission_ids(rules)
 
-            group, _ = Group.objects.get_or_create(name=spec["group"])
-            group.permissions.set(perms)
+            group, _ = Group.objects.get_or_create(name=spec["name"])
+            group.permissions.set(ids)
 
-            self.stdout.write(f"  [{scope}] {spec['group']}: {perms.count()} permissions")
+            self.stdout.write(f"  [{scope}] {spec['name']}: {len(ids)} permissions")
 
     def _seed_plans(self):
-        from apps.platform.models import Feature
         care_feature, _ = Feature.objects.update_or_create(
             code="care",
             defaults={
@@ -193,11 +245,54 @@ class Command(BaseCommand):
             plan.features.add(care_feature, medicare_feature)
             self.stdout.write(f"  Plan '{plan}' {'created' if created else 'updated'}")
 
+    def _ensure_admin_user(self, email, opts):
+        user = User.objects.filter(email__iexact=email).first()
+
+        if user is None:
+            if not opts["password"]:
+                raise CommandError("--password is required to create the super admin.")
+            user = User.objects.create_superuser(
+                email=email,
+                password=opts["password"],
+                first_name=opts["first_name"] or "Platform",
+                last_name=opts["last_name"] or "Admin",
+                mobile_number=opts["mobile_number"] or None,
+            )
+            return user, True
+
+        if not user.is_superuser:
+            self.stdout.write(self.style.WARNING(
+                f"Existing user {user.email} is being promoted to super admin."
+            ))
+
+        changed = []
+        for field in ("first_name", "last_name", "mobile_number"):
+            if opts[field]:
+                setattr(user, field, opts[field])
+                changed.append(field)
+        for flag in ("is_active", "is_staff", "is_superuser"):
+            if not getattr(user, flag):
+                setattr(user, flag, True)
+                changed.append(flag)
+        if opts["reset_password"]:
+            if not opts["password"]:
+                raise CommandError("--reset-password needs --password.")
+            user.set_password(opts["password"])
+            changed.append("password")
+        if changed:
+            user.save()
+        return user, False
+
     # ------------------------------------------------------------------- main
     @transaction.atomic
     def handle(self, *args, **opts):
         public = get_public_schema_name()
         Tenant_ = get_tenant_model()
+
+        for label in unknown_app_labels():
+            self.stdout.write(self.style.WARNING(
+                f"ROLE_SPECS references app '{label}', which is not installed."
+            ))
 
         extra_schemas = []
         if opts["all_tenants"]:
@@ -213,7 +308,7 @@ class Command(BaseCommand):
 
         if opts["groups_only"]:
             with schema_context(public):
-                self.stdout.write("Seeding groups & roles (public)...")
+                self.stdout.write("Seeding groups (public)...")
                 self.seed_roles("public")
 
             for schema in dict.fromkeys(extra_schemas):
@@ -221,13 +316,13 @@ class Command(BaseCommand):
                 with schema_context(schema):
                     self.seed_roles("tenant")
 
-            self.stdout.write(self.style.SUCCESS("Groups and roles seeded successfully."))
+            self.stdout.write(self.style.SUCCESS("Groups seeded successfully."))
             return
 
-        if not opts.get("email") or not opts.get("password"):
-            raise CommandError("--email and --password are required unless --groups-only is specified.")
+        email = (opts["email"] or "").strip().lower()
+        if not email:
+            raise CommandError("--email is required unless --groups-only is specified.")
 
-        email = opts["email"].strip().lower()
         hosts = self._hosts()
         now = timezone.now()
 
@@ -235,7 +330,8 @@ class Command(BaseCommand):
             # 1. Public tenant
             tenant, _ = Tenant.objects.get_or_create(
                 schema_name=public,
-                defaults={"name": "O-hm platform", "status": Tenant.Status.ACTIVE, "contact_emails": {"primary": email}},
+                defaults={"name": "O-hm platform", "status": Tenant.Status.ACTIVE,
+                          "contact_emails": {"primary": email}},
             )
             if tenant.status != Tenant.Status.ACTIVE:
                 tenant.status = Tenant.Status.ACTIVE
@@ -253,15 +349,17 @@ class Command(BaseCommand):
                     has_primary = True
                     continue
                 if domain.tenant_id != tenant.pk:
-                    self.stdout.write(self.style.WARNING(f"{host} already belongs to another tenant; skipped."))
+                    self.stdout.write(self.style.WARNING(
+                        f"{host} already belongs to another tenant; skipped."
+                    ))
                     continue
                 if not domain.verified:
                     domain.verified = True
                     domain.verified_at = now
                     domain.save(update_fields=["verified", "verified_at"])
 
-            # 2. Groups & roles (public scope)
-            self.stdout.write("Seeding groups & roles (public)...")
+            # 2. Groups (public scope)
+            self.stdout.write("Seeding groups (public)...")
             self.seed_roles("public")
 
             # 3. Default Trial plan
@@ -269,27 +367,7 @@ class Command(BaseCommand):
             self._seed_plans()
 
             # 4. Super Admin user
-            user = User.objects.filter(email=email).first()
-            created_user = user is None
-            if created_user:
-                user = User.objects.create_superuser(
-                    email=email,
-                    password=opts["password"],
-                    first_name=opts["first_name"] or "Platform Admin",
-                    last_name=opts["last_name"] or "Platform Admin",
-                    mobile_number=opts["mobile_number"] or None,
-                )
-            else:
-                changed = []
-                if opts["mobile_number"] is not None:
-                    user.mobile_number = opts["mobile_number"] or None; changed.append("mobile_number")
-                for flag in ("is_active", "is_staff", "is_superuser"):
-                    if not getattr(user, flag):
-                        setattr(user, flag, True); changed.append(flag)
-                if opts["reset_password"]:
-                    user.set_password(opts["password"]); changed.append("password")
-                if changed:
-                    user.save()
+            user, created_user = self._ensure_admin_user(email, opts)
 
             profile, _ = PlatformAdmin.objects.get_or_create(
                 user=user, defaults={"title": opts["title"] or "Super Admin"}
@@ -298,28 +376,25 @@ class Command(BaseCommand):
                 profile.title = opts["title"]
                 profile.save(update_fields=["title"])
 
-            # 5. Assign Super Admin group (platform-wide)
-            super_group = Group.objects.filter(name="Super Admin").first()
-            if super_group:
-                user.groups.add(super_group)
+            # 5. Assign Super User group (platform-wide)
+            user.groups.add(Group.objects.get(name="Super User"))
             AccountsService.assign_all_permissions_to_superuser(user)
 
-        # Ensure groups and superuser exist within existing tenant schemas
+        # Ensure the superuser exists in tenant schemas (only the named ones if --schema).
         target_schemas = extra_schemas if opts["schema"] else list(
             Tenant_.objects.exclude(schema_name=public).values_list("schema_name", flat=True)
         )
         for schema in dict.fromkeys(target_schemas):
-            if opts["all_tenants"] or schema in opts["schema"]:
-                self.stdout.write(f"Seeding groups ({schema})...")
-                with schema_context(schema):
+            with schema_context(schema):
+                if schema in extra_schemas:
+                    self.stdout.write(f"Seeding groups ({schema})...")
                     self.seed_roles("tenant")
 
-            with schema_context(schema):
                 su = AccountsService.ensure_superuser(user)
                 self.stdout.write(f"  [{schema}] Superuser '{su.email}' ensured in tenant schema.")
 
         self.stdout.write(self.style.SUCCESS(
             f"Platform ready on: {', '.join(hosts)}\n"
             f"Admin: {user.email} ({'created' if created_user else 'existing'}), "
-            f"title: {profile.title}, group: Super Admin"
+            f"title: {profile.title}, group: Super User"
         ))
