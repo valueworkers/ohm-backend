@@ -797,11 +797,9 @@ class InvoiceViewSet(viewsets.ModelViewSet):
     search_fields = [
         'invoice_number',
         'patient__id',
-        'patient__patient_id',
+        '=patient__patient_id',
         '=patient__phone',
         '=patient__email',
-        'patient__first_name',
-        'patient__last_name',
         'patient__first_name',
         'patient__last_name',
         'user__first_name',
