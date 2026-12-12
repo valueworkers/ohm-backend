@@ -23,6 +23,17 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters
 from django.contrib.auth.models import Group, Permission
 import django_filters
+from apps.accounts.constants import (
+    BUILTIN_PROTECTED_GROUPS,
+    EMPLOYEE_ROLE_NAMES,
+    ROLE_CUSTOMER,
+    ROLE_OPS_ADMIN,
+    ROLE_STAFF,
+    ROLE_TENANT_ADMIN,
+    build_group_name_q,
+    find_group_ci,
+    normalize_role_name,
+)
 from apps.accounts.models import (
     EmployeeProfile, ShiftSchedule, StaffForHire,
     User, UserDocument, UserDocumentFile, UserSession,
@@ -70,7 +81,7 @@ class TenantRegistrationCreateView(APIView):
         data = serializer.validated_data
         with transaction.atomic():
             user = User.objects.create_user(**data)
-            customer_group = Group.objects.filter(name__in=["CUSTOMER", "Customer"]).first()
+            customer_group = find_group_ci(ROLE_CUSTOMER)
             if customer_group:
                 user.groups.add(customer_group)
         return Response({"email": user.email}, status=status.HTTP_201_CREATED)
@@ -110,14 +121,14 @@ class UserViewSet(
 
 
 class OpsManagerViewSet(viewsets.ModelViewSet):
-    """Tenant-admin CRUD for accounts assigned to the Ops Manager group."""
+    """Tenant-admin CRUD for accounts assigned to the Ops Admin group."""
     serializer_class = OpsManagerSerializer
     permission_classes = [IsTenantAdmin, IsTenantSchema]
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
         return User.objects.filter(
-            groups__name__in=("OPS_MANAGER", "Ops Manager"), is_deleted=False
+            groups__name__iexact=ROLE_OPS_ADMIN, is_deleted=False
         ).distinct().order_by("id").prefetch_related("groups")
 
     def perform_destroy(self, instance):
@@ -136,7 +147,7 @@ class GroupViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         group = self.get_object()
-        if group.name in {"Super User", "Super Admin", "Tenant Admin"}:
+        if normalize_role_name(group.name) in BUILTIN_PROTECTED_GROUPS:
             raise ValidationError({"name": "Built-in permission groups cannot be deleted."})
         return super().destroy(request, *args, **kwargs)
 
@@ -180,11 +191,11 @@ class GroupViewSet(viewsets.ModelViewSet):
             }, status=status.HTTP_200_OK)
 
         if request.method == "DELETE":
-            if group.name in {"Tenant Admin", "TENANT_ADMIN"}:
+            if normalize_role_name(group.name) == ROLE_TENANT_ADMIN:
                 for u in target_users:
                     if u.is_active:
                         other_admins = User.objects.filter(
-                            is_active=True, groups__name__in=["Tenant Admin", "TENANT_ADMIN"]
+                            is_active=True, groups__name__iexact=ROLE_TENANT_ADMIN
                         ).exclude(pk=u.pk).exists()
                         if not other_admins:
                             raise ValidationError({"detail": "Cannot remove the last active Tenant Admin from the group."})
@@ -246,11 +257,14 @@ class EmployeeFilter(django_filters.FilterSet):
         }
 
     def filter_user_type(self, queryset, name, value):
-        return queryset.filter(groups__name__iexact=value).distinct()
+        canonical = normalize_role_name(value)
+        return queryset.filter(groups__name__iexact=canonical).distinct()
 
     def filter_user_type_in(self, queryset, name, value):
         values = [item.strip() for item in value.split(",") if item.strip()]
-        return queryset.filter(groups__name__in=values).distinct()
+        if not values:
+            return queryset
+        return queryset.filter(build_group_name_q(*values)).distinct()
 
 
 class EmployeeViewSet(viewsets.ModelViewSet):
@@ -387,7 +401,7 @@ class CustomerViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         user = serializer.save()
-        customer_group = Group.objects.filter(name__in=["CUSTOMER", "Customer"]).first()
+        customer_group = find_group_ci(ROLE_CUSTOMER)
         if customer_group:
             user.groups.add(customer_group)
 
@@ -493,12 +507,10 @@ class BulkEmployeeUploadAPIView(APIView):
                         created_by=request.user,
                     )
                     EmployeeProfile.objects.create(user=user, **profile_fields)
-                    code = str(record.get("role") or "STAFF").upper()
-                    allowed_roles = {"STAFF", "OPS_MANAGER", "VENUE_ADMIN", "SERVICE_ADMIN", "RESOURCE_ADMIN"}
-                    if code not in allowed_roles:
+                    role_name = normalize_role_name(str(record.get("role") or ROLE_STAFF))
+                    if role_name not in EMPLOYEE_ROLE_NAMES:
                         raise ValueError("role must be a staff or manager role")
-                    from apps.accounts.services import AccountsService
-                    group = Group.objects.filter(name__in=[code, AccountsService._group_name(code)]).first()
+                    group = find_group_ci(role_name)
                     if group:
                         user.groups.add(group)
                 results["created"].append({"row": row_number, "email": email, "id": user.pk})

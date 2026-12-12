@@ -180,9 +180,9 @@ The legacy owner-registration route is represented by `POST /api/platform/onboar
 ```
 
 > [!NOTE]
-> **Super User Tenant Access**: Platform Super Users can access any tenant schema using their public credentials:
-> 1. **Direct Workspace Login**: Call `POST /api/auth/login/` with `X-Tenant: <slug>` and Super User credentials. The system authenticates against the canonical public account, automatically mirrors the user into the tenant schema with full `Super User` and `Tenant Admin` privileges, and issues a tenant-scoped session and tokens.
-> 2. **Cross-Schema Token Access**: Present a public-schema Super User JWT access token (`Authorization: Bearer <public_token>`) alongside `X-Tenant: <slug>` on any tenant API endpoint. The authentication backend verifies the active public session, provisions/synchronizes the superuser in the tenant schema, and grants full administrative access.
+> **Super Admin Tenant Access**: Platform Super Admins can access any tenant schema using their public credentials:
+> 1. **Direct Workspace Login**: Call `POST /api/auth/login/` with `X-Tenant: <slug>` and Super Admin credentials. The system authenticates against the canonical public account, automatically mirrors the user into the tenant schema with full `Super Admin` and `Tenant Admin` privileges, and issues a tenant-scoped session and tokens.
+> 2. **Cross-Schema Token Access**: Present a public-schema Super Admin JWT access token (`Authorization: Bearer <public_token>`) alongside `X-Tenant: <slug>` on any tenant API endpoint. The authentication backend verifies the active public session, provisions/synchronizes the superuser in the tenant schema, and grants full administrative access.
 
 ### 2.2 Request Login or Password-Reset OTP
 - **Endpoint**: `POST /api/auth/otp/`
@@ -293,7 +293,7 @@ the public account and tenant mirrors.
 ### 4.1 List Workspace Users
 - **Endpoint**: `GET /api/users/`
 - **Query Parameters**:
-  - `role`: Filter by role code (e.g., `?role=TENANT_ADMIN` or `?role=CUSTOMER`)
+  - `role`: Filter by role / group name (e.g., `?role=Tenant Admin` or `?role=Customer`)
   - `q`: Search email or full name (e.g., `?q=jane`)
 - **Response `200 OK`**:
 ```json
@@ -319,7 +319,7 @@ the public account and tenant mirrors.
   "password": "StaffPassword123!",
   "full_name": "Mark Reception",
   "phone": "+917777777777",
-  "role": "CUSTOMER"
+  "role": "Customer"
 }
 ```
 - **Response `201 Created`**: Returns created user object.
@@ -335,7 +335,7 @@ the public account and tenant mirrors.
 {
   "full_name": "Mark Jenkins",
   "is_active": true,
-  "role": "CUSTOMER"
+  "role": "Customer"
 }
 ```
 - **Response `200 OK`**: Returns updated user object.
@@ -344,15 +344,15 @@ the public account and tenant mirrors.
 
 ### 4.5 Ops Admin (Manager) CRUD
 
-Tenant Admins can manage Ops Manager accounts in the selected tenant schema:
+Tenant Admins can manage Ops Admin accounts in the selected tenant schema:
 
-- `GET /api/auth/ops-admins/` — list Ops Managers.
-- `POST /api/auth/ops-admins/` — create an account, an employee profile, and assign the `Ops Manager` group. Requires `email` and `password`; `employee_profile` accepts the tenant employee profile fields and defaults to an empty profile when omitted.
+- `GET /api/auth/ops-admins/` — list Ops Admins.
+- `POST /api/auth/ops-admins/` — create an account, an employee profile, and assign the `Ops Admin` group. Requires `email` and `password`; `employee_profile` accepts the tenant employee profile fields and defaults to an empty profile when omitted.
 - `GET /api/auth/ops-admins/{id}/` — retrieve a manager.
 - `PUT/PATCH /api/auth/ops-admins/{id}/` — update manager account fields.
 - `DELETE /api/auth/ops-admins/{id}/` — soft-delete (deactivate) the account.
 
-The resource is backed by tenant `User` records. The role is fixed to `OPS_MANAGER`; group assignment is not editable through this endpoint. Include an `employee_profile` object in `PATCH` or `PUT` to update employment details.
+The resource is backed by tenant `User` records. The role is fixed to `Ops Admin`; group assignment is not editable through this endpoint. Include an `employee_profile` object in `PATCH` or `PUT` to update employment details.
 
 ---
 
@@ -499,7 +499,7 @@ The resource is backed by tenant `User` records. The role is fixed to `OPS_MANAG
 ```json
 {
   "user_id": 5,
-  "role_code": "VENUE_ADMIN",
+  "role_code": "Venue Admin",
   "object_type": "venue_manager.venue",
   "object_id": 2
 }
@@ -562,7 +562,7 @@ Approved onboarding tenants are active after provisioning completes. The activat
 
 ### 9.1 List Owners
 - **Endpoint**: `GET /api/owner/`
-- **Response `200 OK`**: Returns list of all co-owners with `TENANT_ADMIN` role.
+- **Response `200 OK`**: Returns list of all co-owners with `Tenant Admin` role.
 
 ### 9.2 Add Co-owner
 - **Endpoint**: `POST /api/owner/`
@@ -574,7 +574,7 @@ Approved onboarding tenants are active after provisioning completes. The activat
   "phone": "+919876500000"
 }
 ```
-- **Response `201 Created`**: Creates user and assigns `TENANT_ADMIN` role. Owners authenticate using OTP.
+- **Response `201 Created`**: Creates user and assigns `Tenant Admin` role. Owners authenticate using OTP.
 
 ### 9.3 Inspect / Update Current Owner Profile (Self)
 - **Endpoint**: `GET /api/owner/me/`
@@ -597,7 +597,7 @@ Approved onboarding tenants are active after provisioning completes. The activat
 
 *The RBAC system utilizes Django's native Permissions (`auth.Permission`) and Permission Groups (`auth.Group`) as roles, mirroring the Django Admin dashboard's permission structure. This eliminates the need to manage roles and role assignments as separate entities. Managed by Superadmin and Root user in the Public Schema, and Tenant Admin in tenant workspaces.*
 
-New tenant schemas are seeded with `Super Admin` (tenant-wide permissions), `Customer` (account and booking permissions; booking ownership is enforced by the booking APIs), and `Ops Admin` (accounts and billing permissions), alongside the existing operational roles. The platform Super Admin is mirrored into each provisioned tenant with both `Super Admin` and `Tenant Admin` membership; the public-schema account retains its `Super User` group.
+New tenant schemas are seeded with `Super Admin` (tenant-wide permissions), `Customer` (account and booking permissions; booking ownership is enforced by the booking APIs), and `Ops Admin` (accounts and billing permissions), alongside the existing operational roles. The platform Super Admin is mirrored into each provisioned tenant with both `Super Admin` and `Tenant Admin` membership; the public-schema account retains its `Super Admin` group.
 
 ### 10.1 List Permission Groups (Roles)
 - **Endpoint**: `GET /api/groups/`
@@ -651,7 +651,7 @@ New tenant schemas are seeded with `Super Admin` (tenant-wide permissions), `Cus
 
 ### 10.5 Delete Permission Group
 - **Endpoint**: `DELETE /api/groups/{id}/`
-- **Response `204 No Content`**: Deletes group. Built-in groups (`Super User`, `Tenant Admin`) cannot be deleted.
+- **Response `204 No Content`**: Deletes group. Built-in groups (`Super Admin`, `Tenant Admin`) cannot be deleted.
 
 ### 10.6 Manage Group Members (Assign / Remove Role)
 - **List members**: `GET /api/groups/{id}/users/`
@@ -698,7 +698,7 @@ Tenants assign permission groups and direct model permissions directly on the Us
 
 ## 12. User Settings
 
-The settings panel has three scopes. Platform Super Users use the personal settings routes below in the public schema and manage any workspace with `/api/platform/tenants/{id}/` (platform admin only). A Tenant Admin manages the selected workspace profile through `/api/platform/my/tenants/` using `X-Tenant: <slug>`. Each tenant user manages their own profile and personal preferences through the same `/api/settings/*` routes while authenticated in that tenant schema. Personal preference records are isolated per schema and per user; organization profile changes do not modify individual user preferences.
+The settings panel has three scopes. Platform Super Admins use the personal settings routes below in the public schema and manage any workspace with `/api/platform/tenants/{id}/` (platform admin only). A Tenant Admin manages the selected workspace profile through `/api/platform/my/tenants/` using `X-Tenant: <slug>`. Each tenant user manages their own profile and personal preferences through the same `/api/settings/*` routes while authenticated in that tenant schema. Personal preference records are isolated per schema and per user; organization profile changes do not modify individual user preferences.
 
 All personal settings routes require `Authorization: Bearer <token>` and operate on the authenticated user in the active schema. `GET/PATCH /api/settings/profile/` reads or updates trimmed `first_name` and `last_name` (30 characters maximum); email is read-only here. `POST /api/settings/email/change/` accepts `{ "email": "new@example.com" }` and emails a one-time token. `POST /api/settings/email/verify/` accepts `{ "token": "..." }`; only successful verification changes the address and marks it verified. Tokens expire after 30 minutes and cannot be reused. `POST /api/settings/email/resend-verification/` resends for the current pending address. These mail endpoints are limited to five requests per hour per authenticated user.
 

@@ -40,9 +40,9 @@ class DjangoGroupsAndPermissionsTest(TestCase):
         self.public_schema = get_public_schema_name()
 
         # Seed essential groups
-        self.super_group, _ = Group.objects.get_or_create(name="Super User")
+        self.super_group, _ = Group.objects.get_or_create(name="Super Admin")
         self.tenant_admin_group, _ = Group.objects.get_or_create(name="Tenant Admin")
-        self.customer_group, _ = Group.objects.get_or_create(name="CUSTOMER")
+        self.customer_group, _ = Group.objects.get_or_create(name="Customer")
 
         # Users
         self.superuser = User.objects.create(
@@ -265,7 +265,7 @@ class DjangoGroupsAndPermissionsTest(TestCase):
         self.assertFalse(Group.objects.filter(pk=group_id).exists())
 
     def test_builtin_groups_cannot_be_deleted(self):
-        super_group, _ = Group.objects.get_or_create(name="Super User")
+        super_group, _ = Group.objects.get_or_create(name="Super Admin")
 
         destroy_view = GroupViewSet.as_view({"delete": "destroy"})
         req_del = self.factory.delete(f"/api/groups/{super_group.id}/")
@@ -411,8 +411,8 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
         self.client = APIClient()
         self.public_schema = get_public_schema_name()
 
-        # Tenant-local account used to exercise Ops Manager CRUD endpoints.
-        self.ops_group, _ = Group.objects.get_or_create(name="Ops Manager")
+        # Tenant-local account used to exercise Ops Admin CRUD endpoints.
+        self.ops_group, _ = Group.objects.get_or_create(name="Ops Admin")
         self.tenant_admin_group, _ = Group.objects.get_or_create(name="Tenant Admin")
         self.tenant_admin = User.objects.create_user(
             email="tenant-admin@example.com", password="TenantPassword123!",
@@ -430,7 +430,7 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
                 is_staff=True,
                 is_active=True,
             )
-            super_group, _ = Group.objects.get_or_create(name="Super User")
+            super_group, _ = Group.objects.get_or_create(name="Super Admin")
             self.superuser.groups.add(super_group)
 
             self.root_staff = User.objects.create_user(
@@ -461,8 +461,8 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
                 "email": "ops-manager@example.com",
                 "password": "ManagerPassword123!",
                 "first_name": "Ops",
-                "last_name": "Manager",
-                "role": "OPS_MANAGER",
+                "last_name": "Admin",
+                "role": "Ops Admin",
                 "employee_profile": {
                     "employee_id": "OPS-1001",
                     "designation": "Operations Manager",
@@ -475,7 +475,7 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
         self.assertEqual(create.status_code, 201, create.data)
         manager_id = create.data["id"]
         manager = User.objects.get(pk=manager_id)
-        self.assertTrue(manager.groups.filter(name="Ops Manager").exists())
+        self.assertTrue(manager.groups.filter(name="Ops Admin").exists())
         self.assertEqual(manager.employee_profile.employee_id, "OPS-1001")
 
         listing = self.client.get(
@@ -502,7 +502,7 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
         manager.refresh_from_db()
         self.assertEqual(manager.first_name, "Updated")
         self.assertEqual(manager.employee_profile.designation, "Senior Operations Manager")
-        self.assertTrue(manager.groups.filter(name="Ops Manager").exists())
+        self.assertTrue(manager.groups.filter(name="Ops Admin").exists())
 
         delete = self.client.delete(
             f"/api/auth/ops-admins/{manager_id}/", HTTP_X_TENANT=self.tenant.schema_name,
@@ -519,7 +519,7 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
             {
                 "email": "not-manager@example.com",
                 "password": "ManagerPassword123!",
-                "role": "STAFF",
+                "role": "Staff",
             },
             format="json",
             HTTP_X_TENANT=self.tenant.schema_name,
@@ -693,3 +693,119 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
             HTTP_AUTHORIZATION=f"Bearer {public_token}",
         )
         self.assertEqual(tenant_api_res.status_code, 200, tenant_api_res.data)
+
+
+class RoleStandardizationAndConsolidationTests(TestCase):
+    def test_no_duplicate_or_case_insensitive_duplicate_role_collections(self):
+        from apps.accounts.constants import (
+            ADMIN_OR_MANAGER_ROLE_NAMES,
+            BUILTIN_PROTECTED_GROUPS,
+            EMPLOYEE_ROLE_NAMES,
+            MANAGED_ROLES,
+            MANAGER_ROLE_NAMES,
+            ROLE_GROUP_NAMES,
+            STANDARD_ROLE_NAMES,
+        )
+        from apps.accounts.serializers import EMPLOYEE_ROLE_CHOICES
+        from apps.platform.management.commands.bootstrap_platform import ROLE_SPECS
+
+        collections = {
+            "STANDARD_ROLE_NAMES": STANDARD_ROLE_NAMES,
+            "MANAGED_ROLES": MANAGED_ROLES,
+            "BUILTIN_PROTECTED_GROUPS": list(BUILTIN_PROTECTED_GROUPS),
+            "EMPLOYEE_ROLE_NAMES": EMPLOYEE_ROLE_NAMES,
+            "MANAGER_ROLE_NAMES": MANAGER_ROLE_NAMES,
+            "ADMIN_OR_MANAGER_ROLE_NAMES": ADMIN_OR_MANAGER_ROLE_NAMES,
+            "EMPLOYEE_ROLE_CHOICES": [code for code, _ in EMPLOYEE_ROLE_CHOICES],
+            "ROLE_SPECS": [spec["name"] for spec in ROLE_SPECS],
+            "ROLE_GROUP_NAMES_keys": list(ROLE_GROUP_NAMES.keys()),
+        }
+        for label, values in collections.items():
+            lowered = [v.lower() for v in values]
+            self.assertEqual(
+                len(lowered),
+                len(set(lowered)),
+                f"Duplicate or case-insensitive duplicate found in {label}: {values}",
+            )
+
+        self.assertEqual(
+            STANDARD_ROLE_NAMES,
+            (
+                "Tenant Admin",
+                "Super Admin",
+                "Ops Admin",
+                "Venue Admin",
+                "Service Admin",
+                "Resource Admin",
+                "Staff",
+                "Customer",
+            ),
+        )
+        self.assertEqual(set(ROLE_GROUP_NAMES.values()), set(STANDARD_ROLE_NAMES))
+        self.assertEqual(
+            {spec["name"] for spec in ROLE_SPECS},
+            set(STANDARD_ROLE_NAMES),
+        )
+
+    def test_get_or_create_group_ci_reuses_existing_case_insensitive_group(self):
+        from apps.accounts.constants import get_or_create_group_ci
+
+        existing = Group.objects.create(name="custom triage")
+        reused, created = get_or_create_group_ci("Custom Triage")
+        self.assertFalse(created)
+        self.assertEqual(reused.pk, existing.pk)
+        self.assertEqual(Group.objects.filter(name__iexact="custom triage").count(), 1)
+
+        # Standard role with lowercase DB row is reused and standardized to Title Case
+        lower_cust = Group.objects.create(name="customer")
+        std_cust, created_cust = get_or_create_group_ci("CUSTOMER")
+        self.assertFalse(created_cust)
+        self.assertEqual(std_cust.pk, lower_cust.pk)
+        self.assertEqual(std_cust.name, "Customer")
+
+    def test_consolidate_duplicate_groups_preserves_users_and_permissions(self):
+        from apps.accounts.constants import consolidate_duplicate_groups_in_schema
+
+        user_ct = ContentType.objects.get_for_model(User)
+        perm_view = Permission.objects.get(content_type=user_ct, codename="view_user")
+        perm_add = Permission.objects.get(content_type=user_ct, codename="add_user")
+
+        g1 = Group.objects.create(name="ops admin")
+        g1.permissions.add(perm_view)
+        g2 = Group.objects.create(name="OPS ADMIN")
+        g2.permissions.add(perm_add)
+
+        u1 = User.objects.create(email="op1@example.com")
+        u2 = User.objects.create(email="op2@example.com")
+        u1.groups.add(g1)
+        u2.groups.add(g2)
+
+        report = consolidate_duplicate_groups_in_schema()
+        self.assertEqual(len(report["merged"]), 1)
+        self.assertEqual(Group.objects.filter(name__iexact="Ops Admin").count(), 1)
+        consolidated = Group.objects.get(name="Ops Admin")
+        self.assertEqual(set(consolidated.permissions.values_list("pk", flat=True)), {perm_view.pk, perm_add.pk})
+        self.assertEqual(set(consolidated.user_set.values_list("pk", flat=True)), {u1.pk, u2.pk})
+
+        # Second run is a no-op
+        second_report = consolidate_duplicate_groups_in_schema()
+        self.assertEqual(second_report["merged"], [])
+        self.assertEqual(second_report["renamed"], [])
+
+    def test_seed_roles_is_idempotent_across_repeated_runs(self):
+        from apps.platform.management.commands.bootstrap_platform import Command
+
+        cmd = Command()
+        cmd.seed_roles("public")
+        first_names = list(Group.objects.order_by("name").values_list("name", flat=True))
+        cmd.seed_roles("public")
+        second_names = list(Group.objects.order_by("name").values_list("name", flat=True))
+        self.assertEqual(first_names, second_names)
+        for expected in ("Ops Admin", "Super Admin", "Tenant Admin"):
+            self.assertEqual(Group.objects.filter(name__iexact=expected).count(), 1)
+
+    def test_group_serializer_rejects_case_insensitive_duplicate(self):
+        Group.objects.get_or_create(name="Super Admin")
+        ser = GroupSerializer(data={"name": "super admin", "permissions": []})
+        self.assertFalse(ser.is_valid())
+        self.assertIn("name", ser.errors)

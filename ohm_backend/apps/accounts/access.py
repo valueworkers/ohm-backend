@@ -3,6 +3,7 @@
 from django.contrib.auth.models import Group, Permission
 from django_tenants.utils import schema_context
 
+from .constants import find_group_ci, get_or_create_group_ci
 from .models import User
 
 
@@ -22,7 +23,7 @@ class TenantAccessManager:
 
     def ensure_group(self, group_name):
         with schema_context(self.schema_name):
-            group, _ = Group.objects.get_or_create(name=group_name)
+            group, _ = get_or_create_group_ci(group_name)
             return group
 
     def assign_group(self, user, group_name):
@@ -30,7 +31,7 @@ class TenantAccessManager:
         email = getattr(user, "email", user)
         with schema_context(self.schema_name):
             tenant_user = User.objects.get(email__iexact=email)
-            group, _ = Group.objects.get_or_create(name=group_name)
+            group, _ = get_or_create_group_ci(group_name)
             tenant_user.groups.add(group)
             return tenant_user
 
@@ -38,7 +39,7 @@ class TenantAccessManager:
         email = getattr(user, "email", user)
         with schema_context(self.schema_name):
             tenant_user = User.objects.get(email__iexact=email)
-            group = Group.objects.filter(name=group_name).first()
+            group = find_group_ci(group_name)
             if group:
                 tenant_user.groups.remove(group)
             return tenant_user
@@ -50,7 +51,7 @@ class TenantAccessManager:
         string. Unknown permission strings raise ``ValueError``.
         """
         with schema_context(self.schema_name):
-            group, _ = Group.objects.get_or_create(name=group_name)
+            group, _ = get_or_create_group_ci(group_name)
             permission_ids = set()
             permission_codes = set()
             for permission in permissions:
@@ -79,13 +80,15 @@ class TenantAccessManager:
     def grant_all_permissions(self, group_name):
         """Grant every Django permission currently installed in this tenant schema."""
         with schema_context(self.schema_name):
-            group, _ = Group.objects.get_or_create(name=group_name)
+            group, _ = get_or_create_group_ci(group_name)
             group.permissions.add(*Permission.objects.all())
             return group
 
     def permissions_for_group(self, group_name):
         with schema_context(self.schema_name):
-            group = Group.objects.get(name=group_name)
+            group = find_group_ci(group_name)
+            if group is None:
+                raise Group.DoesNotExist(f"Group matching '{group_name}' does not exist.")
             return list(
                 group.permissions.select_related("content_type")
                 .order_by("content_type__app_label", "codename")

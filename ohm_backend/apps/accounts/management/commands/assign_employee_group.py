@@ -1,15 +1,15 @@
 import re
 
-from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand, CommandError
 from django_tenants.utils import get_tenant_model, schema_context
 
+from apps.accounts.constants import ROLE_OPS_ADMIN, ROLE_STAFF, get_or_create_group_ci
 from apps.accounts.models import EmployeeProfile
 
 # employee_id prefix -> group name
 PREFIX_GROUP_MAP = {
-    "S": "Staff",
-    "M": "Manager",
+    "S": ROLE_STAFF,
+    "M": ROLE_OPS_ADMIN,
 }
 
 
@@ -35,7 +35,7 @@ class Command(BaseCommand):
         # 2. Get or create all groups up front (inside the tenant schema)
         groups = {}
         for prefix, name in PREFIX_GROUP_MAP.items():
-            group, created = Group.objects.get_or_create(name=name)
+            group, created = get_or_create_group_ci(name)
             groups[prefix] = group
             if created:
                 self.stdout.write(self.style.WARNING(f"Created group '{name}'"))

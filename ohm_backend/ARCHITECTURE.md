@@ -142,20 +142,25 @@ When a schema is created or synced, `seed_roles` automatically builds `auth.Grou
 
 ```python
 ROLE_SPECS = [
-    # Public Platform Super Admin: unrestricted access (public schema only)
-    {"code": "SUPER_ADMIN", "group": "Super User", "scopes": {"public": [{}]}},
+    # Super Admin: unrestricted in public, full product modules in tenant
+    {"name": "Super Admin", "permissions": {
+        "public": [{}],
+        "tenant": [{"exclude_apps": SYSTEM_APPS + ["tenants"]}],
+    }},
 
-    # Tenant Admin: unrestricted access across all tenant product modules
-    {"code": "TENANT_ADMIN", "group": "Tenant Admin", "scopes": {
-        "public": [{"apps": ["platform"], "prefixes": ["view_"]}, {"apps": ["accounts"], "models": ["user"], "prefixes": ["view_", "change_"]}],
-        "tenant": [{"exclude_apps": SYSTEM_APPS + ["platform"]}],
+    # Tenant Admin: own tenant view in public, full tenant product modules in tenant
+    {"name": "Tenant Admin", "permissions": {
+        "public": [{"apps": ["tenants"], "prefixes": ["view_"]}, {"apps": ["accounts"], "models": ["user"], "prefixes": ["view_", "change_"]}],
+        "tenant": [{"exclude_apps": SYSTEM_APPS + ["tenants"]}],
     }},
 
     # Specific built-in role groups:
-    {"code": "CUSTOMER", "group": "CUSTOMER", "scopes": {"tenant": []}},
-    {"code": "VENUE_ADMIN", "group": "VENUE_ADMIN", "scopes": {"tenant": []}},
-    {"code": "SERVICE_ADMIN", "group": "SERVICE_ADMIN", "scopes": {"tenant": []}},
-    {"code": "RESOURCE_ADMIN", "group": "RESOURCE_ADMIN", "scopes": {"tenant": []}},
+    {"name": "Customer", "permissions": {"tenant": [...]}},
+    {"name": "Ops Admin", "permissions": {"public": [{"exclude_apps": SYSTEM_APPS}], "tenant": [{"apps": ["accounts", "billing"]}]}},
+    {"name": "Venue Admin", "permissions": {"tenant": [...]}},
+    {"name": "Service Admin", "permissions": {"tenant": [...]}},
+    {"name": "Resource Admin", "permissions": {"tenant": [...]}},
+    {"name": "Staff", "permissions": {"tenant": [...]}},
 ]
 ```
 
@@ -166,7 +171,7 @@ ROLE_SPECS = [
 - **User Permission Assignment**: Users support `groups` and direct `user_permissions` (with serialized `group_details` and `user_permission_details`), mirroring Django Admin.
 
 ### 3. Protection Invariants
-- Built-in permission groups (`Super User`, `Tenant Admin`) cannot be deleted.
+- Built-in permission groups (`Super Admin`, `Tenant Admin`) cannot be deleted.
 - A workspace cannot deactivate or revoke its last active `Tenant Admin`.
 
 ---
@@ -187,7 +192,7 @@ flowchart TD
         H --> I[Execute Tenant Schema Migrations]
         I --> J[Register Default & Custom Domains]
         J --> K[Seed Default Roles, Groups & Permissions]
-        K --> L[Mirror Applicant & Co-owners as TENANT_ADMIN]
+        K --> L[Mirror Applicant & Co-owners as Tenant Admin]
     end
     
     L --> M[Tenant Status: 'provisioning']

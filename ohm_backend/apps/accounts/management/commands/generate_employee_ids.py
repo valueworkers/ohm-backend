@@ -2,6 +2,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 from django_tenants.utils import get_tenant_model, schema_context
 
+from apps.accounts.constants import ROLE_OPS_ADMIN, ROLE_STAFF
 from apps.accounts.models import User, EmployeeProfile
 
 
@@ -31,8 +32,8 @@ class Command(BaseCommand):
 
     def _generate_ids(self):
         prefix_map = {
-            "Manager": "M",
-            "Staff": "S",
+            ROLE_OPS_ADMIN: "M",
+            ROLE_STAFF: "S",
         }
 
         year = timezone.now().year

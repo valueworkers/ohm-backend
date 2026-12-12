@@ -51,4 +51,6 @@ class IsTenantWorkspaceAdmin(BasePermission):
             return False
         if connection.schema_name != tenant.schema_name:
             return False
-        return user.groups.filter(name__in=["TENANT_ADMIN", "Tenant Admin"]).exists()
+        from apps.accounts.constants import ROLE_TENANT_ADMIN
+
+        return user.groups.filter(name__iexact=ROLE_TENANT_ADMIN).exists()

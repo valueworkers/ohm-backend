@@ -6,6 +6,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts.constants import ROLE_STAFF
 from apps.accounts.permissions import is_root_user, is_superadmin, is_tenant_admin
 from .filters import ResourceFilter, ServiceFilter, VenueFilter
 from .models import Photos, Resource, Service, Venue
@@ -59,7 +60,7 @@ class VenueViewSet(viewsets.ModelViewSet):
             return qs.filter(owner=user)
         elif getattr(user, "is_manager", False):
             return qs.filter(manager=user)
-        elif user.groups.filter(name__in=["STAFF", "Staff Member"]).exists():
+        elif user.groups.filter(name__iexact=ROLE_STAFF).exists():
             return qs.filter(staff=user)
 
         return qs.filter(is_active=True)
@@ -108,7 +109,7 @@ class ServiceViewSet(viewsets.ModelViewSet):
             return qs.filter(owner=user)
         elif getattr(user, "is_manager", False):
             return qs.filter(manager=user)
-        elif user.groups.filter(name__in=["STAFF", "Staff Member"]).exists():
+        elif user.groups.filter(name__iexact=ROLE_STAFF).exists():
             return qs.filter(staff=user)
 
         return qs.filter(is_active=True)
@@ -195,7 +196,7 @@ class ResourceViewSet(viewsets.ModelViewSet):
             return qs.filter(owner=user)
         elif getattr(user, "is_manager", False):
             return qs.filter(manager=user)
-        elif user.groups.filter(name__in=["STAFF", "Staff Member"]).exists():
+        elif user.groups.filter(name__iexact=ROLE_STAFF).exists():
             return qs.filter(staff=user)
 
         return qs.filter(is_active=True)

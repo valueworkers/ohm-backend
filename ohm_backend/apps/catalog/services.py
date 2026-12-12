@@ -4,6 +4,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 
+from apps.accounts.constants import MANAGER_ROLE_NAMES, build_group_name_q
+
 from .constants import EntityType
 from .models import Photos, Resource, Service, Venue
 
@@ -94,7 +96,7 @@ class EntityAssignmentService:
 
         for emp in employees:
             if getattr(emp, "is_manager", False) or emp.groups.filter(
-                name__in=["OPS_MANAGER", "VENUE_ADMIN", "SERVICE_ADMIN", "RESOURCE_ADMIN", "Ops Manager", "Venue Admin", "Service Admin", "Resource Admin"]
+                build_group_name_q(*MANAGER_ROLE_NAMES, prefix="")
             ).exists():
                 managers_to_add.append(emp)
             else:

@@ -4,18 +4,21 @@ from django.utils import timezone
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from .access import TenantAccessManager
+from .constants import (
+    MANAGED_ROLES,
+    ROLE_CUSTOMER,
+    ROLE_GROUP_NAMES,
+    ROLE_OPS_ADMIN,
+    ROLE_SUPER_ADMIN,
+    ROLE_TENANT_ADMIN,
+    canonical_group_name,
+    consolidate_duplicate_groups_in_schema,
+    find_group_ci,
+    get_or_create_group_ci,
+)
 from .models import User, UserSession
 
 logger = logging.getLogger(__name__)
-
-MANAGED_ROLES = ("TENANT_ADMIN", "CUSTOMER")
-
-ROLE_GROUP_NAMES = {
-    "SUPER_ADMIN": "Super User",
-    "TENANT_ADMIN": "Tenant Admin",
-    "OPS_ADMIN": "Ops Admin",
-    "CUSTOMER": "Customer",
-}
 
 
 class AccountsService:
@@ -23,8 +26,8 @@ class AccountsService:
 
     @classmethod
     def _group_name(cls, role_code):
-        """Use the canonical group names created by bootstrap_platform."""
-        return ROLE_GROUP_NAMES.get(role_code, role_code)
+        """Use the canonical Title Case group names created by bootstrap_platform."""
+        return canonical_group_name(role_code)
 
     @classmethod
     def bootstrap_roles_for_schema(cls, scope):
@@ -36,11 +39,9 @@ class AccountsService:
     @classmethod
     def assign_all_permissions_to_superuser(cls, user):
         """Assign the Super Admin group in the public schema if it exists."""
-        from django.contrib.auth.models import Group
-
         public_schema = get_public_schema_name()
         with schema_context(public_schema):
-            super_group = Group.objects.filter(name=cls._group_name("SUPER_ADMIN")).first()
+            super_group = find_group_ci(ROLE_SUPER_ADMIN)
             if super_group:
                 user.groups.add(super_group)
 
@@ -61,7 +62,7 @@ class AccountsService:
         """Provide default permissions to a non-superuser public root user (staff/platform admin)."""
         public_schema = get_public_schema_name()
         with schema_context(public_schema):
-            TenantAccessManager(public_schema).assign_group(user, cls._group_name("OPS_MANAGER"))
+            TenantAccessManager(public_schema).assign_group(user, ROLE_OPS_ADMIN)
 
             if not user.is_staff:
                 user.is_staff = True
@@ -73,8 +74,7 @@ class AccountsService:
     def assign_tenant_admin_permissions(cls, user, role=None, *, create_role_assignment=True):
         """Assign the bootstrapped Tenant Admin group."""
         access = TenantAccessManager(connection.schema_name)
-        group_name = cls._group_name("TENANT_ADMIN")
-        access.assign_group(user, group_name)
+        access.assign_group(user, ROLE_TENANT_ADMIN)
         logger.info("Assigned Tenant Admin group to %s in current schema.", user.email)
 
     @classmethod
@@ -84,10 +84,9 @@ class AccountsService:
         with schema_context(public_schema):
             owner = User.objects.get(email__iexact=public_user.email)
             access = TenantAccessManager(public_schema)
-            group_name = cls._group_name("TENANT_ADMIN")
-            access.assign_group(owner, group_name)
+            access.assign_group(owner, ROLE_TENANT_ADMIN)
             logger.info(
-                "Assigned public TENANT_ADMIN access to %s for tenant %s.",
+                "Assigned public Tenant Admin access to %s for tenant %s.",
                 owner.email,
                 tenant.schema_name,
             )
@@ -101,8 +100,12 @@ class AccountsService:
     @classmethod
     def set_role(cls, user, code, assigned_by=None):
         """Give the user exactly one managed tenant-wide group."""
-        managed_group_names = [cls._group_name(role_code) for role_code in MANAGED_ROLES] + list(MANAGED_ROLES)
-        user.groups.remove(*user.groups.filter(name__in=managed_group_names))
+        from django.db.models import Q
+
+        q = Q()
+        for role_name in MANAGED_ROLES:
+            q |= Q(name__iexact=role_name)
+        user.groups.remove(*user.groups.filter(q))
         cls.assign_role_default_permissions(user, code)
 
     @classmethod
@@ -218,12 +221,33 @@ class AccountsService:
         if updated_fields:
             user.save(update_fields=list(set(updated_fields)))
 
-        admin_group, _ = Group.objects.get_or_create(name="Tenant Admin")
+        admin_group, _ = get_or_create_group_ci(ROLE_TENANT_ADMIN)
         user.groups.add(admin_group)
-        super_group = Group.objects.filter(name="Super Admin").first()
+        super_group = find_group_ci(ROLE_SUPER_ADMIN)
         if super_group:
             user.groups.add(super_group)
         return user
+
+    @classmethod
+    def consolidate_duplicate_groups(cls, *, schema_name=None, dry_run=False):
+        """Consolidate duplicate Django Groups in one schema or across public + all tenants."""
+        if schema_name:
+            with schema_context(schema_name):
+                return {schema_name: consolidate_duplicate_groups_in_schema(dry_run=dry_run)}
+
+        from apps.platform.models import Tenant
+
+        public_schema = get_public_schema_name()
+        results = {}
+        with schema_context(public_schema):
+            results[public_schema] = consolidate_duplicate_groups_in_schema(dry_run=dry_run)
+            tenant_schemas = list(
+                Tenant.objects.exclude(schema_name=public_schema).values_list("schema_name", flat=True)
+            )
+        for schema in dict.fromkeys(tenant_schemas):
+            with schema_context(schema):
+                results[schema] = consolidate_duplicate_groups_in_schema(dry_run=dry_run)
+        return results
 
     @classmethod
     def create_tenant_superuser(cls, tenant_or_schema, user_or_credentials):

@@ -11,6 +11,21 @@ from django.db import models, transaction
 from django.db.models.functions import Lower
 from django.utils import timezone
 
+from .constants import (
+    MANAGER_ROLE_NAMES,
+    ROLE_CUSTOMER,
+    ROLE_OPS_ADMIN,
+    ROLE_RESOURCE_ADMIN,
+    ROLE_SERVICE_ADMIN,
+    ROLE_STAFF,
+    ROLE_SUPER_ADMIN,
+    ROLE_TENANT_ADMIN,
+    ROLE_VENUE_ADMIN,
+    build_group_name_q,
+    deduplicate_names,
+    normalize_role_name,
+)
+
 # ------------------------ USER MANAGER ------------------------
 class UserManager(BaseUserManager):
     use_in_migrations = True
@@ -49,11 +64,14 @@ class UserManager(BaseUserManager):
         return self.filter(employee_profile__isnull=False)
 
     def customers(self):
-        return self.with_role("CUSTOMER", "Customer", "Customer / User")
+        return self.with_role(ROLE_CUSTOMER)
 
     def with_role(self, *role_codes):
         """Users holding any of these permission groups / roles."""
-        return self.filter(groups__name__in=role_codes).distinct()
+        canonical = deduplicate_names(normalize_role_name(code) for code in role_codes if code)
+        if not canonical:
+            return self.none()
+        return self.filter(build_group_name_q(*canonical)).distinct()
 
 
 # ------------------------ USER ------------------------
@@ -131,33 +149,28 @@ class User(AbstractBaseUser, PermissionsMixin):
     @property
     def primary_role(self):
         """Highest-ranked tenant-wide group / role name (None for platform users such as the Super Admin)."""
-        group_names = set(self.groups.values_list("name", flat=True))
-        if {"Tenant Admin", "TENANT_ADMIN"} & group_names:
-            return "Tenant Admin"
-        if {"Super User", "SUPER_ADMIN"} & group_names:
-            return "Super User"
-        if {"Ops Manager", "OPS_MANAGER"} & group_names:
-            return "Ops Manager"
-        if {"Venue Admin", "VENUE_ADMIN"} & group_names:
-            return "Venue Admin"
-        if {"Service Admin", "SERVICE_ADMIN"} & group_names:
-            return "Service Admin"
-        if {"Resource Admin", "RESOURCE_ADMIN"} & group_names:
-            return "Resource Admin"
-        if {"Staff Member", "STAFF"} & group_names:
-            return "Staff Member"
-        if {"Customer", "CUSTOMER", "Customer / User"} & group_names:
-            return "Customer"
-        if group_names:
-            return sorted(group_names)[0]
+        raw_names = list(self.groups.values_list("name", flat=True))
+        normalized = {normalize_role_name(name) for name in raw_names}
+        for role_name in (
+            ROLE_TENANT_ADMIN,
+            ROLE_SUPER_ADMIN,
+            ROLE_OPS_ADMIN,
+            ROLE_VENUE_ADMIN,
+            ROLE_SERVICE_ADMIN,
+            ROLE_RESOURCE_ADMIN,
+            ROLE_STAFF,
+            ROLE_CUSTOMER,
+        ):
+            if role_name in normalized:
+                return role_name
+        if raw_names:
+            return sorted(raw_names)[0]
         return None
 
     @property
     def is_customer(self):
-        """Whether this user belongs to one of the customer groups."""
-        return self.groups.filter(
-            name__in=("CUSTOMER", "Customer", "Customer / User")
-        ).exists()
+        """Whether this user belongs to the Customer group."""
+        return self.groups.filter(name__iexact=ROLE_CUSTOMER).exists()
 
     @property
     def employee_id(self):
@@ -168,17 +181,14 @@ class User(AbstractBaseUser, PermissionsMixin):
     def is_owner(self):
         return (
             self.is_superuser
-            or self.groups.filter(name__in=["TENANT_ADMIN", "Tenant Admin"]).exists()
+            or self.groups.filter(name__iexact=ROLE_TENANT_ADMIN).exists()
         )
 
     @property
     def is_manager(self):
         return (
             self.is_superuser
-            or self.groups.filter(name__in=(
-                "OPS_MANAGER", "VENUE_ADMIN", "SERVICE_ADMIN", "RESOURCE_ADMIN",
-                "Ops Manager", "Venue Admin", "Service Admin", "Resource Admin",
-            )).exists()
+            or self.groups.filter(build_group_name_q(*MANAGER_ROLE_NAMES, prefix="")).exists()
         )
 
     def soft_delete(self):

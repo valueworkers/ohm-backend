@@ -3,11 +3,12 @@ apps/platform/management/commands/bootstrap_platform.py
 
 One-shot initial setup for the O-hm platform (idempotent, safe to re-run):
   1. Public (control-plane) tenant + root domains
-  2. Django Groups: "Super User" (all perms), "Tenant Admin" (public),
-     "Super Admin" (tenant), etc. (see ROLE_SPECS)
+  2. Django Groups: "Super Admin" (all perms), "Tenant Admin", "Ops Admin",
+     "Venue Admin", "Service Admin", "Resource Admin", "Staff",
+     "Customer" (see ROLE_SPECS)
   3. Default Trial plan
   4. Super Admin user + PlatformAdmin profile
-  5. "Super User" group assigned to the Super Admin
+  5. "Super Admin" group assigned to the Super Admin
 
 python manage.py bootstrap_platform --email admin@ohm.com --password '<strong-password>' \
     --first-name Pankaj --last-name Shinde --mobile-number <number>
@@ -31,6 +32,18 @@ from django.db.models import Q
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name, get_tenant_model, schema_context
 
+from apps.accounts.constants import (
+    ROLE_CUSTOMER,
+    ROLE_OPS_ADMIN,
+    ROLE_RESOURCE_ADMIN,
+    ROLE_SERVICE_ADMIN,
+    ROLE_STAFF,
+    ROLE_SUPER_ADMIN,
+    ROLE_TENANT_ADMIN,
+    ROLE_VENUE_ADMIN,
+    consolidate_duplicate_groups_in_schema,
+    get_or_create_group_ci,
+)
 from apps.accounts.models import User
 from apps.accounts.services import AccountsService
 from apps.platform.models import Domain, Feature, PlatformAdmin, Plan, Tenant
@@ -46,17 +59,16 @@ SYSTEM_APPS = ["admin", "auth", "contenttypes", "sessions"]
 
 ROLE_SPECS = [
     {
-        "name": "Super Admin",
-        "permissions": {"public": [{}]},
+        "name": ROLE_SUPER_ADMIN,
+        "permissions": {
+            "public": [{}],
+            "tenant": [{"exclude_apps": SYSTEM_APPS + ["tenants"]}],
+        },
     },
-    # The tenant owner is one person with two groups:
-    #   public schema -> "Tenant Admin", own tenant schema -> "Super Admin".
+    # The tenant owner has "Tenant Admin" in public (own tenant view) and
+    # "Tenant Admin" / "Super Admin" in their own tenant schema.
     {
-        "name": "Super Admin",
-        "permissions": {"tenant": [{"exclude_apps": SYSTEM_APPS + ["tenants"]}]},
-    },
-    {
-        "name": "Tenant Admin",
+        "name": ROLE_TENANT_ADMIN,
         "permissions": {
             # "Own data only" MUST be enforced in the APIs (querysets filtered to
             # request.user / their tenant). These perms alone are not row-level.
@@ -64,12 +76,13 @@ ROLE_SPECS = [
                 {"apps": ["tenants"], "prefixes": ["view_"]},
                 {"apps": ["accounts"], "models": ["user"], "prefixes": ["view_", "change_"]},
             ],
+            "tenant": [{"exclude_apps": SYSTEM_APPS + ["tenants"]}],
         },
     },
     # Keep built-in workflow groups in the seed catalogue so runtime code can
     # assign their canonical names without creating duplicate groups.
     {
-        "name": "Customer",
+        "name": ROLE_CUSTOMER,
         # Own-record access is enforced by the APIs; Django model permissions
         # cannot express row ownership. Never grant blanket add_ on accounts:
         # that would include adding users and role assignments.
@@ -84,28 +97,35 @@ ROLE_SPECS = [
         ]},
     },
     {
-        "name": "Ops Admin",
-        "permissions": {"tenant": [{"apps": ["accounts", "billing"]}]},
+        "name": ROLE_OPS_ADMIN,
+        "permissions": {
+            "public": [{"exclude_apps": SYSTEM_APPS}],
+            "tenant": [{"apps": ["accounts", "billing"]}],
+        },
     },
     {
-        "name": "Manager",
+        "name": ROLE_VENUE_ADMIN,
         "permissions": {"tenant": [
-            {"apps": ["accounts"], "models": ["user"], "prefixes": ["view_"]},
-            {
-                "apps": ["accounts"],
-                "models": ["employeeprofile", "shiftschedule", "staffforhire",
-                            "userdocument", "userdocumentfile"],
-                "prefixes": ["view_", "add_", "change_"],
-            },
-            {"apps": ["payroll"], "models": ["attendance"],
-                "prefixes": ["view_", "add_", "change_"]},
-            {"apps": ["payroll"],
-                "models": ["attendancestatus", "salaryreport", "salarystructure", "salarytransaction"],
-                "prefixes": ["view_"]},
+            {"apps": ["catalog"], "prefixes": ["view_"]},
+            {"apps": ["catalog"], "models": ["venue", "photos"]},
         ]},
     },
     {
-        "name": "Staff",
+        "name": ROLE_SERVICE_ADMIN,
+        "permissions": {"tenant": [
+            {"apps": ["catalog"], "prefixes": ["view_"]},
+            {"apps": ["catalog"], "models": ["service", "photos"]},
+        ]},
+    },
+    {
+        "name": ROLE_RESOURCE_ADMIN,
+        "permissions": {"tenant": [
+            {"apps": ["catalog"], "prefixes": ["view_"]},
+            {"apps": ["catalog"], "models": ["resource", "photos"]},
+        ]},
+    },
+    {
+        "name": ROLE_STAFF,
         "permissions": {"tenant": [
             {"apps": ["accounts"],
                 "models": ["user", "employeeprofile", "shiftschedule"],
@@ -117,7 +137,7 @@ ROLE_SPECS = [
                 "models": ["attendancestatus", "salaryreport", "salarytransaction"],
                 "prefixes": ["view_"]},
         ]},
-    }
+    },
 ]
 
 # Trial plan matches apps.platform.models.Plan (code, name, description, max_employees,
@@ -208,17 +228,23 @@ class Command(BaseCommand):
         return list(dict.fromkeys(hosts))  # de-dupe, keep order
 
     def seed_roles(self, scope):
-        """Create/sync Groups for the current schema ('public' or 'tenant' scope)."""
+        """Consolidate duplicates, then create/sync Groups for the current schema ('public' or 'tenant' scope)."""
+        consolidate_duplicate_groups_in_schema()
+        seen = set()
         for spec in ROLE_SPECS:
+            key = spec["name"].lower()
+            if key in seen:
+                continue
+            seen.add(key)
             rules = spec["permissions"].get(scope)
             if rules is None:
                 continue
             ids = permission_ids(rules)
 
-            group, _ = Group.objects.get_or_create(name=spec["name"])
+            group, _ = get_or_create_group_ci(spec["name"])
             group.permissions.set(ids)
 
-            self.stdout.write(f"  [{scope}] {spec['name']}: {len(ids)} permissions")
+            self.stdout.write(f"  [{scope}] {group.name}: {len(ids)} permissions")
 
     def _seed_plans(self):
         care_feature, _ = Feature.objects.update_or_create(
@@ -376,8 +402,9 @@ class Command(BaseCommand):
                 profile.title = opts["title"]
                 profile.save(update_fields=["title"])
 
-            # 5. Assign Super User group (platform-wide)
-            user.groups.add(Group.objects.get(name="Super User"))
+            # 5. Assign Super Admin group (platform-wide)
+            super_group, _ = get_or_create_group_ci(ROLE_SUPER_ADMIN)
+            user.groups.add(super_group)
             AccountsService.assign_all_permissions_to_superuser(user)
 
         # Ensure the superuser exists in tenant schemas (only the named ones if --schema).
@@ -396,5 +423,5 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f"Platform ready on: {', '.join(hosts)}\n"
             f"Admin: {user.email} ({'created' if created_user else 'existing'}), "
-            f"title: {profile.title}, group: Super User"
+            f"title: {profile.title}, group: {ROLE_SUPER_ADMIN}"
         ))

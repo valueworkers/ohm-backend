@@ -3255,7 +3255,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"email\": \"employee@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"confirm_password\": \"{{newPassword}}\",\n  \"first_name\": \"Jamie\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Employee\",\n  \"mobile_number\": \"5550102030\",\n  \"role\": \"STAFF\",\n  \"employee_profile\": {\n    \"employee_id\": \"EMP-001\",\n    \"category\": \"REGULAR\",\n    \"designation\": \"Technician\",\n    \"department\": \"Operations\",\n    \"shift\": \"{{shiftId}}\"\n  }\n}",
+                                    "raw": "{\n  \"email\": \"employee@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"confirm_password\": \"{{newPassword}}\",\n  \"first_name\": \"Jamie\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Employee\",\n  \"mobile_number\": \"5550102030\",\n  \"role\": \"Staff\",\n  \"employee_profile\": {\n    \"employee_id\": \"EMP-001\",\n    \"category\": \"REGULAR\",\n    \"designation\": \"Technician\",\n    \"department\": \"Operations\",\n    \"shift\": \"{{shiftId}}\"\n  }\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -3336,7 +3336,7 @@
                                         },
                                         "body": {
                                             "mode": "raw",
-                                            "raw": "{\n  \"email\": \"employee@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"confirm_password\": \"{{newPassword}}\",\n  \"first_name\": \"Jamie\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Employee\",\n  \"mobile_number\": \"5550102030\",\n  \"role\": \"STAFF\",\n  \"employee_profile\": {\n    \"employee_id\": \"EMP-001\",\n    \"category\": \"REGULAR\",\n    \"designation\": \"Technician\",\n    \"department\": \"Operations\",\n    \"shift\": \"{{shiftId}}\"\n  }\n}",
+                                            "raw": "{\n  \"email\": \"employee@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"confirm_password\": \"{{newPassword}}\",\n  \"first_name\": \"Jamie\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Employee\",\n  \"mobile_number\": \"5550102030\",\n  \"role\": \"Staff\",\n  \"employee_profile\": {\n    \"employee_id\": \"EMP-001\",\n    \"category\": \"REGULAR\",\n    \"designation\": \"Technician\",\n    \"department\": \"Operations\",\n    \"shift\": \"{{shiftId}}\"\n  }\n}",
                                             "options": {
                                                 "raw": {
                                                     "language": "json"
@@ -3376,7 +3376,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"email\": \"employee@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"confirm_password\": \"{{newPassword}}\",\n  \"first_name\": \"Jamie\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Employee\",\n  \"mobile_number\": \"5550102030\",\n  \"role\": \"STAFF\",\n  \"employee_profile\": {\n    \"employee_id\": \"EMP-001\",\n    \"category\": \"REGULAR\",\n    \"designation\": \"Technician\",\n    \"department\": \"Operations\",\n    \"shift\": \"{{shiftId}}\"\n  }\n}",
+                                    "raw": "{\n  \"email\": \"employee@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"confirm_password\": \"{{newPassword}}\",\n  \"first_name\": \"Jamie\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Employee\",\n  \"mobile_number\": \"5550102030\",\n  \"role\": \"Staff\",\n  \"employee_profile\": {\n    \"employee_id\": \"EMP-001\",\n    \"category\": \"REGULAR\",\n    \"designation\": \"Technician\",\n    \"department\": \"Operations\",\n    \"shift\": \"{{shiftId}}\"\n  }\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -3455,7 +3455,7 @@
                                         },
                                         "body": {
                                             "mode": "raw",
-                                            "raw": "{\n  \"email\": \"employee@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"confirm_password\": \"{{newPassword}}\",\n  \"first_name\": \"Jamie\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Employee\",\n  \"mobile_number\": \"5550102030\",\n  \"role\": \"STAFF\",\n  \"employee_profile\": {\n    \"employee_id\": \"EMP-001\",\n    \"category\": \"REGULAR\",\n    \"designation\": \"Technician\",\n    \"department\": \"Operations\",\n    \"shift\": \"{{shiftId}}\"\n  }\n}",
+                                            "raw": "{\n  \"email\": \"employee@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"confirm_password\": \"{{newPassword}}\",\n  \"first_name\": \"Jamie\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Employee\",\n  \"mobile_number\": \"5550102030\",\n  \"role\": \"Staff\",\n  \"employee_profile\": {\n    \"employee_id\": \"EMP-001\",\n    \"category\": \"REGULAR\",\n    \"designation\": \"Technician\",\n    \"department\": \"Operations\",\n    \"shift\": \"{{shiftId}}\"\n  }\n}",
                                             "options": {
                                                 "raw": {
                                                     "language": "json"
@@ -3623,13 +3623,13 @@
                                         },
                                         {
                                             "key": "user_type",
-                                            "value": "STAFF",
+                                            "value": "Staff",
                                             "description": "Role/group name",
                                             "type": "string"
                                         },
                                         {
                                             "key": "user_type__in",
-                                            "value": "STAFF,OPS_MANAGER",
+                                            "value": "Staff,Ops Admin",
                                             "description": "Comma-separated role/group names",
                                             "type": "string"
                                         }
@@ -3771,13 +3771,13 @@
                                                 },
                                                 {
                                                     "key": "user_type",
-                                                    "value": "STAFF",
+                                                    "value": "Staff",
                                                     "description": "Role/group name",
                                                     "type": "string"
                                                 },
                                                 {
                                                     "key": "user_type__in",
-                                                    "value": "STAFF,OPS_MANAGER",
+                                                    "value": "Staff,Ops Admin",
                                                     "description": "Comma-separated role/group names",
                                                     "type": "string"
                                                 }
@@ -3945,13 +3945,13 @@
                                         },
                                         {
                                             "key": "user_type",
-                                            "value": "STAFF",
+                                            "value": "Staff",
                                             "description": "Role/group name",
                                             "type": "string"
                                         },
                                         {
                                             "key": "user_type__in",
-                                            "value": "STAFF,OPS_MANAGER",
+                                            "value": "Staff,Ops Admin",
                                             "description": "Comma-separated role/group names",
                                             "type": "string"
                                         }
@@ -4092,13 +4092,13 @@
                                                 },
                                                 {
                                                     "key": "user_type",
-                                                    "value": "STAFF",
+                                                    "value": "Staff",
                                                     "description": "Role/group name",
                                                     "type": "string"
                                                 },
                                                 {
                                                     "key": "user_type__in",
-                                                    "value": "STAFF,OPS_MANAGER",
+                                                    "value": "Staff,Ops Admin",
                                                     "description": "Comma-separated role/group names",
                                                     "type": "string"
                                                 }
@@ -13268,7 +13268,7 @@
                                     "query": [
                                         {
                                             "key": "role",
-                                            "value": "CUSTOMER",
+                                            "value": "Customer",
                                             "description": "",
                                             "type": "string"
                                         },
@@ -13326,7 +13326,7 @@
                                             "query": [
                                                 {
                                                     "key": "role",
-                                                    "value": "CUSTOMER",
+                                                    "value": "Customer",
                                                     "description": "",
                                                     "disabled": false
                                                 },
@@ -13368,7 +13368,7 @@
                         },
                         {
                             "name": "Create workspace user",
-                            "description": "Create a workspace user with first_name, middle_name, last_name, mobile_number, password, and an optional role (defaults to CUSTOMER).",
+                            "description": "Create a workspace user with first_name, middle_name, last_name, mobile_number, password, and an optional role (defaults to Customer).",
                             "event": [],
                             "auth": {},
                             "request": {
@@ -13385,7 +13385,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"email\": \"staff@example.com\",\n  \"first_name\": \"Sam\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Staff\",\n  \"mobile_number\": \"5550001111\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"CUSTOMER\"\n}",
+                                    "raw": "{\n  \"email\": \"staff@example.com\",\n  \"first_name\": \"Sam\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Staff\",\n  \"mobile_number\": \"5550001111\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"Customer\"\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -13466,7 +13466,7 @@
                                         },
                                         "body": {
                                             "mode": "raw",
-                                            "raw": "{\n  \"email\": \"staff@example.com\",\n  \"first_name\": \"Sam\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Staff\",\n  \"mobile_number\": \"5550001111\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"CUSTOMER\"\n}",
+                                            "raw": "{\n  \"email\": \"staff@example.com\",\n  \"first_name\": \"Sam\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Staff\",\n  \"mobile_number\": \"5550001111\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"Customer\"\n}",
                                             "options": {
                                                 "raw": {
                                                     "language": "json"
@@ -13872,7 +13872,7 @@
                                     "query": [
                                         {
                                             "key": "role",
-                                            "value": "CUSTOMER",
+                                            "value": "Customer",
                                             "description": "",
                                             "type": "string"
                                         },
@@ -13929,7 +13929,7 @@
                                             "query": [
                                                 {
                                                     "key": "role",
-                                                    "value": "CUSTOMER",
+                                                    "value": "Customer",
                                                     "description": "",
                                                     "disabled": false
                                                 },
@@ -13971,7 +13971,7 @@
                         },
                         {
                             "name": "Create workspace user",
-                            "description": "Create a workspace user with first_name, middle_name, last_name, mobile_number, password, and an optional role (defaults to CUSTOMER).",
+                            "description": "Create a workspace user with first_name, middle_name, last_name, mobile_number, password, and an optional role (defaults to Customer).",
                             "event": [],
                             "auth": {},
                             "request": {
@@ -13988,7 +13988,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"email\": \"staff@example.com\",\n  \"first_name\": \"Sam\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Staff\",\n  \"mobile_number\": \"5550001111\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"CUSTOMER\"\n}",
+                                    "raw": "{\n  \"email\": \"staff@example.com\",\n  \"first_name\": \"Sam\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Staff\",\n  \"mobile_number\": \"5550001111\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"Customer\"\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -14067,7 +14067,7 @@
                                         },
                                         "body": {
                                             "mode": "raw",
-                                            "raw": "{\n  \"email\": \"staff@example.com\",\n  \"first_name\": \"Sam\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Staff\",\n  \"mobile_number\": \"5550001111\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"CUSTOMER\"\n}",
+                                            "raw": "{\n  \"email\": \"staff@example.com\",\n  \"first_name\": \"Sam\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Staff\",\n  \"mobile_number\": \"5550001111\",\n  \"password\": \"{{newPassword}}\",\n  \"role\": \"Customer\"\n}",
                                             "options": {
                                                 "raw": {
                                                     "language": "json"
@@ -17639,10 +17639,10 @@
                 },
                 {
                     "name": "Ops Admins (Managers)",
-                    "description": "Tenant Ops Manager account CRUD. Requires a tenant admin token and X-Tenant context (configured by the selected environment). DELETE soft-deactivates the manager.",
+                    "description": "Tenant Ops Admin account CRUD. Requires a tenant admin token and X-Tenant context (configured by the selected environment). DELETE soft-deactivates the manager.",
                     "item": [
                         {
-                            "name": "List Ops Managers",
+                            "name": "List Ops Admins",
                             "request": {
                                 "method": "GET",
                                 "header": [],
@@ -17672,7 +17672,7 @@
                             "response": []
                         },
                         {
-                            "name": "Create Ops Manager",
+                            "name": "Create Ops Admin",
                             "request": {
                                 "method": "POST",
                                 "header": [],
@@ -17687,7 +17687,7 @@
                                         "ops-admins"
                                     ]
                                 },
-                                "description": "Creates a tenant User and assigns the Ops Manager group. The role is fixed to OPS_MANAGER.",
+                                "description": "Creates a tenant User and assigns the Ops Admin group. The role is fixed to Ops Admin.",
                                 "auth": {
                                     "type": "bearer",
                                     "bearer": [
@@ -17700,7 +17700,7 @@
                                 },
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"email\": \"ops.manager@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"first_name\": \"Alex\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Manager\",\n  \"mobile_number\": \"5550001234\",\n  \"is_active\": true,\n  \"role\": \"OPS_MANAGER\",\n  \"employee_profile\": {\n    \"employee_id\": \"OPS-1001\",\n    \"designation\": \"Operations Manager\",\n    \"department\": \"Operations\"\n  }\n}",
+                                    "raw": "{\n  \"email\": \"ops.manager@example.com\",\n  \"password\": \"{{newPassword}}\",\n  \"first_name\": \"Alex\",\n  \"middle_name\": \"\",\n  \"last_name\": \"Manager\",\n  \"mobile_number\": \"5550001234\",\n  \"is_active\": true,\n  \"role\": \"Ops Admin\",\n  \"employee_profile\": {\n    \"employee_id\": \"OPS-1001\",\n    \"designation\": \"Operations Manager\",\n    \"department\": \"Operations\"\n  }\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -17711,7 +17711,7 @@
                             "response": []
                         },
                         {
-                            "name": "Get Ops Manager",
+                            "name": "Get Ops Admin",
                             "request": {
                                 "method": "GET",
                                 "header": [],
@@ -17742,7 +17742,7 @@
                             "response": []
                         },
                         {
-                            "name": "Update Ops Manager",
+                            "name": "Update Ops Admin",
                             "request": {
                                 "method": "PATCH",
                                 "header": [],
@@ -17782,7 +17782,7 @@
                             "response": []
                         },
                         {
-                            "name": "Delete Ops Manager (soft delete)",
+                            "name": "Delete Ops Admin (soft delete)",
                             "request": {
                                 "method": "DELETE",
                                 "header": [],
@@ -49009,7 +49009,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"user_id\": \"{{tenantUserId}}\",\n  \"role_code\": \"CUSTOMER\",\n  \"object_type\": \"booking.venue\",\n  \"object_id\": 1\n}",
+                                    "raw": "{\n  \"user_id\": \"{{tenantUserId}}\",\n  \"role_code\": \"Customer\",\n  \"object_type\": \"booking.venue\",\n  \"object_id\": 1\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -49082,7 +49082,7 @@
                                         },
                                         "body": {
                                             "mode": "raw",
-                                            "raw": "{\n  \"user_id\": \"{{tenantUserId}}\",\n  \"role_code\": \"CUSTOMER\",\n  \"object_type\": \"booking.venue\",\n  \"object_id\": 1\n}",
+                                            "raw": "{\n  \"user_id\": \"{{tenantUserId}}\",\n  \"role_code\": \"Customer\",\n  \"object_type\": \"booking.venue\",\n  \"object_id\": 1\n}",
                                             "options": {
                                                 "raw": {
                                                     "language": "json"

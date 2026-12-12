@@ -1,14 +1,26 @@
 from django.db import connection
+from django.db.models import Q
 from django_tenants.utils import get_public_schema_name
 from rest_framework.permissions import BasePermission, DjangoModelPermissions
+
+from apps.accounts.constants import (
+    ADMIN_OR_MANAGER_ROLE_NAMES,
+    ROLE_OPS_ADMIN,
+    ROLE_STAFF,
+    ROLE_SUPER_ADMIN,
+    ROLE_TENANT_ADMIN,
+    build_group_name_q,
+)
 from apps.platform.permissions import IsPlatformAdmin
+
+
 def is_superadmin(user):
     """Check if the user is a superadmin."""
     if not (user and user.is_authenticated):
         return False
     return bool(
         user.is_superuser
-        or user.groups.filter(name__in=["Super User", "SUPER_ADMIN", "Superadmin", "SUPERADMIN", "Root Admin", "ROOT_ADMIN"]).exists()
+        or user.groups.filter(name__iexact=ROLE_SUPER_ADMIN).exists()
     )
 
 
@@ -16,14 +28,13 @@ def is_root_user(user):
     """Check if the user is a platform root user / staff."""
     if not (user and user.is_authenticated):
         return False
-    return bool(
-        user.is_staff
-        or hasattr(user, "platform_admin_profile")
-        or user.groups.filter(name__in=[
-            "OPS_MANAGER", "STAFF", "Ops Manager", "Staff Member",
-            "Root Admin", "ROOT_ADMIN", "Platform Admin", "PLATFORM_ADMIN",
-        ]).exists()
-    )
+    if user.is_staff or hasattr(user, "platform_admin_profile"):
+        return True
+    if connection.schema_name == get_public_schema_name():
+        return user.groups.filter(
+            Q(name__iexact=ROLE_OPS_ADMIN) | Q(name__iexact=ROLE_STAFF)
+        ).exists()
+    return False
 
 
 def is_root_admin(user):
@@ -40,8 +51,17 @@ def is_tenant_admin(user):
     if connection.schema_name == get_public_schema_name():
         return False
     return bool(
-        user.groups.filter(name__in=["TENANT_ADMIN", "Tenant Admin"]).exists()
+        user.groups.filter(name__iexact=ROLE_TENANT_ADMIN).exists()
     )
+
+
+def is_admin_or_manager(user) -> bool:
+    """Check if the user has platform/tenant admin or workspace manager group privileges."""
+    if not (user and user.is_authenticated):
+        return False
+    if user.is_superuser or user.is_staff or is_superadmin(user) or is_root_user(user):
+        return True
+    return user.groups.filter(build_group_name_q(*ADMIN_OR_MANAGER_ROLE_NAMES, prefix="")).exists()
 
 
 class IsTenantAdmin(BasePermission):

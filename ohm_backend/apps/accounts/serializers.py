@@ -10,6 +10,15 @@ from django.contrib.contenttypes.models import ContentType
 from django.conf import settings
 from django.contrib.auth.models import Group, Permission
 
+from .constants import (
+    EMPLOYEE_ROLE_NAMES,
+    ROLE_CUSTOMER,
+    ROLE_OPS_ADMIN,
+    ROLE_STAFF,
+    ROLE_TENANT_ADMIN,
+    find_group_ci,
+    normalize_role_name,
+)
 from .models import (
     EmployeeProfile, ShiftSchedule, StaffForHire,
     User, UserDocument, UserDocumentFile
@@ -143,28 +152,31 @@ class MedicareUserSerializer(serializers.ModelSerializer):
         return instance
 
 
-EMPLOYEE_ROLE_CHOICES = (
-    ("STAFF", "Staff"),
-    ("OPS_MANAGER", "Ops Manager"),
-    ("VENUE_ADMIN", "Venue Admin"),
-    ("SERVICE_ADMIN", "Service Admin"),
-    ("RESOURCE_ADMIN", "Resource Admin"),
-)
+class NormalizedRoleChoiceField(serializers.ChoiceField):
+    """Accept standardized Title Case role names with case-insensitive normalization."""
+
+    def to_internal_value(self, data):
+        if isinstance(data, str):
+            data = normalize_role_name(data)
+        return super().to_internal_value(data)
+
+
+EMPLOYEE_ROLE_CHOICES = tuple((role, role) for role in EMPLOYEE_ROLE_NAMES)
 
 
 class MedicareEmployeeSerializer(MedicareUserSerializer):
     employee_profile = EmployeeProfileSerializer(required=False)
-    role = serializers.ChoiceField(choices=EMPLOYEE_ROLE_CHOICES, required=False, write_only=True)
+    role = NormalizedRoleChoiceField(choices=EMPLOYEE_ROLE_CHOICES, required=False, write_only=True)
 
     class Meta(MedicareUserSerializer.Meta):
         fields = MedicareUserSerializer.Meta.fields + ("role",)
 
     def create(self, validated_data):
         profile_data = validated_data.pop("employee_profile", {})
-        role_code = validated_data.pop("role", "STAFF")
+        role_code = validated_data.pop("role", ROLE_STAFF)
         user = super().create(validated_data)
         EmployeeProfile.objects.create(user=user, **profile_data)
-        group = Group.objects.filter(name__in=[role_code, AccountsService._group_name(role_code)]).first()
+        group = find_group_ci(role_code)
         if group:
             user.groups.add(group)
         return user
@@ -182,7 +194,7 @@ class MedicareEmployeeSerializer(MedicareUserSerializer):
         if role_code:
             assigned_by = self.context.get("request").user if (self.context.get("request") and self.context["request"].user.is_authenticated) else None
             AccountsService.set_role(user, role_code, assigned_by=assigned_by)
-            group = Group.objects.filter(name__in=[role_code, AccountsService._group_name(role_code)]).first()
+            group = find_group_ci(role_code)
             if group:
                 user.groups.add(group)
         return user
@@ -415,8 +427,8 @@ class UserSerializer(serializers.ModelSerializer):
     def _guard_last_admin(self, user, is_active, role, groups=None):
         """Never leave a workspace without an active Tenant Admin, and never self-deactivate."""
         is_admin = user.is_active and (
-            user.primary_role == "TENANT_ADMIN"
-            or user.groups.filter(name__in=["TENANT_ADMIN", "Tenant Admin"]).exists()
+            normalize_role_name(user.primary_role) == ROLE_TENANT_ADMIN
+            or user.groups.filter(name__iexact=ROLE_TENANT_ADMIN).exists()
         )
         if not is_admin:
             return
@@ -425,10 +437,10 @@ class UserSerializer(serializers.ModelSerializer):
         if is_active is False:
             losing = True
         elif groups is not None:
-            group_names = {g.name for g in groups}
-            if not ({"TENANT_ADMIN", "Tenant Admin"} & group_names):
+            group_names = {normalize_role_name(g.name) for g in groups}
+            if ROLE_TENANT_ADMIN not in group_names:
                 losing = True
-        elif role is not None and role not in {"TENANT_ADMIN", "Tenant Admin"}:
+        elif role is not None and normalize_role_name(role) != ROLE_TENANT_ADMIN:
             losing = True
 
         if not losing:
@@ -438,10 +450,7 @@ class UserSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("You cannot deactivate your own account.")
 
         others = (
-            User.objects.filter(is_active=True)
-            .filter(
-                Q(groups__name__in=["TENANT_ADMIN", "Tenant Admin"])
-            )
+            User.objects.filter(is_active=True, groups__name__iexact=ROLE_TENANT_ADMIN)
             .exclude(pk=user.pk)
             .exists()
         )
@@ -450,7 +459,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def create(self, validated):
-        role = validated.pop("primary_role", "CUSTOMER")
+        role = validated.pop("primary_role", ROLE_CUSTOMER)
         groups = validated.pop("groups", None)
         user_permissions = validated.pop("user_permissions", None)
         password = validated.pop("password")
@@ -461,13 +470,12 @@ class UserSerializer(serializers.ModelSerializer):
         if groups is not None:
             user.groups.set(groups)
         elif role:
-            group_name = AccountsService._group_name(role)
-            group = Group.objects.filter(name__in=[role, group_name]).first()
+            group = find_group_ci(role)
             if group:
                 user.groups.add(group)
             AccountsService.set_role(user, role, assigned_by=assigned_by)
         else:
-            default_group = Group.objects.filter(name__in=["CUSTOMER", "Customer"]).first()
+            default_group = find_group_ci(ROLE_CUSTOMER)
             if default_group:
                 user.groups.add(default_group)
 
@@ -495,8 +503,7 @@ class UserSerializer(serializers.ModelSerializer):
         if groups is not None:
             instance.groups.set(groups)
         elif role:
-            group_name = AccountsService._group_name(role)
-            group = Group.objects.filter(name__in=[role, group_name]).first()
+            group = find_group_ci(role)
             if group:
                 instance.groups.set([group])
             AccountsService.set_role(instance, role, assigned_by=assigned_by)
@@ -508,13 +515,13 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class OpsManagerSerializer(UserSerializer):
-    """CRUD fields for a tenant Ops Manager account; its role cannot be changed."""
+    """CRUD fields for a tenant Ops Admin account; its role cannot be changed."""
     employee_profile = EmployeeProfileSerializer(required=False)
-    role = serializers.ChoiceField(
+    role = NormalizedRoleChoiceField(
         source="primary_role",
-        choices=(("OPS_MANAGER", "Ops Manager"),),
+        choices=((ROLE_OPS_ADMIN, ROLE_OPS_ADMIN),),
         required=False,
-        default="OPS_MANAGER",
+        default=ROLE_OPS_ADMIN,
     )
 
     class Meta(UserSerializer.Meta):
@@ -583,7 +590,7 @@ class GroupSerializer(serializers.ModelSerializer):
         return group.user_set.count()
 
     def validate_name(self, value):
-        value = value.strip()
+        value = normalize_role_name(value)
         if not value:
             raise serializers.ValidationError("Group name cannot be blank.")
         qs = Group.objects.filter(name__iexact=value)

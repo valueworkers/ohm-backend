@@ -200,8 +200,10 @@ class OwnerViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "put", "delete", "head", "options"]
 
     def owners_qs(self):
+        from apps.accounts.constants import ROLE_TENANT_ADMIN
+
         return User.objects.filter(
-            groups__name__in=["TENANT_ADMIN", "Tenant Admin"]
+            groups__name__iexact=ROLE_TENANT_ADMIN
         ).distinct()
 
     def get_queryset(self):

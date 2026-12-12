@@ -123,8 +123,8 @@ OHM exposes a unified API host (e.g. `api.ohm.com` in production or `api.ohm.loc
 | **Super Admin** | `public` | Email/Phone + Password or OTP (`/api/auth/login/` without `X-Tenant`) | Full platform authority, manages roles and permissions across schemas, reviews onboarding requests, manages tenant lifecycles, provisions workspaces, manages subscription plans and features. |
 | **Platform Staff / Root User** | `public` | Email/Phone + Password or OTP | Operational staff managing roles and permissions, reviewing submissions, managing onboarding applications, and viewing platform tenants. Has default permissions across `tenants`, `platform`, and `accounts`. |
 | **Tenant Admin (Owner/Co-owner)** | Tenant schema (`public` mirror) | Email/Phone + Password or OTP (`/api/auth/login/` with `X-Tenant`) | Workspace administration: manages workspace users, invites co-owners, configures custom roles, manages role assignments, manages the organization profile for the selected workspace. |
-| **Operational Staff / Sub-roles** | Tenant schema | Email/Phone + Password or OTP (`/api/auth/login/` with `X-Tenant`) | Healthcare workspace staff assigned to specific operational roles (`OPS_MANAGER`, `VENUE_ADMIN`, `SERVICE_ADMIN`, `RESOURCE_ADMIN`, `STAFF`) with granular or object-scoped access. |
-| **Customer / User** | Tenant schema | Email/Phone + Password or OTP (`/api/auth/login/` with `X-Tenant`) | Healthcare consumer / patient. Self-registers via `POST /api/auth/registrations/`. Has permissions on booking, wallet, and profile. |
+| **Operational Staff / Sub-roles** | Tenant schema | Email/Phone + Password or OTP (`/api/auth/login/` with `X-Tenant`) | Healthcare workspace staff assigned to specific operational roles (`Ops Admin`, `Venue Admin`, `Service Admin`, `Resource Admin`, `Staff`) with granular or object-scoped access. |
+| **Customer** | Tenant schema | Email/Phone + Password or OTP (`/api/auth/login/` with `X-Tenant`) | Healthcare consumer / patient. Self-registers via `POST /api/auth/registrations/`. Has permissions on booking, wallet, and profile. |
 
 ---
 
@@ -137,16 +137,16 @@ OHM uses Django's native Permissions and Permission Groups as roles:
 ### Predefined Roles & Permission Matrix
 Roles automatically receive mapped permissions across modules via `GROUP_RULES`:
 
-| Role Code | Display Name | Rank | Assigned Application Scopes & Actions |
+| Role / Group Name | Display Name | Rank | Assigned Application Scopes & Actions |
 | :--- | :--- | :---: | :--- |
-| `SUPER_ADMIN` | Super Admin | 100 | **All system permissions** across public schema. |
-| `TENANT_ADMIN` | Tenant Admin | 100 | **All actions** across tenant modules: `accounts`, `venue_manager`, `booking`, `payroll`, `notification`, `analysis`, `wallet`, `faq`. |
-| `OPS_MANAGER` | Ops Manager | 80 | `view`, `change`, `add` across all operational tenant modules. |
-| `VENUE_ADMIN` | Venue Admin | 70 | `view`, `change`, `add` across `venue_manager`, `booking`, `payroll`, `notification`. |
-| `SERVICE_ADMIN` | Service Admin | 70 | `view`, `change`, `add` across `venue_manager`, `booking`, `payroll`, `notification`. |
-| `RESOURCE_ADMIN` | Resource Admin | 70 | `view`, `change`, `add` across `venue_manager`, `booking`, `payroll`, `notification`. |
-| `STAFF` | Staff Member | 50 | `view` across `venue_manager`, `booking`, `payroll`, `notification`. |
-| `CUSTOMER` | Customer / User | 10 | `view`, `add` on `booking`, `wallet`, `accounts`. |
+| `Super Admin` | Super Admin | 100 | **All system permissions** across public schema; product modules in tenant schemas. |
+| `Tenant Admin` | Tenant Admin | 100 | **All actions** across tenant modules: `accounts`, `catalog`, `billing`, `payroll`, `notifications`, `analytics`, `wallet`, `content`. |
+| `Ops Admin` | Ops Admin | 80 | `view`, `change`, `add`, `delete` across `accounts` and `billing` in tenant schemas (and non-system apps in `public`). |
+| `Venue Admin` | Venue Admin | 70 | Catalog `view` + full `venue` and `photos` permissions. |
+| `Service Admin` | Service Admin | 70 | Catalog `view` + full `service` and `photos` permissions. |
+| `Resource Admin` | Resource Admin | 70 | Catalog `view` + full `resource` and `photos` permissions. |
+| `Staff` | Staff | 50 | `view` / self-service attendance and documents. |
+| `Customer` | Customer | 10 | `view`, `add` on `billing`, `accounts` profile/documents. |
 
 ### Automated Lifecycle Signals
 - **`post_schema_sync`**: Sets up each tenant schema's roles and permission groups using the same canonical definitions as `bootstrap_platform`.
@@ -178,7 +178,7 @@ python manage.py bootstrap_platform --groups-only --schema <tenant_schema>
 ```
 
 ### 2. `create_default_groups` / `assign_tenant_roles`
-Synchronizes `auth.Permission` to `accounts.Permission`, creates default Django `Group`s and `Role`s, assigns rule-based permissions, and automatically mirrors all tenant owners (and co-owners) into their respective tenant schemas with `TENANT_ADMIN` role assignments, groups, and permissions. It also ensures platform superusers and staff users have proper permissions.
+Synchronizes `auth.Permission` to `accounts.Permission`, creates default Django `Group`s, assigns rule-based permissions, and automatically mirrors all tenant owners (and co-owners) into their respective tenant schemas with `Tenant Admin` group assignments and permissions. It also ensures platform superusers and staff users have proper permissions.
 ```bash
 # Seed public schema and all tenant schemas (including existing owners and users):
 python manage.py create_default_groups
@@ -224,7 +224,7 @@ All endpoints are hosted on the unified API host (`api.ohm.com`).
 - `GET /api/platform/onboarding/check-slug/?slug=<slug>` — Live subdomain availability check.
 
 ### 2. Unified Authentication
-- `POST /api/auth/login/` — Unified login using email or phone with password or OTP. Omit `X-Tenant` for platform staff; provide `X-Tenant: <slug>` for tenant users. Super Users can log in directly with `X-Tenant: <slug>` using their credentials to access any workspace with full administrative privileges. Returns `tokens`, `user`, and `schema_name`.
+- `POST /api/auth/login/` — Unified login using email or phone with password or OTP. Omit `X-Tenant` for platform staff; provide `X-Tenant: <slug>` for tenant users. Super Admins can log in directly with `X-Tenant: <slug>` using their credentials to access any workspace with full administrative privileges. Returns `tokens`, `user`, and `schema_name`.
 - `POST /api/auth/otp/` — Request a 6-digit OTP for login or password reset (`username`, `purpose`).
 - `POST /api/auth/password-reset/` — Reset password using OTP (`username`, `otp`, `new_password`).
 - `POST /api/auth/access-tokens/` — Exchange the current session refresh token for a new access token (15-minute access-token lifetime).
@@ -233,7 +233,7 @@ All endpoints are hosted on the unified API host (`api.ohm.com`).
 - `POST /api/settings/security/sessions/revoke-all/` — Revoke other sessions after password or OTP confirmation.
 
 ### 3. Tenant Customer Registration
-- `POST /api/auth/registrations/` — Self-registration for healthcare consumers (requires `X-Tenant`). Automatically assigns `CUSTOMER` role.
+- `POST /api/auth/registrations/` — Self-registration for healthcare consumers (requires `X-Tenant`). Automatically assigns `Customer` role.
 
 ### 4. Tenant Workspace User Management
 *Requires `IsTenantAdmin` and `X-Tenant` header.*
@@ -282,7 +282,7 @@ All endpoints are hosted on the unified API host (`api.ohm.com`).
 ### 9. Tenant Owner Management
 *Requires `X-Tenant` header.*
 - `GET /api/owner/` — List workspace co-owners.
-- `POST /api/owner/` — Add a co-owner (seeded with `TENANT_ADMIN` role).
+- `POST /api/owner/` — Add a co-owner (seeded with `Tenant Admin` role).
 - `GET /api/owner/me/` — Retrieve authenticated user's owner profile.
 - `PATCH /api/owner/me/` — Update authenticated user's owner profile. Changes to name, phone, active status, or password are synchronized with the public-schema owner account and the user's other tenant-owner mirrors.
 - `GET/PUT/PATCH /api/owner/{id}/` — Inspect or update owner account.
@@ -293,7 +293,7 @@ All endpoints are hosted on the unified API host (`api.ohm.com`).
 - `GET /api/groups/` — List permission groups with assigned permissions, details, and user count.
 - `POST /api/groups/` — Create permission group (role) with permissions list (`name`, `permissions`).
 - `GET/PUT/PATCH /api/groups/{id}/` — Retrieve or update permission group.
-- `DELETE /api/groups/{id}/` — Delete permission group (built-in groups `Super User`, `Tenant Admin` protected).
+- `DELETE /api/groups/{id}/` — Delete permission group (built-in groups `Super Admin`, `Tenant Admin` protected).
 - `GET /api/groups/{id}/users/` — List users belonging to permission group.
 - `POST /api/groups/{id}/users/` — Add user(s) to group (`{"user_ids": [1, 2]}`).
 - `DELETE /api/groups/{id}/users/` — Remove user from group (`{"user_id": 1}`).

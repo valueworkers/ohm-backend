@@ -17,6 +17,7 @@ from django.utils import timezone
 from django_tenants.signals import post_schema_sync
 from django_tenants.utils import get_public_schema_name, schema_context
 
+from apps.accounts.constants import ROLE_OPS_ADMIN, ROLE_TENANT_ADMIN
 from apps.accounts.models import User, UserSession
 from apps.accounts.services import AccountsService
 from apps.platform.models import PlatformAdmin, Tenant
@@ -89,7 +90,7 @@ def seed_tenant_admin(sender, provisioning, tenant, **kwargs):
         ops_user = _get_or_create_public_user(ops_email)
         with schema_context(tenant.schema_name):
             tenant_ops_user = AccountsService.ensure_tenant_admin(ops_user, as_superuser=False)
-            AccountsService.set_role(tenant_ops_user, "OPS_MANAGER")
+            AccountsService.set_role(tenant_ops_user, ROLE_OPS_ADMIN)
 
 
 @receiver(m2m_changed, sender=Tenant.owners.through)
@@ -126,7 +127,7 @@ def on_tenant_owners_changed(sender, instance, action, pk_set, **kwargs):
                 mirror = User.objects.filter(email__iexact=public_user.email).first()
                 if not mirror:
                     continue
-                tenant_admin_groups = mirror.groups.filter(name__in=["Tenant Admin", "TENANT_ADMIN"])
+                tenant_admin_groups = mirror.groups.filter(name__iexact=ROLE_TENANT_ADMIN)
                 if tenant_admin_groups.exists():
                     mirror.groups.remove(*tenant_admin_groups)
                 if not mirror.groups.exists() and not mirror.is_superuser:
