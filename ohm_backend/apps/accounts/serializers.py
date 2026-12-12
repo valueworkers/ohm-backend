@@ -521,7 +521,6 @@ class OpsManagerSerializer(UserSerializer):
         source="primary_role",
         choices=((ROLE_OPS_ADMIN, ROLE_OPS_ADMIN),),
         required=False,
-        default=ROLE_OPS_ADMIN,
     )
 
     class Meta(UserSerializer.Meta):
@@ -533,6 +532,7 @@ class OpsManagerSerializer(UserSerializer):
     @transaction.atomic
     def create(self, validated_data):
         profile_data = validated_data.pop("employee_profile", {})
+        validated_data["primary_role"] = ROLE_OPS_ADMIN
         user = super().create(validated_data)
         profile = EmployeeProfile(user=user, **profile_data)
         profile.full_clean()
