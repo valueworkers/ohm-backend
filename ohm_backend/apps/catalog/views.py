@@ -37,6 +37,7 @@ class VenueViewSet(viewsets.ModelViewSet):
         "location__locality",
         "location__city",
         "location__state",
+        "location__location_type",
     ]
     ordering_fields = ["name", "capacity", "created_at"]
     ordering = ["-created_at"]
@@ -64,7 +65,8 @@ class ServiceViewSet(viewsets.ModelViewSet):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filterset_class = ServiceFilter
     search_fields = [
-        "venue__name", "name", "description", "address", "city", "=contact",
+        "venue__name", "venue__location__locality", "venue__location__city",
+        "name", "service_type", "description", "address", "city", "=contact",
         "website", "tags", "quick_info",
     ]
     ordering_fields = ["name", "created_at"]
@@ -72,7 +74,7 @@ class ServiceViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Service.objects.select_related("owner").prefetch_related(
-            "manager", "staff", "venue", "photos"
+            "manager", "staff", "venue__location", "photos"
         ).filter(is_deleted=False)
 
     def perform_create(self, serializer):
@@ -113,7 +115,7 @@ class PublicServiceViewSet(ServiceViewSet):
 
     def get_queryset(self):
         return Service.objects.select_related("owner").prefetch_related(
-            "manager", "staff", "venue", "photos"
+            "manager", "staff", "venue__location", "photos"
         ).filter(is_deleted=False, is_active=True)
 
     @action(detail=False, methods=["get"], url_path="service_dropdown")

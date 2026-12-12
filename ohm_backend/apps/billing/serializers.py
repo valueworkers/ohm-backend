@@ -12,6 +12,11 @@ from rest_framework import serializers
 from apps.catalog.models import Service, Venue
 
 from .constants import BookingType, MANUAL_STATUS_TRANSITIONS, PAYMENT_METHOD_NORMALIZE, QuoteLineKind, Uom
+from .utils import (
+    resolve_invoice_address,
+    resolve_invoice_location_info,
+    resolve_order_location_info,
+)
 from .models import (
     ContactBooking,
     Invoice,
@@ -84,6 +89,10 @@ class PatientDocumentSerializer(serializers.ModelSerializer):
 
 class PatientSerializer(serializers.ModelSerializer):
     full_name = serializers.SerializerMethodField()
+    location_type = serializers.SerializerMethodField()
+    onboading_date = serializers.SerializerMethodField()
+    booking_locality = serializers.SerializerMethodField()
+    emr_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Patient
@@ -92,6 +101,20 @@ class PatientSerializer(serializers.ModelSerializer):
 
     def get_full_name(self, obj):
         return obj.get_full_name()
+
+    def get_location_type(self, obj):
+        return getattr(obj, "location_type", None)
+
+    def get_onboading_date(self, obj):
+        return getattr(obj, "onboading_date", obj.registration_date)
+
+    def get_booking_locality(self, obj):
+        return getattr(obj, "booking_locality", None)
+
+    def get_emr_count(self, obj):
+        if hasattr(obj, "emr_count"):
+            return obj.emr_count
+        return obj.documents.count() if obj.pk else 0
 
 
 class ContactBookingSerializer(serializers.ModelSerializer):
@@ -130,11 +153,24 @@ class TernaryOrderSerializer(serializers.ModelSerializer):
     venue_name = serializers.CharField(source="venue.name", read_only=True, allow_null=True)
     service_name = serializers.CharField(source="service.name", read_only=True, allow_null=True)
     package_name = serializers.CharField(source="package.name", read_only=True, allow_null=True)
+    locality = serializers.SerializerMethodField()
+    location = serializers.SerializerMethodField()
 
     class Meta:
         model = TernaryOrder
         fields = "__all__"
         read_only_fields = ("order_id", "subtotal", "booking_type", "booking_entity", "status")
+
+    def _location_info(self, obj):
+        if not hasattr(obj, "_cached_location_info"):
+            obj._cached_location_info = resolve_order_location_info(obj)
+        return obj._cached_location_info
+
+    def get_locality(self, obj):
+        return self._location_info(obj)["locality"]
+
+    def get_location(self, obj):
+        return self._location_info(obj)["location"]
 
 
 class TernaryOrderCreateSerializer(serializers.ModelSerializer):
@@ -179,11 +215,28 @@ class SecondaryOrderSerializer(serializers.ModelSerializer):
     service_name = serializers.CharField(source="service.name", read_only=True, allow_null=True)
     package_name = serializers.CharField(source="package.name", read_only=True, allow_null=True)
     venue_name = serializers.CharField(source="venue.name", read_only=True, allow_null=True)
+    locality = serializers.SerializerMethodField()
+    location = serializers.SerializerMethodField()
 
     class Meta:
         model = SecondaryOrder
         fields = "__all__"
         read_only_fields = ("order_id", "subtotal", "is_registration_fee")
+
+    def _location_info(self, obj):
+        if not hasattr(obj, "_cached_location_info"):
+            primary = getattr(obj, "primary_order", None)
+            obj._cached_location_info = resolve_order_location_info(
+                obj,
+                fallback_type=getattr(primary, "booking_type", None),
+            )
+        return obj._cached_location_info
+
+    def get_locality(self, obj):
+        return self._location_info(obj)["locality"]
+
+    def get_location(self, obj):
+        return self._location_info(obj)["location"]
 
     def validate(self, attrs):
         instance = self.instance
@@ -253,6 +306,8 @@ class PrimaryOrderSerializer(serializers.ModelSerializer):
     package = serializers.SerializerMethodField()
     package_name = serializers.SerializerMethodField()
     client_address = serializers.SerializerMethodField()
+    locality = serializers.SerializerMethodField()
+    location = serializers.SerializerMethodField()
     secondary_orders_count = serializers.SerializerMethodField()
 
     def _representative_secondary(self, obj):
@@ -262,6 +317,15 @@ class PrimaryOrderSerializer(serializers.ModelSerializer):
                 None,
             )
         return obj._serializer_representative_secondary
+
+    def _location_info(self, obj):
+        if not hasattr(obj, "_cached_location_info"):
+            secondary = self._representative_secondary(obj)
+            obj._cached_location_info = resolve_order_location_info(
+                secondary,
+                fallback_type=obj.booking_type,
+            )
+        return obj._cached_location_info
 
     def get_venue(self, obj):
         secondary = self._representative_secondary(obj)
@@ -291,24 +355,32 @@ class PrimaryOrderSerializer(serializers.ModelSerializer):
         secondary = self._representative_secondary(obj)
         return secondary.client_address if secondary else None
 
+    def get_locality(self, obj):
+        return self._location_info(obj)["locality"]
+
+    def get_location(self, obj):
+        return self._location_info(obj)["location"]
+
     def get_secondary_orders_count(self, obj):
         return obj.secondary_orders.count()
 
     class Meta:
         model = PrimaryOrder
         fields = (
-            "id", "order_id", "booking_entity", "booking_type", "status",
-            "patient", "user", "user_email", "venue", "venue_name",
+            "id", "order_id", "booking_entity", "booking_type",
+            "status", "patient", "user", "user_email", "venue", "venue_name",
             "service", "service_name", "package", "package_name",
-            "client_address", "total_bill", "start_datetime", "end_datetime",
+            "client_address", "locality", "location",
+            "total_bill", "start_datetime", "end_datetime",
             "raw_dates", "auto_continue", "discount_amount", "premium_amount",
             "secondary_orders_count", "created_at", "updated_at",
         )
         read_only_fields = (
             "id", "order_id", "total_bill", "booking_entity", "booking_type",
-            "created_at", "updated_at", "patient", "user", "user_email",
-            "venue", "venue_name", "service", "service_name", "package",
-            "package_name", "client_address", "secondary_orders_count",
+            "created_at", "updated_at", "patient", "user",
+            "user_email", "venue", "venue_name", "service", "service_name",
+            "package", "package_name", "client_address",
+            "locality", "location", "secondary_orders_count",
         )
 
 
@@ -390,6 +462,9 @@ class TernaryOrderDetailSerializer(serializers.Serializer):
     service_name = serializers.CharField()
     package_name = serializers.CharField()
     venue_name = serializers.CharField(allow_null=True)
+    booking_type = serializers.CharField(required=False, allow_null=True)
+    locality = serializers.CharField(required=False, allow_null=True)
+    location = serializers.CharField(required=False, allow_null=True)
 
 
 class BookingDetailSerializer(serializers.Serializer):
@@ -402,6 +477,8 @@ class BookingDetailSerializer(serializers.Serializer):
     package_name = serializers.CharField(allow_null=True)
     primary_order_id = serializers.CharField(allow_null=True)
     booking_type = serializers.CharField()
+    locality = serializers.CharField(required=False, allow_null=True)
+    location = serializers.CharField(required=False, allow_null=True)
     ternary_orders = TernaryOrderDetailSerializer(many=True)
 
 
@@ -613,10 +690,28 @@ class PaymentSerializer(serializers.ModelSerializer):
             max_digits=10,
             decimal_places=2
         )
+    booking_type = serializers.SerializerMethodField()
+    locality = serializers.SerializerMethodField()
+    location = serializers.SerializerMethodField()
+
     class Meta:
         model = Payment
         fields = '__all__'
         read_only_fields = ['id', 'reference','created_at','updated_at',]
+
+    def _location_info(self, obj):
+        if not hasattr(obj, "_cached_location_info"):
+            obj._cached_location_info = resolve_invoice_location_info(obj.invoice)
+        return obj._cached_location_info
+
+    def get_booking_type(self, obj):
+        return self._location_info(obj)["booking_type"]
+
+    def get_locality(self, obj):
+        return self._location_info(obj)["locality"]
+
+    def get_location(self, obj):
+        return self._location_info(obj)["location"]
 
     def get_is_mapped(self, obj):
         return True if obj.patient and obj.invoice else False
@@ -651,6 +746,9 @@ class InvoiceSerializer(serializers.ModelSerializer):
     payments = PaymentSerializer(many=True, read_only=True)
     booking = serializers.SerializerMethodField(read_only=True)
     items = InvoiceItemSerializer(many=True, required=False)
+    booking_type = serializers.SerializerMethodField()
+    locality = serializers.SerializerMethodField()
+    location = serializers.SerializerMethodField()
 
     class Meta:
         model = Invoice
@@ -679,6 +777,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
             'due_days', 'currency', 'taxable_amount',
             'cgst_amount', 'sgst_amount', 'igst_amount', 'round_off',
             'amount_received', 'terms', 'notes', 'pdf', 'sent_at', 'items',
+            'booking_type', 'locality', 'location',
             'booking',
             'payments',
         ]
@@ -714,64 +813,63 @@ class InvoiceSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Tax amount cannot be negative.")
         return value
     
+    def _location_info(self, obj):
+        if not hasattr(obj, "_cached_location_info"):
+            obj._cached_location_info = resolve_invoice_location_info(obj)
+        return obj._cached_location_info
+
+    def get_booking_type(self, obj):
+        return self._location_info(obj)["booking_type"]
+
+    def get_locality(self, obj):
+        return self._location_info(obj)["locality"]
+
+    def get_location(self, obj):
+        return self._location_info(obj)["location"]
+
     def get_booking(self, obj):
-        """Extract booking details from secondary or ternary order"""
-
-        def _resolve_location(entity, venue):
-            """
-            entity: object exposing `booking_type` and `client_address`
-            venue:  the Venue instance (or None) associated with that entity
-            """
-            booking_type = entity.booking_type
-    
-            if booking_type == BookingType.CLIENT_SIDE:
-                return entity.client_address
-    
-            if booking_type == BookingType.IN_HOUSE:
-                return venue.name if venue else None
-    
-            # OPD — prefer client_address, fall back to venue
-            return entity.client_address or (venue.name if venue else None)
-
+        """Extract booking details from secondary or ternary order."""
         secondary = obj.secondary_order
         ternary = obj.ternary_order
 
         if not secondary and not ternary:
             return None
 
-        # Case 1: Secondary Order
         if secondary:
-            booking_obj = secondary.primary_order
-
+            venue = secondary.venue or obj.venue
+            loc_info = resolve_order_location_info(
+                secondary,
+                fallback_venue=obj.venue,
+                fallback_type=secondary.primary_order.booking_type if secondary.primary_order else None,
+            )
             return {
                 "order_id": secondary.order_id,
-                "venue": secondary.venue.name if secondary.venue else None,
-                "locality": secondary.venue.location.locality if secondary.venue and secondary.venue.location else None,
-                "location": secondary.venue.location.full_address() if secondary.venue and secondary.venue.location else None,
+                "venue": venue.name if venue else None,
+                "locality": loc_info["locality"],
+                "location": loc_info["location"],
                 "service": secondary.booking_service,
                 "package": secondary.booking_package,
-                "location_type": secondary.booking_type,
-                "address": _resolve_location(secondary, secondary.venue),
+                "booking_type": loc_info["booking_type"],
+                "address": resolve_invoice_address(secondary, venue),
             }
 
-        # Case 2: Ternary Order
-        if ternary:
-            secondary = ternary.secondary_order
-            booking_obj = secondary.primary_order if secondary else None
+        secondary = ternary.secondary_order
+        booking_obj = secondary.primary_order if secondary else None
+        if not booking_obj:
+            return None
 
-            if not booking_obj:
-                return None
-
-            return {
-                "order_id": ternary.order_id,
-                "venue": ternary.venue.name if ternary.venue else None,
-                "locality": ternary.venue.location.locality if ternary.venue and ternary.venue.location else None,
-                "location": ternary.venue.location.full_address() if ternary.venue and ternary.venue.location else None,
-                "service": ternary.booking_service,
-                "package": ternary.booking_package,
-                "location_type": ternary.booking_type,
-                "address": _resolve_location(ternary, ternary.venue),
-            }
+        venue = ternary.venue or obj.venue
+        loc_info = resolve_order_location_info(ternary, fallback_venue=obj.venue)
+        return {
+            "order_id": ternary.order_id,
+            "venue": venue.name if venue else None,
+            "locality": loc_info["locality"],
+            "location": loc_info["location"],
+            "service": ternary.booking_service,
+            "package": ternary.booking_package,
+            "booking_type": loc_info["booking_type"],
+            "address": resolve_invoice_address(ternary, venue),
+        }
     
 class InvoiceSummarySerializer(serializers.Serializer):
     """Serializer for invoice summary / statistics"""

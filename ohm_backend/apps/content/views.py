@@ -1,11 +1,26 @@
 from rest_framework import filters, viewsets
 from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.permissions import SAFE_METHODS, AllowAny
+
+from apps.accounts.permissions import IsTenantSchema
 
 from .models import Contact, FAQTopic, Video
 from .serializers import ContactSerializer, FAQTopicSerializer, VideoSerializer
 
 
-class ContactViewSet(viewsets.ModelViewSet):
+class PublicReadModelViewSet(viewsets.ModelViewSet):
+    """Allow unauthenticated safe reads in a tenant; enforce model permissions on writes."""
+
+    def get_permissions(self):
+        request = getattr(self, "request", None)
+        if self.action in ("list", "retrieve") or (
+            request is not None and request.method in SAFE_METHODS
+        ):
+            return [AllowAny(), IsTenantSchema()]
+        return [*super().get_permissions(), IsTenantSchema()]
+
+
+class ContactViewSet(PublicReadModelViewSet):
     queryset = Contact.objects.all().order_by("-created_at")
     serializer_class = ContactSerializer
 
@@ -14,7 +29,7 @@ class ContactViewSet(viewsets.ModelViewSet):
     ordering_fields = ["created_at", "display_name"]
 
 
-class FAQViewSet(viewsets.ModelViewSet):
+class FAQViewSet(PublicReadModelViewSet):
     queryset = FAQTopic.objects.prefetch_related("qanda").all()
     serializer_class = FAQTopicSerializer
     search_fields = ["topic", "qanda__question", "qanda__answer"]
@@ -22,7 +37,7 @@ class FAQViewSet(viewsets.ModelViewSet):
     ordering = ["-created_at"]
 
 
-class VideoViewSet(viewsets.ModelViewSet):
+class VideoViewSet(PublicReadModelViewSet):
     queryset = Video.objects.all()
     serializer_class = VideoSerializer
     parser_classes = [MultiPartParser, FormParser]

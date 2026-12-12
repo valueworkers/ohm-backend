@@ -5,7 +5,9 @@ import django_filters
 from django.db.models import Q
 
 from apps.billing.constants import InvoiceStatus
+from apps.billing.filters import _LocationFilterMixin
 from apps.billing.models import Invoice
+from apps.billing.utils import INVOICE_LOCATION_PATHS
 
 ALLOWED_EMPLOYEE_SORT_FIELDS = {
     "emp_id": "employee_profile__employee_id",
@@ -162,7 +164,9 @@ def build_sort(params: dict) -> tuple[list[str], list[str]]:
     return order_by, errors
 
 
-class TotalInvoiceFilter(django_filters.FilterSet):
+class TotalInvoiceFilter(_LocationFilterMixin, django_filters.FilterSet):
+    location_paths = INVOICE_LOCATION_PATHS
+
     status = django_filters.MultipleChoiceFilter(choices=InvoiceStatus.choices)
     invoice_type = django_filters.CharFilter(method="filter_invoice_type")
 
@@ -187,6 +191,20 @@ class TotalInvoiceFilter(django_filters.FilterSet):
 
     secondary_order = django_filters.NumberFilter(field_name="secondary_order__id")
     ternary_order = django_filters.NumberFilter(field_name="ternary_order__id")
+    venue = django_filters.NumberFilter(field_name="venue__id")
+    service = django_filters.NumberFilter(field_name="service__id")
+    secondary_order__primary_order__booking_type = django_filters.CharFilter(
+        field_name="secondary_order__primary_order__booking_type", lookup_expr="exact"
+    )
+    secondary_order__booking_type = django_filters.CharFilter(
+        field_name="secondary_order__booking_type", lookup_expr="exact"
+    )
+    ternary_order__booking_type = django_filters.CharFilter(
+        field_name="ternary_order__booking_type", lookup_expr="exact"
+    )
+    booking_type = django_filters.CharFilter(method="filter_booking_type")
+    locality = django_filters.CharFilter(method="filter_locality")
+    location = django_filters.NumberFilter(method="filter_location")
 
     class Meta:
         model = Invoice

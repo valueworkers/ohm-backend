@@ -484,3 +484,237 @@ class CustomerOwnRecordIsolationTests(TenantTestCase):
             "/api/notifications/",
         ):
             self.assertEqual(self.client.get(url, **self.headers).status_code, 403, url)
+
+
+class LocationIncorporationTests(TenantTestCase):
+    """Verify location_type, locality, and location across booking, invoices, and payments."""
+
+    @classmethod
+    def setup_tenant(cls, tenant):
+        tenant.name = "Location Billing Clinic"
+        tenant.status = "active"
+
+    def setUp(self):
+        super().setUp()
+        self.client = APIClient()
+        self.headers = {"HTTP_X_TENANT": self.tenant.schema_name}
+        self.admin = User.objects.create_superuser(
+            email="loc-admin@example.com",
+            password="Password123!",
+        )
+        self.client.force_authenticate(user=self.admin)
+
+        from apps.billing.models import Location, TernaryOrder
+        from apps.catalog.models import Service
+
+        self.loc_indira = Location.objects.create(
+            user=self.admin,
+            location_type=BookingType.IN_HOUSE,
+            building_name="Sunrise Tower",
+            address_line1="100 Feet Road",
+            locality="Indiranagar",
+            city="Bengaluru",
+            state="Karnataka",
+            postal_code="560038",
+        )
+        self.loc_kora = Location.objects.create(
+            user=self.admin,
+            location_type=BookingType.OPD,
+            building_name="Oak Clinic",
+            address_line1="80 Feet Road",
+            locality="Koramangala",
+            city="Bengaluru",
+            state="Karnataka",
+            postal_code="560034",
+        )
+        self.venue_indira = Venue.objects.create(
+            owner=self.admin,
+            name="Sunrise Center",
+            location=self.loc_indira,
+        )
+        self.venue_kora = Venue.objects.create(
+            owner=self.admin,
+            name="Oak Center",
+            location=self.loc_kora,
+        )
+        self.service = Service.objects.create(
+            owner=self.admin,
+            name="Physiotherapy",
+            service_type=BookingType.OPD,
+            city="Bengaluru",
+        )
+        self.service.venue.add(self.venue_kora)
+
+        self.package_inhouse = Package.objects.create(
+            owner=self.admin,
+            name="In-House Monthly",
+            price=Decimal("10000.00"),
+            package_type=BookingType.IN_HOUSE,
+            period=PeriodChoices.MONTHLY,
+        )
+        self.package_opd = Package.objects.create(
+            owner=self.admin,
+            name="OPD Daily",
+            price=Decimal("500.00"),
+            package_type=BookingType.OPD,
+            period=PeriodChoices.DAILY,
+        )
+        self.patient = Patient.objects.create(
+            registered_by=self.admin,
+            first_name="Rohan",
+            last_name="Sharma",
+            phone="9888888888",
+            address="Bengaluru",
+            emergency_contact="Meera",
+            emergency_phone="9777777777",
+            gender="male",
+        )
+
+        now = timezone.now()
+        self.primary = PrimaryOrder.objects.create(
+            user=self.admin,
+            patient=self.patient,
+            booking_entity=BookingEntity.VENUE,
+            booking_type=BookingType.IN_HOUSE,
+            start_datetime=now + timedelta(days=1),
+            end_datetime=now + timedelta(days=31),
+        )
+        self.secondary = SecondaryOrder.objects.create(
+            primary_order=self.primary,
+            package=self.package_inhouse,
+            venue=self.venue_indira,
+            booking_entity=BookingEntity.VENUE,
+            booking_type=BookingType.IN_HOUSE,
+            start_datetime=now + timedelta(days=1),
+            end_datetime=now + timedelta(days=31),
+            status=BookingStatus.BOOKED,
+        )
+        self.ternary = TernaryOrder.objects.create(
+            secondary_order=self.secondary,
+            package=self.package_opd,
+            service=self.service,
+            venue=self.venue_kora,
+            booking_entity=BookingEntity.SERVICE,
+            booking_type=BookingType.OPD,
+            start_datetime=now + timedelta(days=2),
+            end_datetime=now + timedelta(days=3),
+            status=BookingStatus.BOOKED,
+        )
+        self.invoice_sec = Invoice.objects.create(
+            user=self.admin,
+            patient=self.patient,
+            secondary_order=self.secondary,
+            subtotal=Decimal("10000.00"),
+            total_amount=Decimal("10000.00"),
+            remaining_amount=Decimal("10000.00"),
+            status=InvoiceStatus.ISSUED,
+        )
+        self.invoice_tern = Invoice.objects.get(ternary_order=self.ternary)
+        self.payment_sec = Payment.objects.create(
+            invoice=self.invoice_sec,
+            patient=self.patient,
+            amount=Decimal("5000.00"),
+            method=PaymentMethod.UPI,
+            recorded_by=self.admin,
+        )
+        self.payment_tern = Payment.objects.create(
+            invoice=self.invoice_tern,
+            patient=self.patient,
+            amount=Decimal("500.00"),
+            method=PaymentMethod.CASH,
+            recorded_by=self.admin,
+        )
+
+    def _results(self, response):
+        data = response.data
+        return data["results"] if isinstance(data, dict) and "results" in data else data
+
+    def test_patients_and_bookings_expose_and_filter_location_fields(self):
+        # Patient list + create (unannotated instance) + filters
+        pat_res = self.client.get("/api/billing/patients/?location_type=IN_HOUSE&booking_locality=Indiranagar", **self.headers)
+        self.assertEqual(pat_res.status_code, 200, pat_res.data)
+        rows = self._results(pat_res)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["location_type"], BookingType.IN_HOUSE)
+        self.assertEqual(rows[0]["booking_locality"], "Indiranagar")
+        self.assertIn("emr_count", rows[0])
+        self.assertIn("onboading_date", rows[0])
+
+        create_pat = self.client.post(
+            "/api/billing/patients/",
+            {
+                "first_name": "Anita",
+                "last_name": "Verma",
+                "phone": "9666666666",
+                "address": "HSR Layout",
+                "emergency_contact": "Raj",
+                "emergency_phone": "9555555555",
+                "gender": "female",
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(create_pat.status_code, 201, create_pat.data)
+        self.assertIsNone(create_pat.data["location_type"])
+
+        # Primary bookings
+        booking_res = self.client.get("/api/billing/bookings/?locality=Indiranagar&booking_type=IN_HOUSE", **self.headers)
+        self.assertEqual(booking_res.status_code, 200, booking_res.data)
+        b_rows = self._results(booking_res)
+        self.assertEqual(len(b_rows), 1)
+        self.assertEqual(b_rows[0]["booking_type"], BookingType.IN_HOUSE)
+        self.assertEqual(b_rows[0]["locality"], "Indiranagar")
+        self.assertEqual(b_rows[0]["location"], self.loc_indira.full_address())
+
+        # Secondary bookings + search by locality (previously broken)
+        sec_res = self.client.get("/api/billing/secondary-bookings/?search=Indiranagar", **self.headers)
+        self.assertEqual(sec_res.status_code, 200, sec_res.data)
+        sec_rows = self._results(sec_res)
+        self.assertEqual(len(sec_rows), 1)
+        self.assertEqual(sec_rows[0]["locality"], "Indiranagar")
+        self.assertEqual(sec_rows[0]["booking_type"], BookingType.IN_HOUSE)
+        self.assertEqual(sec_rows[0]["location"], self.loc_indira.full_address())
+        self.assertEqual(sec_rows[0]["ternary_orders"][0]["locality"], "Koramangala")
+        self.assertEqual(sec_rows[0]["ternary_orders"][0]["booking_type"], BookingType.OPD)
+
+        # Availability endpoint
+        start_dt = self.secondary.start_datetime
+        avail_res = self.client.get(
+            f"/api/billing/availability/?patient_id={self.patient.pk}&month={start_dt.month}&year={start_dt.year}",
+            **self.headers,
+        )
+        self.assertEqual(avail_res.status_code, 200, avail_res.data)
+        occupied = [d for d in avail_res.data["calendar"] if not d["is_available"]]
+        self.assertTrue(occupied)
+        self.assertEqual(occupied[0]["bookings"][0]["locality"], "Indiranagar")
+
+    def test_invoices_and_payments_expose_and_filter_location_fields(self):
+        # Invoice detail + recalculate + filters
+        inv_detail = self.client.get(f"/api/billing/invoices/{self.invoice_sec.pk}/", **self.headers)
+        self.assertEqual(inv_detail.status_code, 200, inv_detail.data)
+        self.assertEqual(inv_detail.data["booking_type"], BookingType.IN_HOUSE)
+        self.assertEqual(inv_detail.data["locality"], "Indiranagar")
+        self.assertEqual(inv_detail.data["location"], self.loc_indira.full_address())
+        self.assertEqual(inv_detail.data["booking"]["locality"], "Indiranagar")
+        self.assertEqual(inv_detail.data["booking"]["booking_type"], BookingType.IN_HOUSE)
+
+        recalc = self.client.get(f"/api/billing/invoices/{self.invoice_sec.pk}/recalculate/", **self.headers)
+        self.assertEqual(recalc.status_code, 200, recalc.data)
+
+        inv_filter = self.client.get("/api/billing/invoices/?locality=Koramangala&booking_type=OPD", **self.headers)
+        self.assertEqual(inv_filter.status_code, 200, inv_filter.data)
+        inv_ids = [inv["id"] for grp in self._results(inv_filter) for inv in grp["invoices"]]
+        self.assertEqual(inv_ids, [self.invoice_tern.pk])
+
+        # Payment list + filters
+        pay_res = self.client.get("/api/billing/payments/?locality=Indiranagar&booking_type=IN_HOUSE", **self.headers)
+        self.assertEqual(pay_res.status_code, 200, pay_res.data)
+        pay_rows = self._results(pay_res)
+        self.assertEqual([r["id"] for r in pay_rows], [self.payment_sec.pk])
+        self.assertEqual(pay_rows[0]["booking_type"], BookingType.IN_HOUSE)
+        self.assertEqual(pay_rows[0]["locality"], "Indiranagar")
+        self.assertEqual(pay_rows[0]["location"], self.loc_indira.full_address())
+
+        pay_tern_res = self.client.get(f"/api/billing/payments/?location={self.loc_kora.pk}", **self.headers)
+        self.assertEqual(pay_tern_res.status_code, 200, pay_tern_res.data)
+        self.assertEqual([r["id"] for r in self._results(pay_tern_res)], [self.payment_tern.pk])

@@ -871,7 +871,6 @@ class DjangoGroupOnlyModelPermissionsTests(TenantTestCase):
             "/api/auth/groups/",
             "/api/auth/permissions/",
             "/api/catalog/venues/",
-            "/api/content/faq/",
             "/api/billing/patients/",
             "/api/payroll/salary-structures/",
             "/api/payroll/reports/",
@@ -882,18 +881,26 @@ class DjangoGroupOnlyModelPermissionsTests(TenantTestCase):
             res = self.client.get(url, HTTP_X_TENANT=self.tenant.schema_name)
             self.assertEqual(res.status_code, 403, {"url": url, "status": res.status_code, "data": getattr(res, "data", None)})
 
+        res_content_post = self.client.post(
+            "/api/content/faq/",
+            {},
+            format="json",
+            HTTP_X_TENANT=self.tenant.schema_name,
+        )
+        self.assertEqual(res_content_post.status_code, 403)
+
     def test_custom_group_permissions_control_access_across_apps(self):
         user = self._refresh_operator()
         self.client.force_authenticate(user=user)
 
-        # Without permissions, every model endpoint denies access
+        # Without permissions, every protected model endpoint denies access
         for method, url in (
             ("get", "/api/auth/users/"),
             ("get", "/api/auth/groups/"),
             ("post", "/api/auth/employees-bulk-upload/"),
             ("get", "/api/catalog/venues/"),
             ("post", "/api/catalog/assign-users/venue/"),
-            ("get", "/api/content/faq/"),
+            ("post", "/api/content/faq/"),
             ("get", "/api/billing/patients/"),
             ("get", "/api/billing/invoices/"),
             ("get", "/api/billing/payments/"),
@@ -925,7 +932,7 @@ class DjangoGroupOnlyModelPermissionsTests(TenantTestCase):
             "auth.view_group",
             "catalog.view_venue",
             "catalog.add_venue",
-            "content.view_faqtopic",
+            "content.add_faqtopic",
             "billing.view_patient",
             "billing.view_primaryorder",
             "billing.view_payment",
@@ -970,6 +977,15 @@ class DjangoGroupOnlyModelPermissionsTests(TenantTestCase):
             HTTP_X_TENANT=self.tenant.schema_name,
         )
         self.assertEqual(res_assign.status_code, 400)
+
+        # Granted content.add_faqtopic allows POST on /api/content/faq/
+        res_faq_post = self.client.post(
+            "/api/content/faq/",
+            {},
+            format="json",
+            HTTP_X_TENANT=self.tenant.schema_name,
+        )
+        self.assertEqual(res_faq_post.status_code, 400)
 
         # Ungranted service permissions still return 403
         res_assign_service = self.client.post(

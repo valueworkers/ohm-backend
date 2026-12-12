@@ -23,6 +23,14 @@ from apps.billing.models import (
     SecondaryOrder,
     TernaryOrder,
 )
+from apps.billing.utils import (
+    INVOICE_LOCATION_PATHS,
+    PAYMENT_LOCATION_PATHS,
+    PRIMARY_ORDER_LOCATION_PATHS,
+    SECONDARY_ORDER_LOCATION_PATHS,
+    TERNARY_ORDER_LOCATION_PATHS,
+    apply_location_filters,
+)
 from apps.payroll.models import (
     Attendance,
     AttendanceStatus,
@@ -33,6 +41,7 @@ from apps.payroll.models import (
 
 from .filters import (
     ALLOWED_EMPLOYEE_SORT_FIELDS,
+    TotalInvoiceFilter,
     build_employee_filters,
     build_period_filters,
     build_sort,
@@ -46,6 +55,16 @@ from .serializers import (
 
 User = get_user_model()
 ZERO = Decimal("0.00")
+
+
+def _extract_location_params(request) -> dict:
+    """Return normalized location filter kwargs from DRF request query_params."""
+    params = getattr(request, "query_params", {}) if request is not None else {}
+    return {
+        "booking_type": params.get("booking_type") or None,
+        "locality": params.get("locality") or None,
+        "location": params.get("location") or None,
+    }
 
 
 class DashboardKPIAPIView(APIView):
@@ -88,18 +107,33 @@ class DashboardKPIAPIView(APIView):
         new_staff = staff_manager().filter(date_joined__date__range=(start, end)).count()
         new_customers = customer_manager().filter(date_joined__date__range=(start, end)).count()
 
-        bookings = PrimaryOrder.objects.filter(created_at__date__range=(start, end))
-        fulfilled = PrimaryOrder.objects.filter(
-            updated_at__date__range=(start, end), status=BookingStatus.FULFILLED
+        loc_params = _extract_location_params(request)
+        bookings = apply_location_filters(
+            PrimaryOrder.objects.filter(created_at__date__range=(start, end)),
+            PRIMARY_ORDER_LOCATION_PATHS,
+            **loc_params,
+        )
+        fulfilled = apply_location_filters(
+            PrimaryOrder.objects.filter(
+                updated_at__date__range=(start, end), status=BookingStatus.FULFILLED
+            ),
+            PRIMARY_ORDER_LOCATION_PATHS,
+            **loc_params,
         ).count()
-        preclosed = PrimaryOrder.objects.filter(
-            updated_at__date__range=(start, end),
-            status__in=[BookingStatus.CANCELLED, BookingStatus.UNFULFILLED],
+        preclosed = apply_location_filters(
+            PrimaryOrder.objects.filter(
+                updated_at__date__range=(start, end),
+                status__in=[BookingStatus.CANCELLED, BookingStatus.UNFULFILLED],
+            ),
+            PRIMARY_ORDER_LOCATION_PATHS,
+            **loc_params,
         ).count()
         paid = (
-            Payment.objects.filter(paid_date__date__range=(start, end), is_verified=True).aggregate(
-                total=Sum("amount")
-            )["total"]
+            apply_location_filters(
+                Payment.objects.filter(paid_date__date__range=(start, end), is_verified=True),
+                PAYMENT_LOCATION_PATHS,
+                **loc_params,
+            ).aggregate(total=Sum("amount"))["total"]
             or ZERO
         )
         salary = (
@@ -744,8 +778,14 @@ class PaymentMasterViewSet(viewsets.ViewSet):
 
     def _base_payment_qs(self, year, month, year_type="CY"):
         if year_type == "FY":
-            return self._base_payment_qs_fy(year, month)
-        return self._base_payment_qs_cy(year, month)
+            qs = self._base_payment_qs_fy(year, month)
+        else:
+            qs = self._base_payment_qs_cy(year, month)
+        return apply_location_filters(
+            qs,
+            PAYMENT_LOCATION_PATHS,
+            **_extract_location_params(getattr(self, "request", None)),
+        )
 
     def _base_payment_qs_cy(self, year, month):
         qs = Payment.objects.filter(paid_date__year=year).filter(
@@ -804,6 +844,11 @@ class PaymentMasterViewSet(viewsets.ViewSet):
             if month:
                 qs = qs.filter(paid_date__month=month)
 
+        qs = apply_location_filters(
+            qs,
+            PAYMENT_LOCATION_PATHS,
+            **_extract_location_params(getattr(self, "request", None)),
+        )
         return (
             qs.annotate(month=TruncMonth("paid_date"))
             .values("month")
@@ -816,8 +861,15 @@ class PaymentMasterViewSet(viewsets.ViewSet):
             return self._fetch_invoice_data_fy(year, month)
         return self._fetch_invoice_data_cy(year, month)
 
+    def _filtered_invoice_qs(self):
+        return apply_location_filters(
+            Invoice.objects.all(),
+            INVOICE_LOCATION_PATHS,
+            **_extract_location_params(getattr(self, "request", None)),
+        )
+
     def _fetch_invoice_data_cy(self, year, month):
-        qs = Invoice.objects.filter(issue_date__year=year)
+        qs = self._filtered_invoice_qs().filter(issue_date__year=year)
         if month:
             qs = qs.filter(issue_date__month=month)
         return (
@@ -838,17 +890,17 @@ class PaymentMasterViewSet(viewsets.ViewSet):
 
         if month:
             if month >= start_month:
-                qs = Invoice.objects.filter(
+                qs = self._filtered_invoice_qs().filter(
                     issue_date__year=start_year,
                     issue_date__month=month,
                 )
             else:
-                qs = Invoice.objects.filter(
+                qs = self._filtered_invoice_qs().filter(
                     issue_date__year=end_year,
                     issue_date__month=month,
                 )
         else:
-            qs = Invoice.objects.filter(
+            qs = self._filtered_invoice_qs().filter(
                 Q(issue_date__year=start_year, issue_date__month__gte=start_month)
                 | Q(issue_date__year=end_year, issue_date__month__lte=end_month)
             )
@@ -871,8 +923,21 @@ class PaymentMasterViewSet(viewsets.ViewSet):
             return self._fetch_order_bookings_fy(model, year, month)
         return self._fetch_order_bookings_cy(model, year, month)
 
+    def _filtered_order_qs(self, model):
+        paths = (
+            SECONDARY_ORDER_LOCATION_PATHS
+            if model is SecondaryOrder
+            else TERNARY_ORDER_LOCATION_PATHS
+        )
+        return apply_location_filters(
+            model.objects.all(),
+            paths,
+            **_extract_location_params(getattr(self, "request", None)),
+        )
+
     def _fetch_order_bookings_cy(self, model, year, month):
-        ending_qs = model.objects.filter(end_datetime__year=year)
+        base_qs = self._filtered_order_qs(model)
+        ending_qs = base_qs.filter(end_datetime__year=year)
         if month:
             ending_qs = ending_qs.filter(end_datetime__month=month)
         ending_qs = (
@@ -882,7 +947,7 @@ class PaymentMasterViewSet(viewsets.ViewSet):
             .order_by("month")
         )
 
-        starting_qs = model.objects.filter(start_datetime__year=year)
+        starting_qs = base_qs.filter(start_datetime__year=year)
         if month:
             starting_qs = starting_qs.filter(start_datetime__month=month)
         starting_qs = (
@@ -896,19 +961,20 @@ class PaymentMasterViewSet(viewsets.ViewSet):
 
     def _fetch_order_bookings_fy(self, model, fy_year, month):
         start_year, start_month, end_year, end_month = self._get_fy_range(fy_year)
+        base_qs = self._filtered_order_qs(model)
 
         def _build_qs(date_field):
             if month:
                 if month >= start_month:
-                    return model.objects.filter(
+                    return base_qs.filter(
                         **{f"{date_field}__year": start_year, f"{date_field}__month": month}
                     )
                 else:
-                    return model.objects.filter(
+                    return base_qs.filter(
                         **{f"{date_field}__year": end_year, f"{date_field}__month": month}
                     )
             else:
-                return model.objects.filter(
+                return base_qs.filter(
                     Q(**{f"{date_field}__year": start_year, f"{date_field}__month__gte": start_month})
                     | Q(**{f"{date_field}__year": end_year, f"{date_field}__month__lte": end_month})
                 )
@@ -1209,10 +1275,19 @@ class InvoiceListViewSet(viewsets.ReadOnlyModelViewSet):
 
     permission_classes = [DynamicModelPermissions, DenyCustomerAccess]
     queryset = Invoice.objects.select_related(
+        "patient",
+        "user",
+        "venue__location",
+        "service",
         "secondary_order",
+        "secondary_order__primary_order",
         "secondary_order__venue__location",
         "secondary_order__service",
         "secondary_order__package",
+        "ternary_order",
+        "ternary_order__venue__location",
+        "ternary_order__service",
+        "ternary_order__package",
     )
 
     serializer_class = InvoiceListSerializer
@@ -1223,12 +1298,11 @@ class InvoiceListViewSet(viewsets.ReadOnlyModelViewSet):
         "user__email",
         "user__first_name",
         "user__last_name",
+        "secondary_order__venue__location__locality",
+        "ternary_order__venue__location__locality",
+        "venue__location__locality",
     ]
-    filterset_fields = {
-        "patient": ["exact"],
-        "secondary_order__primary_order__booking_type": ["exact"],
-        "status": ["exact"],
-    }
+    filterset_class = TotalInvoiceFilter
     ordering_fields = [
         "issue_date",
         "due_date",
@@ -1239,6 +1313,8 @@ class InvoiceListViewSet(viewsets.ReadOnlyModelViewSet):
         "remaining_amount",
         "status",
         "created_at",
+        "secondary_order__venue__location__locality",
+        "secondary_order__booking_type",
     ]
     ordering = ["-issue_date"]
     FY_START_MONTH = 4

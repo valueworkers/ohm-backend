@@ -10,8 +10,196 @@ from django.utils import timezone
 from django.db.models import Prefetch, QuerySet, Q
 from django.db import transaction
 
-from .constants import BookingStatus, PeriodChoices
+from .constants import BookingStatus, BookingType, PeriodChoices
 from .models import PrimaryOrder, SecondaryOrder, TernaryOrder, Payment, Invoice
+
+
+def extract_locality_from_address(client_address) -> Optional[str]:
+    """Extract a locality string from a dict-shaped client_address, if present."""
+    if isinstance(client_address, dict):
+        locality = client_address.get("locality")
+        return str(locality).strip() or None if locality else None
+    return None
+
+
+def format_client_address(client_address) -> Optional[str]:
+    """Return a clean string representation for a dict or string client_address."""
+    if isinstance(client_address, dict):
+        parts = [
+            client_address.get("building_name"),
+            client_address.get("address_line1") or client_address.get("line1"),
+            client_address.get("address_line2") or client_address.get("line2"),
+            client_address.get("locality"),
+            client_address.get("city"),
+            client_address.get("state"),
+            client_address.get("postal_code") or client_address.get("pincode"),
+        ]
+        joined = ", ".join(str(part).strip() for part in parts if part)
+        return joined or None
+    if isinstance(client_address, str):
+        return client_address.strip() or None
+    return None
+
+
+def resolve_venue_location_info(venue, *, client_address=None, booking_type=None) -> dict:
+    """
+    Resolve (booking_type, locality, location) uniformly from a Venue/Location,
+    falling back to client_address and booking_type/service_type.
+    """
+    loc_obj = getattr(venue, "location", None) if venue else None
+    resolved_type = booking_type or (getattr(loc_obj, "location_type", None) if loc_obj else None)
+    locality = (getattr(loc_obj, "locality", None) or None) if loc_obj else None
+    if not locality and client_address is not None:
+        locality = extract_locality_from_address(client_address)
+    full_loc = loc_obj.full_address() if loc_obj else None
+    if not full_loc and client_address is not None:
+        full_loc = format_client_address(client_address)
+    return {
+        "booking_type": resolved_type or None,
+        "locality": locality,
+        "location": full_loc,
+    }
+
+
+def resolve_order_location_info(order, *, fallback_venue=None, fallback_type=None) -> dict:
+    """Resolve (booking_type, locality, location) for a SecondaryOrder or TernaryOrder."""
+    if order is None:
+        return resolve_venue_location_info(fallback_venue, booking_type=fallback_type)
+    venue = getattr(order, "venue", None) or fallback_venue
+    client_address = getattr(order, "client_address", None)
+    booking_type = getattr(order, "booking_type", None) or fallback_type
+    return resolve_venue_location_info(
+        venue,
+        client_address=client_address,
+        booking_type=booking_type,
+    )
+
+
+def resolve_invoice_location_info(invoice) -> dict:
+    """Resolve (booking_type, locality, location) for an Invoice."""
+    if invoice is None:
+        return {"booking_type": None, "locality": None, "location": None}
+    secondary = getattr(invoice, "secondary_order", None)
+    if secondary is not None:
+        primary = getattr(secondary, "primary_order", None)
+        return resolve_order_location_info(
+            secondary,
+            fallback_venue=getattr(invoice, "venue", None),
+            fallback_type=getattr(primary, "booking_type", None),
+        )
+    ternary = getattr(invoice, "ternary_order", None)
+    if ternary is not None:
+        return resolve_order_location_info(
+            ternary,
+            fallback_venue=getattr(invoice, "venue", None),
+        )
+    venue = getattr(invoice, "venue", None)
+    if venue is not None:
+        return resolve_venue_location_info(venue)
+    service = getattr(invoice, "service", None)
+    if service is not None:
+        return {
+            "booking_type": getattr(service, "service_type", None) or None,
+            "locality": None,
+            "location": getattr(service, "address", None) or None,
+        }
+    return {"booking_type": None, "locality": None, "location": None}
+
+
+def resolve_invoice_address(entity, venue) -> Optional[str]:
+    """Match vaishnavi_medicare's _resolve_location helper for Invoice.booking['address']."""
+    booking_type = getattr(entity, "booking_type", None)
+    client_address = getattr(entity, "client_address", None)
+    if booking_type == BookingType.CLIENT_SIDE:
+        return client_address
+    if booking_type == BookingType.IN_HOUSE:
+        return venue.name if venue else None
+    return client_address or (venue.name if venue else None)
+
+
+def _location_q(paths: dict, *, booking_type=None, locality=None, location=None) -> Q:
+    """Build a combined Q object for booking_type, locality, and location across ORM paths."""
+    q = Q()
+    if booking_type:
+        type_q = Q()
+        for field in paths.get("booking_type", ()):
+            type_q |= Q(**{f"{field}__iexact": booking_type})
+        q &= type_q
+    if locality:
+        loc_q = Q()
+        for field in paths.get("locality", ()):
+            loc_q |= Q(**{f"{field}__icontains": locality})
+        q &= loc_q
+    if location is not None and location != "":
+        id_q = Q()
+        for field in paths.get("location", ()):
+            id_q |= Q(**{field: location})
+        q &= id_q
+    return q
+
+
+INVOICE_LOCATION_PATHS = {
+    "booking_type": (
+        "secondary_order__booking_type",
+        "secondary_order__primary_order__booking_type",
+        "ternary_order__booking_type",
+        "venue__location__location_type",
+        "service__service_type",
+    ),
+    "locality": (
+        "secondary_order__venue__location__locality",
+        "ternary_order__venue__location__locality",
+        "venue__location__locality",
+    ),
+    "location": (
+        "secondary_order__venue__location_id",
+        "ternary_order__venue__location_id",
+        "venue__location_id",
+    ),
+}
+
+PAYMENT_LOCATION_PATHS = {
+    key: tuple(f"invoice__{field}" for field in fields)
+    for key, fields in INVOICE_LOCATION_PATHS.items()
+}
+
+PRIMARY_ORDER_LOCATION_PATHS = {
+    "booking_type": ("booking_type",),
+    "locality": (
+        "secondary_orders__venue__location__locality",
+        "secondary_orders__ternary_orders__venue__location__locality",
+    ),
+    "location": (
+        "secondary_orders__venue__location_id",
+        "secondary_orders__ternary_orders__venue__location_id",
+    ),
+}
+
+SECONDARY_ORDER_LOCATION_PATHS = {
+    "booking_type": ("booking_type",),
+    "locality": (
+        "venue__location__locality",
+        "ternary_orders__venue__location__locality",
+    ),
+    "location": (
+        "venue__location_id",
+        "ternary_orders__venue__location_id",
+    ),
+}
+
+TERNARY_ORDER_LOCATION_PATHS = {
+    "booking_type": ("booking_type",),
+    "locality": ("venue__location__locality",),
+    "location": ("venue__location_id",),
+}
+
+
+def apply_location_filters(queryset, paths: dict, *, booking_type=None, locality=None, location=None):
+    """Filter a queryset by optional booking_type, locality, and location id."""
+    if not (booking_type or locality or (location is not None and location != "")):
+        return queryset
+    q = _location_q(paths, booking_type=booking_type, locality=locality, location=location)
+    return queryset.filter(q).distinct()
 
 
 class DateParser:
@@ -85,9 +273,10 @@ class OrderQuerySet(QuerySet):
             Prefetch(
                 "secondary_orders",
                 queryset=SecondaryOrder.objects.select_related(
-                    "venue", "service", "package"
+                    "venue", "venue__location", "service", "package"
                 ).prefetch_related(
                     "ternary_orders__venue",
+                    "ternary_orders__venue__location",
                     "ternary_orders__service",
                     "ternary_orders__package",
                 ),
@@ -187,8 +376,11 @@ class MonthAvailabilityChecker:
 
         for sec in qs:
             po = sec.primary_order
-            ternary_orders = [
-                {
+            sec_loc = resolve_order_location_info(sec, fallback_type=po.booking_type if po else None)
+            ternary_orders = []
+            for t in sec.ternary_orders.all():
+                t_loc = resolve_order_location_info(t)
+                ternary_orders.append({
                     "ternary_order_id": t.pk,
                     "order_id": t.order_id,
                     "start_datetime": t.start_datetime,
@@ -197,9 +389,10 @@ class MonthAvailabilityChecker:
                     "service_name": t.service.name if t.service else "—",
                     "package_name": t.package.name if t.package else "—",
                     "venue_name": t.venue.name if t.venue else None,
-                }
-                for t in sec.ternary_orders.all()
-            ]
+                    "booking_type": t.booking_type,
+                    "locality": t_loc["locality"],
+                    "location": t_loc["location"],
+                })
 
             booking = {
                 "secondary_order_id": sec.pk,
@@ -211,6 +404,8 @@ class MonthAvailabilityChecker:
                 "package_name": sec.package.name if sec.package else None,
                 "primary_order_id": po.order_id,
                 "booking_type": sec.booking_type,
+                "locality": sec_loc["locality"],
+                "location": sec_loc["location"],
                 "ternary_orders": ternary_orders,
             }
 
@@ -259,7 +454,7 @@ class MonthAvailabilityChecker:
         active_ternaries = Prefetch(
             "ternary_orders",
             queryset=TernaryOrder.objects.exclude(status=BookingStatus.CANCELLED)
-            .select_related("service", "venue", "package")
+            .select_related("service", "venue", "venue__location", "package")
             .order_by("start_datetime"),
         )
 
@@ -276,6 +471,7 @@ class MonthAvailabilityChecker:
                 "service",
                 "package",
                 "venue",
+                "venue__location",
             )
             .prefetch_related(active_ternaries)
             .order_by("start_datetime")

@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.billing.models import Invoice
+from apps.billing.utils import resolve_invoice_location_info
 
 
 class SalaryPeriodSerializer(serializers.Serializer):
@@ -94,31 +95,60 @@ class InvoiceListSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
-    booking_order_id = serializers.CharField(
-        source="secondary_order.order_id",
-        read_only=True,
-    )
-    booking_venue = serializers.CharField(
-        source="secondary_order.venue.name",
-        read_only=True,
-        allow_null=True,
-    )
-    booking_locality = serializers.CharField(
-        source="secondary_order.venue.location.locality",
-        read_only=True,
-        allow_null=True,
-    )
-    booking_service = serializers.CharField(
-        source="secondary_order.booking_service",
-        read_only=True,
-        allow_null=True,
-    )
-    booking_package = serializers.CharField(
-        source="secondary_order.booking_package",
-        read_only=True,
-        allow_null=True,
-    )
+    booking_order_id = serializers.SerializerMethodField()
+    booking_venue = serializers.SerializerMethodField()
+    booking_type = serializers.SerializerMethodField()
+    locality = serializers.SerializerMethodField()
+    location = serializers.SerializerMethodField()
+    booking_service = serializers.SerializerMethodField()
+    booking_package = serializers.SerializerMethodField()
     issue_date = serializers.DateField(read_only=True)
+
+    def _location_info(self, obj):
+        if not hasattr(obj, "_cached_location_info"):
+            obj._cached_location_info = resolve_invoice_location_info(obj)
+        return obj._cached_location_info
+
+    def get_booking_order_id(self, obj):
+        if obj.secondary_order_id:
+            return obj.secondary_order.order_id
+        if obj.ternary_order_id:
+            return obj.ternary_order.order_id
+        return None
+
+    def get_booking_venue(self, obj):
+        if obj.secondary_order_id and obj.secondary_order.venue_id:
+            return obj.secondary_order.venue.name
+        if obj.ternary_order_id and obj.ternary_order.venue_id:
+            return obj.ternary_order.venue.name
+        if obj.venue_id:
+            return obj.venue.name
+        return None
+
+    def get_booking_type(self, obj):
+        return self._location_info(obj)["booking_type"]
+
+    def get_locality(self, obj):
+        return self._location_info(obj)["locality"]
+
+    def get_location(self, obj):
+        return self._location_info(obj)["location"]
+
+    def get_booking_service(self, obj):
+        if obj.secondary_order_id:
+            return obj.secondary_order.booking_service
+        if obj.ternary_order_id:
+            return obj.ternary_order.booking_service
+        if obj.service_id:
+            return obj.service.name
+        return None
+
+    def get_booking_package(self, obj):
+        if obj.secondary_order_id:
+            return obj.secondary_order.booking_package
+        if obj.ternary_order_id:
+            return obj.ternary_order.booking_package
+        return None
 
     class Meta:
         model = Invoice
@@ -127,7 +157,9 @@ class InvoiceListSerializer(serializers.ModelSerializer):
             "invoice_number",
             "booking_order_id",
             "booking_venue",
-            "booking_locality",
+            "booking_type",
+            "locality",
+            "location",
             "booking_service",
             "booking_package",
             "secondary_order",

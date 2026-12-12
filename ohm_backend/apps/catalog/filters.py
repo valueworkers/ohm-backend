@@ -7,6 +7,8 @@ class VenueFilter(django_filters.FilterSet):
     city = django_filters.CharFilter(field_name="location__city", lookup_expr="icontains")
     state = django_filters.CharFilter(field_name="location__state", lookup_expr="icontains")
     locality = django_filters.CharFilter(field_name="location__locality", lookup_expr="icontains")
+    booking_type = django_filters.CharFilter(field_name="location__location_type", lookup_expr="iexact")
+    location__location_type = django_filters.CharFilter(field_name="location__location_type", lookup_expr="iexact")
     min_capacity = django_filters.NumberFilter(field_name="capacity", lookup_expr="gte")
     max_capacity = django_filters.NumberFilter(field_name="capacity", lookup_expr="lte")
     is_active = django_filters.BooleanFilter()
@@ -39,6 +41,8 @@ class VenueFilter(django_filters.FilterSet):
             "city",
             "state",
             "locality",
+            "booking_type",
+            "location__location_type",
             "is_active",
             "min_capacity",
             "max_capacity",
@@ -78,6 +82,10 @@ class ServiceFilter(django_filters.FilterSet):
     city__iexact = django_filters.CharFilter(field_name="city", lookup_expr="iexact")
     city__icontains = django_filters.CharFilter(field_name="city", lookup_expr="icontains")
     service_type = django_filters.CharFilter(lookup_expr="exact")
+    booking_type = django_filters.CharFilter(field_name="service_type", lookup_expr="iexact")
+    locality = django_filters.CharFilter(method="filter_locality")
+    location = django_filters.NumberFilter(method="filter_location")
+    venue__location__locality = django_filters.CharFilter(method="filter_locality")
     venue = django_filters.ModelChoiceFilter(queryset=Venue.objects.filter(is_deleted=False))
     is_active = django_filters.BooleanFilter()
     manager = django_filters.NumberFilter(field_name="manager__id")
@@ -92,7 +100,13 @@ class ServiceFilter(django_filters.FilterSet):
 
     class Meta:
         model = Service
-        fields = ["name", "city", "service_type", "venue", "is_active", "manager", "staff", "owner", "venue__location", "min_price", "max_price", "tags", "has_photos", "has_logo", "city__iexact", "city__icontains"]
+        fields = ["name", "city", "service_type", "booking_type", "locality", "location", "venue__location__locality", "venue", "is_active", "manager", "staff", "owner", "venue__location", "min_price", "max_price", "tags", "has_photos", "has_logo", "city__iexact", "city__icontains"]
+
+    def filter_locality(self, queryset, name, value):
+        return queryset.filter(venue__location__locality__icontains=value).distinct()
+
+    def filter_location(self, queryset, name, value):
+        return queryset.filter(venue__location_id=value).distinct()
 
     def filter_tags(self, queryset, name, value):
         return queryset.filter(tags__contains=[value])

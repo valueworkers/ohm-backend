@@ -5,6 +5,7 @@ from django.db import transaction
 from rest_framework import serializers
 
 from apps.billing.models import Location
+from apps.billing.utils import resolve_venue_location_info
 from .constants import ALLOWED_PHOTO_EXTENSIONS, MAX_PHOTO_SIZE_BYTES, EntityType
 from .models import Photos, Resource, Service, Venue
 
@@ -117,8 +118,8 @@ class VenueSerializer(serializers.ModelSerializer):
         logo = request.FILES.get("logo") if request else None
 
         has_location_data = any(
-            k in validated_data
-            for k in ["building_name", "address_line1", "city", "state", "postal_code"]
+            validated_data.get(k)
+            for k in ["building_name", "address_line1", "locality", "city", "state", "postal_code"]
         )
 
         location = None
@@ -218,12 +219,25 @@ class VenueSerializer(serializers.ModelSerializer):
 
 
 class VenueDropdownSerializer(serializers.ModelSerializer):
-    locality = serializers.CharField(read_only=True, source="location.locality")
-    city = serializers.CharField(read_only=True, source="location.city")
+    locality = serializers.CharField(read_only=True, source="location.locality", allow_null=True)
+    city = serializers.CharField(read_only=True, source="location.city", allow_null=True)
+    booking_type = serializers.CharField(read_only=True, source="location.location_type", allow_null=True)
 
     class Meta:
         model = Venue
-        fields = ["id", "name", "locality", "city", "capacity"]
+        fields = ["id", "name", "locality", "city", "booking_type", "capacity"]
+
+
+def _resolve_service_location(service_obj):
+    venues = list(service_obj.venue.all()) if service_obj.pk else []
+    for venue in venues:
+        if getattr(venue, "location", None):
+            return resolve_venue_location_info(venue, booking_type=service_obj.service_type)
+    return {
+        "booking_type": service_obj.service_type,
+        "locality": None,
+        "location": service_obj.address or None,
+    }
 
 
 class ServiceSerializer(serializers.ModelSerializer):
@@ -231,6 +245,9 @@ class ServiceSerializer(serializers.ModelSerializer):
     owner = UserMiniSerializer(read_only=True)
     manager = UserMiniSerializer(many=True, read_only=True)
     staff = UserMiniSerializer(many=True, read_only=True)
+    booking_type = serializers.CharField(source="service_type", read_only=True)
+    locality = serializers.SerializerMethodField()
+    location = serializers.SerializerMethodField()
 
     class Meta:
         model = Service
@@ -242,6 +259,9 @@ class ServiceSerializer(serializers.ModelSerializer):
             "venue",
             "name",
             "service_type",
+            "booking_type",
+            "locality",
+            "location",
             "description",
             "address",
             "city",
@@ -257,6 +277,24 @@ class ServiceSerializer(serializers.ModelSerializer):
             "logo",
         ]
         read_only_fields = ["id", "is_deleted", "created_at", "updated_at"]
+
+    def to_internal_value(self, data):
+        if hasattr(data, "get") and "booking_type" in data and "service_type" not in data:
+            mutable = data.copy()
+            mutable["service_type"] = data["booking_type"]
+            data = mutable
+        return super().to_internal_value(data)
+
+    def _location_info(self, obj):
+        if not hasattr(obj, "_cached_location_info"):
+            obj._cached_location_info = _resolve_service_location(obj)
+        return obj._cached_location_info
+
+    def get_locality(self, obj):
+        return self._location_info(obj)["locality"]
+
+    def get_location(self, obj):
+        return self._location_info(obj)["location"]
 
     @transaction.atomic
     def create(self, validated_data):
@@ -319,9 +357,15 @@ class ServiceSerializer(serializers.ModelSerializer):
 
 class ServiceDropdownSerializer(serializers.ModelSerializer):
     venue = VenueDropdownSerializer(many=True, read_only=True)
+    booking_type = serializers.CharField(source="service_type", read_only=True)
+    locality = serializers.SerializerMethodField()
+
     class Meta:
         model = Service
-        fields = ["id", "name", "service_type", "city", "venue"]
+        fields = ["id", "name", "service_type", "booking_type", "locality", "city", "venue"]
+
+    def get_locality(self, obj):
+        return _resolve_service_location(obj)["locality"]
 
 
 class ResourceSerializer(serializers.ModelSerializer):

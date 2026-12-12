@@ -72,7 +72,13 @@ from .serializers import (
     TernaryOrderCreateSerializer,
     TernaryOrderSerializer,
 )
-from .filters import PatientFilter
+from .filters import (
+    InvoiceFilter,
+    PatientFilter,
+    PaymentFilter,
+    PrimaryOrderFilter,
+    SecondaryOrderFilter,
+)
 from .services import (
     create_invoice_from_quote,
     issue_invoice,
@@ -134,7 +140,7 @@ class LocationViewSet(viewsets.ModelViewSet):
 
     queryset = Location.objects.select_related("user").all()
     serializer_class = LocationSerializer
-    filterset_fields = ("user", "user__first_name", "user__email", "user__mobile_number", "location_type", "city", "state")
+    filterset_fields = ("user", "user__first_name", "user__email", "user__mobile_number", "location_type", "locality", "city", "state")
     search_fields = (
         "user__first_name", "=user__email", "=user__mobile_number",
         "building_name", "address_line1", "locality", "city", "state", "=postal_code",
@@ -266,6 +272,7 @@ class PatientViewSet(viewsets.ModelViewSet):
         "is_deleted",
         "is_active",
         "location_type",
+        "booking_locality",
         "emr_count",
         "affiliate",
         "source",
@@ -359,8 +366,10 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
     search_fields = (
         "patient__id", "patient__patient_id", "=patient__phone", "=patient__email",
         "patient__first_name", "patient__last_name",
+        "secondary_orders__venue__name", "secondary_orders__venue__location__locality",
+        "secondary_orders__venue__location__city",
     )
-    filterset_fields = ("patient", "booking_type", "booking_entity", "status")
+    filterset_class = PrimaryOrderFilter
     ordering_fields = (
         "id", "order_id", "booking_entity", "booking_type", "status",
         "patient__first_name", "user__email", "total_bill",
@@ -400,8 +409,13 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
             client_address=Min(Cast("secondary_orders__client_address", CharField())),
         ).prefetch_related(
             Prefetch("secondary_orders", queryset=SecondaryOrder.objects.select_related(
-                "package", "venue", "service"
-            ).prefetch_related("ternary_orders__package", "ternary_orders__service", "ternary_orders__venue"))
+                "package", "venue", "venue__location", "service"
+            ).prefetch_related(
+                "ternary_orders__package",
+                "ternary_orders__service",
+                "ternary_orders__venue",
+                "ternary_orders__venue__location",
+            ))
         )
 
     def get_queryset(self):
@@ -626,24 +640,25 @@ class SecondaryOrderViewSet(viewsets.ModelViewSet):
     """Manage individual billing periods and their service line items."""
 
     serializer_class = SecondaryOrderSerializer
-    filterset_fields = {
-        "primary_order": ["exact"],
-        "primary_order__patient": ["exact"],
-        "status": ["exact", "in"],
-        "start_datetime": ["exact", "gte", "lte"],
-        "end_datetime": ["exact", "gte", "lte"],
-        "is_registration_fee": ["exact"],
-    }
+    filterset_class = SecondaryOrderFilter
     search_fields = (
         "order_id", "primary_order__order_id", "primary_order__patient__first_name",
         "primary_order__patient__last_name", "primary_order__patient__patient_id",
-        "primary_order__service__name", "primary_order__package__name",
-        "primary_order__venue__name", "primary_order__venue__location__locality",
+        "service__name", "package__name",
+        "venue__name", "venue__location__locality",
     )
     ordering_fields = ("start_datetime", "end_datetime", "status", "subtotal", "created_at")
 
     def get_queryset(self):
-        qs = SecondaryOrder.objects.select_related("primary_order__patient", "primary_order__user", "package", "venue", "service").prefetch_related("ternary_orders__package", "ternary_orders__venue", "ternary_orders__service")
+        qs = SecondaryOrder.objects.select_related(
+            "primary_order__patient", "primary_order__user",
+            "package", "venue", "venue__location", "service",
+        ).prefetch_related(
+            "ternary_orders__package",
+            "ternary_orders__venue",
+            "ternary_orders__venue__location",
+            "ternary_orders__service",
+        )
         if is_customer_only(self.request.user):
             qs = qs.filter(
                 Q(primary_order__user=self.request.user)
@@ -840,6 +855,8 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         'ternary_order__venue__location',
         'ternary_order__service',
         'ternary_order__package',
+        'venue__location',
+        'service',
         'user',
         'patient',
     ).prefetch_related('payments')
@@ -855,24 +872,20 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         'patient__last_name',
         'user__first_name',
         'user__last_name',
+        'secondary_order__venue__location__locality',
+        'ternary_order__venue__location__locality',
+        'venue__location__locality',
         'status'
     ]
     
-    filterset_fields = {
-        'patient__first_name': ['exact', 'icontains'], 
-        'patient__last_name': ['exact', 'icontains'],
-        'patient': ['exact'],
-        'period_start': ['gte'],
-        'period_end': ['lte'],
-        'secondary_order__primary_order__booking_type': ['exact'],
-        'ternary_order__booking_type': ['exact'],
-        'status': ['exact'],
-    }
+    filterset_class = InvoiceFilter
 
     ordering_fields = [
         'user', 'patient','patient__first_name','patient__last_name',
         'created_at', 'period_start', 'period_end',
-        'issue_date', 'status', 'total_amount'
+        'issue_date', 'status', 'total_amount',
+        'secondary_order__venue__location__locality',
+        'secondary_order__booking_type',
     ]
     ordering = ['-created_at']
     
@@ -1063,7 +1076,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         invoice = self.get_object()
         invoice.recalculate_payments()
         
-        serializer = TotalInvoiceSerializer(invoice)
+        serializer = InvoiceSerializer(invoice)
         return Response(serializer.data)
     
     @action(detail=True, methods=['post'])
@@ -1270,24 +1283,12 @@ class PaymentViewSet(viewsets.ModelViewSet):
         "patient__last_name",
         "=patient__phone",
         "patient__id",
+        "invoice__secondary_order__venue__location__locality",
+        "invoice__ternary_order__venue__location__locality",
+        "invoice__venue__location__locality",
     ]
 
-    filterset_fields = {
-        'invoice_id': ['exact'],
-        'is_verified': ['exact'],
-        'method': ['exact'],
-        'paid_date': ['month', 'year'],
-
-        # Patient filters
-        'patient': ['exact'],
-        'mapping_status': ['exact'],
-
-        # Invoice filters
-        'invoice__invoice_number': ['exact', 'icontains'],
-        'invoice__status': ['exact'],
-        'invoice__total_amount': ['exact', 'gte', 'lte'],
-        'invoice__remaining_amount': ['exact', 'gte', 'lte'],
-    }
+    filterset_class = PaymentFilter
     
     ordering_fields = [
         'id',
@@ -1310,7 +1311,15 @@ class PaymentViewSet(viewsets.ModelViewSet):
     
     def get_queryset(self):
         """Get payments"""
-        queryset = Payment.objects.select_related('invoice', 'patient')
+        queryset = Payment.objects.select_related(
+            'invoice',
+            'invoice__venue__location',
+            'invoice__service',
+            'invoice__secondary_order__primary_order',
+            'invoice__secondary_order__venue__location',
+            'invoice__ternary_order__venue__location',
+            'patient',
+        )
         if is_customer_only(self.request.user):
             queryset = queryset.filter(_customer_payment_q(self.request.user))
 
