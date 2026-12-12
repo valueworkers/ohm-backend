@@ -13,6 +13,8 @@ from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import DenyCustomerAccess, DynamicModelPermissions
+
 from apps.billing.constants import BookingStatus, PaymentMethod
 from apps.billing.models import (
     Invoice,
@@ -52,6 +54,7 @@ class DashboardKPIAPIView(APIView):
     Optional start_date and end_date (YYYY-MM-DD) override the period boundaries.
     """
 
+    permission_classes = [DynamicModelPermissions, DenyCustomerAccess]
     permission_model = PrimaryOrder
 
     def get(self, request):
@@ -673,6 +676,7 @@ class PaymentMasterViewSet(viewsets.ViewSet):
     ViewSet for monthly performance across invoices, bookings, and payments.
     """
 
+    permission_classes = [DynamicModelPermissions, DenyCustomerAccess]
     permission_model = Payment
 
     DIGITAL_METHODS = {PaymentMethod.UPI, PaymentMethod.CARD, PaymentMethod.BANK}
@@ -1203,6 +1207,7 @@ class InvoiceListViewSet(viewsets.ReadOnlyModelViewSet):
     Read-only API for listing and retrieving invoices.
     """
 
+    permission_classes = [DynamicModelPermissions, DenyCustomerAccess]
     queryset = Invoice.objects.select_related(
         "secondary_order",
         "secondary_order__venue__location",

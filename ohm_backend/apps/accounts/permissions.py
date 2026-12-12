@@ -2,6 +2,29 @@ from django.db import connection
 from django_tenants.utils import get_public_schema_name
 from rest_framework.permissions import BasePermission, DjangoModelPermissions
 
+from apps.accounts.constants import ROLE_CUSTOMER
+
+
+def is_customer_only(user) -> bool:
+    """Return True when an authenticated non-superuser belongs solely to the Customer group."""
+    if not (user and user.is_authenticated):
+        return False
+    if user.is_superuser or user.is_staff:
+        return False
+    return (
+        user.groups.filter(name__iexact=ROLE_CUSTOMER).exists()
+        and not user.groups.exclude(name__iexact=ROLE_CUSTOMER).exists()
+    )
+
+
+class DenyCustomerAccess(BasePermission):
+    """Deny access to users scoped exclusively to the Customer group."""
+
+    message = "Customers do not have permission to access this resource."
+
+    def has_permission(self, request, view):
+        return not is_customer_only(request.user)
+
 
 class DynamicModelPermissions(DjangoModelPermissions):
     """Apply Django's built-in model permissions matching the HTTP method and view model.

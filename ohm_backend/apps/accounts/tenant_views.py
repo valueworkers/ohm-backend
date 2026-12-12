@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.db.models.functions import Coalesce
 from rest_framework.decorators import action
 from rest_framework import mixins, status, viewsets
-from rest_framework.exceptions import AuthenticationFailed,ValidationError
+from rest_framework.exceptions import AuthenticationFailed, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
@@ -38,7 +38,7 @@ from apps.accounts.models import (
     EmployeeProfile, ShiftSchedule, StaffForHire,
     User, UserDocument, UserDocumentFile, UserSession,
 )
-from apps.accounts.permissions import DynamicModelPermissions, IsTenantSchema
+from apps.accounts.permissions import DenyCustomerAccess, DynamicModelPermissions, IsTenantSchema, is_customer_only
 from apps.accounts.serializers import (
     CustomerRegisterSerializer,
     BulkEmployeeUploadSerializer,
@@ -102,6 +102,8 @@ class UserViewSet(
         queryset = User.objects.all().order_by("id").prefetch_related(
             "groups", "user_permissions"
         )
+        if is_customer_only(self.request.user):
+            return queryset.filter(pk=self.request.user.pk)
 
         group = self.request.query_params.get("group") or self.request.query_params.get("role")
         if group:
@@ -119,11 +121,18 @@ class UserViewSet(
 
         return queryset.distinct()
 
+    def perform_update(self, serializer):
+        if is_customer_only(self.request.user):
+            forbidden = {"groups", "user_permissions", "role", "is_active", "email"} & set(self.request.data.keys())
+            if forbidden:
+                raise PermissionDenied("Customers cannot modify role, permission, email, or account status fields.")
+        serializer.save()
+
 
 class OpsManagerViewSet(viewsets.ModelViewSet):
     """CRUD for accounts assigned to the Ops Admin group."""
     serializer_class = OpsManagerSerializer
-    permission_classes = [DynamicModelPermissions, IsTenantSchema]
+    permission_classes = [DynamicModelPermissions, IsTenantSchema, DenyCustomerAccess]
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
@@ -266,6 +275,7 @@ class EmployeeFilter(django_filters.FilterSet):
 
 
 class EmployeeViewSet(viewsets.ModelViewSet):
+    permission_classes = [DynamicModelPermissions, DenyCustomerAccess]
     serializer_class = MedicareEmployeeSerializer
     filterset_class = EmployeeFilter
     search_fields = ["first_name", "middle_name", "last_name", "email", "mobile_number", "employee_profile__employee_id"]
@@ -375,10 +385,21 @@ class CustomerViewSet(viewsets.ModelViewSet):
     ordering = ["first_name"]
 
     def get_queryset(self):
-        return User.objects.customers().filter(is_deleted=False).annotate(
+        queryset = User.objects.customers().filter(is_deleted=False).annotate(
             address=Coalesce("current_address", "permanent_address"),
             emergency_contact=Coalesce("emergency_contact_name", "emergency_contact_number"),
         ).order_by("-id")
+        if is_customer_only(self.request.user):
+            return queryset.filter(pk=self.request.user.pk)
+        return queryset
+
+    def get_serializer(self, *args, **kwargs):
+        serializer = super().get_serializer(*args, **kwargs)
+        if is_customer_only(self.request.user) and self.action in ("update", "partial_update"):
+            for field in ("email", "is_active", "is_deleted", "created_by", "date_joined"):
+                if field in serializer.fields:
+                    serializer.fields[field].read_only = True
+        return serializer
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -427,12 +448,24 @@ class UserDocumentViewSet(viewsets.ModelViewSet):
     ordering_fields = ["title", "created_at", "updated_at", "uploaded_by", "user"]
     ordering = ["-created_at"]
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if is_customer_only(self.request.user):
+            return queryset.filter(user=self.request.user)
+        return queryset
+
     def perform_create(self, serializer):
+        if is_customer_only(self.request.user) and serializer.validated_data.get("user") != self.request.user:
+            raise PermissionDenied("You can only upload documents for your own profile.")
         document = serializer.save(uploaded_by=self.request.user)
         files = self.request.FILES.getlist("files")
         UserDocumentFile.objects.bulk_create([UserDocumentFile(document=document, file=f) for f in files])
 
     def perform_update(self, serializer):
+        if is_customer_only(self.request.user):
+            target_user = serializer.validated_data.get("user")
+            if target_user is not None and target_user != self.request.user:
+                raise PermissionDenied("You can only update documents for your own profile.")
         document = serializer.save()
         files = self.request.FILES.getlist("files")
         UserDocumentFile.objects.bulk_create([UserDocumentFile(document=document, file=f) for f in files])

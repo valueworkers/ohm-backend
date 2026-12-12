@@ -92,16 +92,39 @@ ROLE_SPECS = [
     {
         "name": ROLE_CUSTOMER,
         # Own-record access is enforced by the APIs; Django model permissions
-        # cannot express row ownership. Never grant blanket add_ on accounts:
-        # that would include adding users and role assignments.
+        # cannot express row ownership. Never grant blanket add_/change_/delete_
+        # on accounts or billing.
         "permissions": {"tenant": [
-            {"apps": ["accounts"], "models": ["user"], "prefixes": ["view_"]},
             {
                 "apps": ["accounts"],
-                "models": ["patientprofile", "patientdocument", "patientdocumentfile"],
+                "models": ["user"],
+                "prefixes": ["view_", "change_"],
+            },
+            {
+                "apps": ["accounts"],
+                "models": ["userdocument", "userdocumentfile"],
+                "prefixes": ["view_", "add_", "change_", "delete_"],
+            },
+            {
+                "apps": ["billing"],
+                "models": ["patient", "primaryorder"],
+                "prefixes": ["view_", "add_", "change_"],
+            },
+            {
+                "apps": ["billing"],
+                "models": ["secondaryorder", "ternaryorder", "invoice", "invoiceitem"],
+                "prefixes": ["view_"],
+            },
+            {
+                "apps": ["billing"],
+                "models": ["payment"],
                 "prefixes": ["view_", "add_"],
             },
-            {"apps": ["billing"], "prefixes": ["view_", "add_"]},
+            {
+                "apps": ["billing"],
+                "models": ["patientdocument", "patientdocumentfile"],
+                "prefixes": ["view_", "add_", "change_", "delete_"],
+            },
         ]},
     },
     {

@@ -16,9 +16,12 @@ from django.utils import timezone
 import django_filters
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.accounts.permissions import is_customer_only
 
 from .constants import (
     BookingEntity,
@@ -85,6 +88,44 @@ from .utils import DateParser, PaymentMappingService, MonthAvailabilityChecker, 
 
 
 # ---------------------------------------------------------------------------
+# Customer Ownership Scoping Helpers
+# ---------------------------------------------------------------------------
+
+def _customer_patient_q(user):
+    return Q(registered_by=user) | Q(
+        pk__in=PrimaryOrder.objects.filter(user=user).values("patient_id")
+    )
+
+
+def _customer_booking_q(user):
+    return Q(user=user) | Q(patient__registered_by=user)
+
+
+def _customer_invoice_q(user):
+    return (
+        Q(user=user)
+        | Q(patient__registered_by=user)
+        | Q(secondary_order__primary_order__user=user)
+        | Q(ternary_order__secondary_order__primary_order__user=user)
+    )
+
+
+def _customer_payment_q(user):
+    return (
+        Q(patient__registered_by=user)
+        | Q(invoice__user=user)
+        | Q(invoice__patient__registered_by=user)
+        | Q(recorded_by=user)
+    )
+
+
+def _assert_customer_owns_patient(user, patient):
+    if is_customer_only(user) and patient is not None:
+        if not Patient.objects.filter(_customer_patient_q(user), pk=patient.pk).exists():
+            raise PermissionDenied("You can only access your own patients.")
+
+
+# ---------------------------------------------------------------------------
 # Quotation ViewSets
 # ---------------------------------------------------------------------------
 
@@ -106,6 +147,14 @@ class ContactBookingViewSet(viewsets.ModelViewSet):
         "patient", "booked_by", "service"
     )
     serializer_class = ContactBookingSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if is_customer_only(self.request.user):
+            return queryset.filter(
+                Q(booked_by=self.request.user) | Q(patient__registered_by=self.request.user)
+            )
+        return queryset
 
     def perform_create(self, serializer):
         serializer.save(booked_by=self.request.user)
@@ -157,7 +206,19 @@ class PatientDocumentViewSet(viewsets.ModelViewSet):
     ordering_fields = ("title", "created_at", "updated_at", "uploaded_by", "patient")
     ordering = ("-created_at",)
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        user = self.request.user
+        if is_customer_only(user):
+            queryset = queryset.filter(
+                Q(patient__registered_by=user)
+                | Q(patient_id__in=PrimaryOrder.objects.filter(user=user).values("patient_id"))
+                | Q(uploaded_by=user)
+            ).distinct()
+        return queryset
+
     def perform_create(self, serializer):
+        _assert_customer_owns_patient(self.request.user, serializer.validated_data.get("patient"))
         document = serializer.save(uploaded_by=self.request.user)
         files = self.request.FILES.getlist("files")
         PatientDocumentFile.objects.bulk_create(
@@ -165,6 +226,10 @@ class PatientDocumentViewSet(viewsets.ModelViewSet):
         )
 
     def perform_update(self, serializer):
+        target_patient = serializer.validated_data.get(
+            "patient", getattr(serializer.instance, "patient", None)
+        )
+        _assert_customer_owns_patient(self.request.user, target_patient)
         document = serializer.save()
         files = self.request.FILES.getlist("files")
         PatientDocumentFile.objects.bulk_create(
@@ -211,6 +276,8 @@ class PatientViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = Patient.objects.all()
+        if is_customer_only(self.request.user):
+            queryset = queryset.filter(_customer_patient_q(self.request.user))
 
         return queryset.annotate(
             emr_count=Count("documents", distinct=True),
@@ -230,6 +297,13 @@ class PatientViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(registered_by=self.request.user, is_active=True)
+
+    def perform_update(self, serializer):
+        if is_customer_only(self.request.user):
+            registered_by = serializer.validated_data.get("registered_by")
+            if "registered_by" in serializer.validated_data and registered_by != self.request.user:
+                raise PermissionDenied("You cannot reassign patient ownership.")
+        serializer.save()
 
     def perform_destroy(self, instance):
         if hasattr(instance, "soft_delete"):
@@ -313,6 +387,11 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
                 if ternary.status in invoice_statuses or ternary.invoices.exists():
                     Invoice.create_or_update_for_ternary(ternary)
 
+    def get_permission_model(self):
+        if self.action in ("add_ternary_service", "update_ternary_service"):
+            return TernaryOrder
+        return PrimaryOrder
+
     def _base_queryset(self):
         return PrimaryOrder.objects.select_related("patient", "user").annotate(
             venue=Min("secondary_orders__venue__name"),
@@ -327,6 +406,8 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = self._base_queryset()
+        if is_customer_only(self.request.user):
+            qs = qs.filter(_customer_booking_q(self.request.user))
         params = self.request.query_params
         if params.get("package"):
             qs = qs.filter(secondary_orders__package_id=params["package"]).distinct()
@@ -355,6 +436,10 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
         serializer = PrimaryOrderCreateSerializer(data=request.data, context=self.get_serializer_context())
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
+        _assert_customer_owns_patient(request.user, data.get("patient"))
+        if is_customer_only(request.user):
+            data["discount_amount"] = Decimal("0.00")
+            data["premium_amount"] = Decimal("0.00")
         package = data.pop("package")
         venue = data.pop("venue", None)
         service = data.pop("service", None)
@@ -402,6 +487,10 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
         serializer = PrimaryOrderUpdateSerializer(order, data=request.data, partial=kwargs.pop("partial", False), context=self.get_serializer_context())
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
+        if is_customer_only(request.user):
+            _assert_customer_owns_patient(request.user, data.get("patient", order.patient))
+            data.pop("discount_amount", None)
+            data.pop("premium_amount", None)
         package = data.pop("package", None)
         venue = data.pop("venue", None)
         service = data.pop("service", None)
@@ -451,6 +540,8 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=("patch",))
     @transaction.atomic
     def change_status(self, request, pk=None):
+        if is_customer_only(request.user):
+            raise PermissionDenied("You do not have permission to change booking status.")
         order = self.get_object()
         new_status = request.data.get("status")
         if new_status not in BookingStatus.values:
@@ -553,6 +644,11 @@ class SecondaryOrderViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = SecondaryOrder.objects.select_related("primary_order__patient", "primary_order__user", "package", "venue", "service").prefetch_related("ternary_orders__package", "ternary_orders__venue", "ternary_orders__service")
+        if is_customer_only(self.request.user):
+            qs = qs.filter(
+                Q(primary_order__user=self.request.user)
+                | Q(primary_order__patient__registered_by=self.request.user)
+            )
         params = self.request.query_params
         if params.get("from"):
             qs = qs.filter(end_datetime__gte=params["from"])
@@ -611,7 +707,10 @@ class PatientMonthAvailabilityView(APIView):
         serializer = MonthAvailabilityRequestSerializer(data=data)
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
-        get_object_or_404(Patient, pk=values["patient_id"])
+        patient_qs = Patient.objects.all()
+        if is_customer_only(self.request.user):
+            patient_qs = patient_qs.filter(_customer_patient_q(self.request.user))
+        get_object_or_404(patient_qs, pk=values["patient_id"])
         result = MonthAvailabilityChecker(
             patient_id=values["patient_id"], month=values["month"], year=values["year"],
             exclude_order_id=values.get("exclude_order_id"),
@@ -621,6 +720,11 @@ class PatientMonthAvailabilityView(APIView):
 
 class LobbyOrderViewSet(PrimaryOrderViewSet):
     """Bookings with periods awaiting approval or on hold."""
+
+    def get_permission_model(self):
+        if self.action == "bulk_action":
+            return SecondaryOrder
+        return super().get_permission_model()
 
     def get_queryset(self):
         return super().get_queryset().filter(secondary_orders__status__in=(BookingStatus.LOBBY, BookingStatus.HOLD)).distinct()
@@ -861,8 +965,15 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         return queryset
 
 
+    def get_permission_model(self):
+        if self.action in ("add_payment", "initiate_razorpay", "verify_razorpay"):
+            return Payment
+        return Invoice
+
     def get_queryset(self):
         queryset = super().get_queryset()
+        if is_customer_only(self.request.user):
+            queryset = queryset.filter(_customer_invoice_q(self.request.user))
         return self._apply_period_filter(queryset)
 
     def list(self, request, *args, **kwargs):
@@ -969,12 +1080,14 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         serializer = PaymentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        data = serializer.validated_data
+        data = dict(serializer.validated_data)
         method = data.get('method')
+        customer_only = is_customer_only(request.user)
 
         with db_transaction.atomic():
             if method == PaymentMethod.WALLET:
-                wallet = Wallet.objects.select_for_update().get_or_create(user=invoice.user)[0]
+                wallet_user = request.user if customer_only else invoice.user
+                wallet = Wallet.objects.select_for_update().get_or_create(user=wallet_user)[0]
                 amount = data['amount']
                 if not wallet.can_debit(amount):
                     return Response(
@@ -993,11 +1106,13 @@ class InvoiceViewSet(viewsets.ModelViewSet):
                     'is_verified': True,
                     'mapping_status':PaymentMappingStatus.AUTO_MAPPED
                 }
+            elif customer_only:
+                data['is_verified'] = False
 
             payment = Payment.objects.create(
                 invoice=invoice,
-                
                 patient=invoice.patient,
+                recorded_by=request.user,
                 **data
             )
             invoice.recalculate_payments()
@@ -1133,9 +1248,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         Returns a lightweight list of invoices for use in dropdown/select inputs.
         Supports ?patient=, ?status=, ?search= for filtering.
         """
-        queryset = Invoice.objects.select_related(
-            'patient'
-        ).order_by('-created_at').exclude(status=InvoiceStatus.PAID)
+        queryset = self.get_queryset().order_by('-created_at').exclude(status=InvoiceStatus.PAID)
 
         queryset = self.filter_queryset(queryset)
 
@@ -1198,6 +1311,8 @@ class PaymentViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         """Get payments"""
         queryset = Payment.objects.select_related('invoice', 'patient')
+        if is_customer_only(self.request.user):
+            queryset = queryset.filter(_customer_payment_q(self.request.user))
 
         is_mapped = self.request.query_params.get("is_mapped")
 
@@ -1230,11 +1345,12 @@ class PaymentViewSet(viewsets.ModelViewSet):
         Invoice status is automatically recalculated.
         """
         invoice_id = request.data.get('invoice_id')
-        
+        invoice_qs = Invoice.objects.all()
+        if is_customer_only(request.user):
+            invoice_qs = invoice_qs.filter(_customer_invoice_q(request.user))
+
         try:
-            invoice = Invoice.objects.get(
-                id=invoice_id
-            )
+            invoice = invoice_qs.get(id=invoice_id)
         except Invoice.DoesNotExist:
             return Response(
                 {'error': 'Invoice not found'},
@@ -1243,12 +1359,15 @@ class PaymentViewSet(viewsets.ModelViewSet):
         
         serializer = PaymentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+        validated = dict(serializer.validated_data)
+        if is_customer_only(request.user):
+            validated['is_verified'] = False
+
         payment = Payment.objects.create(
             invoice=invoice,
             patient=invoice.patient,
             recorded_by=request.user,
-            **serializer.validated_data
+            **validated
         )
                 
         output_serializer = PaymentSerializer(payment)
@@ -1261,6 +1380,8 @@ class PaymentViewSet(viewsets.ModelViewSet):
         Create an unmapped payment entry.
         Invoice and patient are optional.
         """
+        if is_customer_only(request.user):
+            raise PermissionDenied("Customers cannot create unmapped payments.")
 
         serializer = PaymentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -1346,15 +1467,18 @@ class PaymentViewSet(viewsets.ModelViewSet):
         # ── Validate payment fields via existing serializer ────────────────────
         serializer = PaymentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        validated = serializer.validated_data
+        validated = dict(serializer.validated_data)
+        if is_customer_only(request.user):
+            validated['is_verified'] = False
 
         amount = validated['amount']
         
         # ── Fetch PrimaryOrder ─────────────────────────────────────────────────
+        order_qs = PrimaryOrder.objects.prefetch_related('secondary_orders')
+        if is_customer_only(request.user):
+            order_qs = order_qs.filter(_customer_booking_q(request.user))
         try:
-            primary_order = PrimaryOrder.objects.prefetch_related(
-                'secondary_orders'
-            ).get(id=primary_order_id)
+            primary_order = order_qs.get(id=primary_order_id)
         except PrimaryOrder.DoesNotExist:
             return Response({'error': 'PrimaryOrder not found.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -1435,6 +1559,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
                 invoice=invoice,
                 patient=invoice.patient,
                 mapping_status=PaymentMappingStatus.MANUAL,
+                recorded_by=request.user,
                 **{**validated, 'amount': amount_for_this}  # override amount per invoice
             )
             invoice.recalculate_payments()
@@ -1605,6 +1730,8 @@ class PaymentViewSet(viewsets.ModelViewSet):
 
     @action(detail=False,methods=["post"],url_path="auto-map")
     def auto_map(self, request):
+        if is_customer_only(request.user):
+            raise PermissionDenied("Customers cannot run payment auto-mapping.")
         MAX_SYNC_BATCH = 200
         if not isinstance(request.data, dict):
             raise ValidationError({"detail": "Payload must be an object."})

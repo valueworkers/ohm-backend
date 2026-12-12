@@ -1026,3 +1026,60 @@ class DjangoGroupOnlyModelPermissionsTests(TenantTestCase):
             self.assertEqual(self.client.get("/api/platform/tenants/").status_code, 200)
             self.assertEqual(self.client.get("/api/bug-report/modules/").status_code, 200)
             self.assertEqual(self.client.post("/api/bug-report/modules/", {}, format="json").status_code, 403)
+
+
+class CustomerRoleSpecTests(TestCase):
+    """Verify the Customer group's ROLE_SPECS resolve to the exact expected permissions."""
+
+    EXPECTED_TENANT_PERMS = {
+        ("accounts", "view_user"),
+        ("accounts", "change_user"),
+        ("accounts", "view_userdocument"),
+        ("accounts", "add_userdocument"),
+        ("accounts", "change_userdocument"),
+        ("accounts", "delete_userdocument"),
+        ("accounts", "view_userdocumentfile"),
+        ("accounts", "add_userdocumentfile"),
+        ("accounts", "change_userdocumentfile"),
+        ("accounts", "delete_userdocumentfile"),
+        ("billing", "view_patient"),
+        ("billing", "add_patient"),
+        ("billing", "change_patient"),
+        ("billing", "view_primaryorder"),
+        ("billing", "add_primaryorder"),
+        ("billing", "change_primaryorder"),
+        ("billing", "view_secondaryorder"),
+        ("billing", "view_ternaryorder"),
+        ("billing", "view_invoice"),
+        ("billing", "view_invoiceitem"),
+        ("billing", "view_payment"),
+        ("billing", "add_payment"),
+        ("billing", "view_patientdocument"),
+        ("billing", "add_patientdocument"),
+        ("billing", "change_patientdocument"),
+        ("billing", "delete_patientdocument"),
+        ("billing", "view_patientdocumentfile"),
+        ("billing", "add_patientdocumentfile"),
+        ("billing", "change_patientdocumentfile"),
+        ("billing", "delete_patientdocumentfile"),
+    }
+
+    def test_customer_role_spec_resolves_only_own_domain_permissions(self):
+        from apps.accounts.constants import ROLE_CUSTOMER
+        from apps.platform.management.commands.bootstrap_platform import (
+            ROLE_SPECS,
+            permission_ids,
+            unknown_app_labels,
+        )
+
+        self.assertEqual(unknown_app_labels(), [])
+        customer_spec = next(spec for spec in ROLE_SPECS if spec["name"] == ROLE_CUSTOMER)
+        self.assertNotIn("public", customer_spec["permissions"])
+
+        resolved_ids = permission_ids(customer_spec["permissions"]["tenant"])
+        resolved_perms = set(
+            Permission.objects.filter(pk__in=resolved_ids).values_list(
+                "content_type__app_label", "codename"
+            )
+        )
+        self.assertEqual(resolved_perms, self.EXPECTED_TENANT_PERMS)

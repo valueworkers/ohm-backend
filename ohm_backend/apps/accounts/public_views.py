@@ -16,6 +16,7 @@ from config.pagination import StandardResultsSetPagination
 
 from django_tenants.utils import get_public_schema_name, schema_context
 from apps.accounts.models import User, UserSession
+from apps.accounts.permissions import DenyCustomerAccess, DynamicModelPermissions
 from apps.accounts.services import AccountsService
 from apps.accounts.serializers import (
     ChangePasswordSerializer,
@@ -200,6 +201,7 @@ class OwnerViewSet(viewsets.ModelViewSet):
     /owners/me/         GET, PATCH own profile
     """
 
+    permission_classes = [DynamicModelPermissions, DenyCustomerAccess]
     http_method_names = ["get", "post", "patch", "put", "delete", "head", "options"]
 
     def owners_qs(self):
