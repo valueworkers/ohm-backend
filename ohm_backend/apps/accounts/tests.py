@@ -9,13 +9,9 @@ from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
 from apps.accounts.models import User
 from apps.accounts.permissions import (
-    CanManageRoles,
     DynamicModelPermissions,
-    IsSchemaAdministrator,
-    is_root_admin,
-    is_root_user,
-    is_superadmin,
-    is_tenant_admin,
+    IsPublicSchema,
+    IsTenantSchema,
 )
 from apps.accounts.serializers import (
     GroupSerializer,
@@ -90,47 +86,50 @@ class DjangoGroupsAndPermissionsTest(TestCase):
         self.change_user_perm = Permission.objects.get(content_type=self.user_ct, codename="change_user")
         self.delete_user_perm = Permission.objects.get(content_type=self.user_ct, codename="delete_user")
 
-    def test_is_superadmin(self):
-        self.assertTrue(is_superadmin(self.superuser))
-        self.assertFalse(is_superadmin(self.root_staff))
-        self.assertFalse(is_superadmin(self.regular_user))
+    def test_dynamic_model_permissions_require_django_group_permissions_without_role_bypass(self):
+        self.tenant_admin_group.permissions.clear()
+        perm_checker = DynamicModelPermissions()
+        view = DummyView(User)
 
-    def test_is_root_user(self):
-        self.assertTrue(is_root_user(self.root_staff))
-        self.assertTrue(is_root_user(self.platform_admin_user))
-        self.assertFalse(is_root_user(self.regular_user))
+        # Even membership in a named admin group does not bypass Django permissions
+        req_tenant_admin = self.factory.get("/api/users/")
+        req_tenant_admin.user = User.objects.get(pk=self.tenant_admin_user.pk)
+        self.assertFalse(perm_checker.has_permission(req_tenant_admin, view))
 
-    def test_is_root_admin(self):
-        self.assertTrue(is_root_admin(self.superuser))
-        self.assertTrue(is_root_admin(self.root_staff))
-        self.assertTrue(is_root_admin(self.platform_admin_user))
-        self.assertFalse(is_root_admin(self.regular_user))
+        # Granting view_user to the group enables GET only
+        self.tenant_admin_group.permissions.add(self.view_user_perm)
+        tenant_admin = User.objects.get(pk=self.tenant_admin_user.pk)
+        req_tenant_admin.user = tenant_admin
+        self.assertTrue(perm_checker.has_permission(req_tenant_admin, view))
 
-    def test_root_admin_has_tenant_admin_privileges(self):
-        self.assertTrue(is_tenant_admin(self.superuser))
-        self.assertTrue(is_tenant_admin(self.root_staff))
-        self.assertTrue(is_tenant_admin(self.platform_admin_user))
-        self.assertFalse(is_tenant_admin(self.regular_user))
+        req_tenant_admin_post = self.factory.post("/api/users/")
+        req_tenant_admin_post.user = tenant_admin
+        self.assertFalse(perm_checker.has_permission(req_tenant_admin_post, view))
 
-    def test_can_manage_roles_permission(self):
-        perm = CanManageRoles()
-        view = GroupViewSet()
+    def test_group_viewset_uses_django_group_permissions(self):
+        group_ct = ContentType.objects.get_for_model(Group)
+        view_group_perm = Permission.objects.get(content_type=group_ct, codename="view_group")
+        add_group_perm = Permission.objects.get(content_type=group_ct, codename="add_group")
 
-        req_super = self.factory.get("/api/groups/")
-        req_super.user = self.superuser
-        self.assertTrue(perm.has_permission(req_super, view))
+        custom_group = Group.objects.create(name="Role Viewers")
+        custom_group.permissions.add(view_group_perm)
+        self.regular_user.groups.add(custom_group)
+        viewer = User.objects.get(pk=self.regular_user.pk)
 
-        req_root = self.factory.get("/api/groups/")
-        req_root.user = self.root_staff
-        self.assertTrue(perm.has_permission(req_root, view))
+        list_view = GroupViewSet.as_view({"get": "list", "post": "create"})
+        req_get = self.factory.get("/api/groups/")
+        force_authenticate(req_get, user=viewer)
+        self.assertEqual(list_view(req_get).status_code, 200)
 
-        req_pa = self.factory.get("/api/groups/")
-        req_pa.user = self.platform_admin_user
-        self.assertTrue(perm.has_permission(req_pa, view))
+        req_post = self.factory.post("/api/groups/", {"name": "Blocked", "permissions": []}, format="json")
+        force_authenticate(req_post, user=viewer)
+        self.assertEqual(list_view(req_post).status_code, 403)
 
-        req_cust = self.factory.get("/api/groups/")
-        req_cust.user = self.regular_user
-        self.assertFalse(perm.has_permission(req_cust, view))
+        custom_group.permissions.add(add_group_perm)
+        viewer = User.objects.get(pk=self.regular_user.pk)
+        req_post = self.factory.post("/api/groups/", {"name": "Allowed Group", "permissions": []}, format="json")
+        force_authenticate(req_post, user=viewer)
+        self.assertEqual(list_view(req_post).status_code, 201)
 
     def test_create_and_manage_django_group(self):
         # Create group with permissions
@@ -205,13 +204,23 @@ class DjangoGroupsAndPermissionsTest(TestCase):
         req_post.user = user
         self.assertFalse(perm_checker.has_permission(req_post, view))
 
-        # Superadmin and Tenant admin are always allowed
+        # Django superuser is always allowed by Django's built-in backend
         req_post.user = self.superuser
         self.assertTrue(perm_checker.has_permission(req_post, view))
 
-        # Explicitly verify _check_perm checks user.groups directly
-        self.assertTrue(perm_checker._check_perm(user, "accounts.view_user"))
-        self.assertFalse(perm_checker._check_perm(user, "accounts.delete_user"))
+        # PUT/PATCH/DELETE map to change_user and delete_user
+        req_patch = self.factory.patch("/api/users/1/")
+        req_patch.user = user
+        self.assertFalse(perm_checker.has_permission(req_patch, view))
+
+        group.permissions.add(self.change_user_perm, self.delete_user_perm)
+        user = User.objects.get(pk=self.regular_user.pk)
+        req_patch.user = user
+        self.assertTrue(perm_checker.has_permission(req_patch, view))
+
+        req_delete = self.factory.delete("/api/users/1/")
+        req_delete.user = user
+        self.assertTrue(perm_checker.has_permission(req_delete, view))
 
     def test_permission_serializer(self):
         serializer = PermissionSerializer(self.view_user_perm)
@@ -549,8 +558,6 @@ class SuperUserTenantAccessTestCase(TenantTestCase):
         self.assertTrue(tenant_user.is_superuser)
         self.assertTrue(tenant_user.is_staff)
         self.assertTrue(tenant_user.is_active)
-        self.assertTrue(tenant_user.is_owner)
-        self.assertTrue(tenant_user.is_manager)
 
         # Verify tenant-issued access token can access tenant-scoped resources
         group_res = self.client.get(
@@ -809,3 +816,213 @@ class RoleStandardizationAndConsolidationTests(TestCase):
         ser = GroupSerializer(data={"name": "super admin", "permissions": []})
         self.assertFalse(ser.is_valid())
         self.assertIn("name", ser.errors)
+
+
+class DjangoGroupOnlyModelPermissionsTests(TenantTestCase):
+    """Verify model access relies exclusively on Django Group permissions with no hardcoded checks."""
+
+    @classmethod
+    def setup_tenant(cls, tenant):
+        tenant.name = "Group Perms Clinic"
+        tenant.status = "active"
+
+    def setUp(self):
+        super().setUp()
+        self.client = APIClient()
+        self.public_schema = get_public_schema_name()
+        self.custom_group = Group.objects.create(name="Custom Operator")
+        self.operator = User.objects.create_user(
+            email="operator@example.com",
+            password="Password123!",
+            is_superuser=False,
+            is_staff=False,
+            is_active=True,
+        )
+        self.operator.groups.add(self.custom_group)
+
+    def _grant(self, *perm_strings):
+        for perm_str in perm_strings:
+            app_label, codename = perm_str.split(".", 1)
+            perm = Permission.objects.get(
+                content_type__app_label=app_label,
+                codename=codename,
+            )
+            self.custom_group.permissions.add(perm)
+
+    def _refresh_operator(self):
+        return User.objects.get(pk=self.operator.pk)
+
+    def test_stripped_admin_group_and_is_staff_have_no_hardcoded_access(self):
+        tenant_admin_group = Group.objects.get(name="Tenant Admin")
+        tenant_admin_group.permissions.clear()
+
+        stripped_admin = User.objects.create_user(
+            email="stripped-admin@example.com",
+            password="Password123!",
+            is_superuser=False,
+            is_staff=True,
+            is_active=True,
+        )
+        stripped_admin.groups.add(tenant_admin_group)
+        self.client.force_authenticate(user=stripped_admin)
+
+        for url in (
+            "/api/auth/users/",
+            "/api/auth/groups/",
+            "/api/auth/permissions/",
+            "/api/catalog/venues/",
+            "/api/content/faq/",
+            "/api/billing/patients/",
+            "/api/payroll/salary-structures/",
+            "/api/payroll/reports/",
+            "/api/wallet/",
+            "/api/notifications/",
+            "/api/analytics/dashboard-kpis/",
+        ):
+            res = self.client.get(url, HTTP_X_TENANT=self.tenant.schema_name)
+            self.assertEqual(res.status_code, 403, {"url": url, "status": res.status_code, "data": getattr(res, "data", None)})
+
+    def test_custom_group_permissions_control_access_across_apps(self):
+        user = self._refresh_operator()
+        self.client.force_authenticate(user=user)
+
+        # Without permissions, every model endpoint denies access
+        for method, url in (
+            ("get", "/api/auth/users/"),
+            ("get", "/api/auth/groups/"),
+            ("post", "/api/auth/employees-bulk-upload/"),
+            ("get", "/api/catalog/venues/"),
+            ("post", "/api/catalog/assign-users/venue/"),
+            ("get", "/api/content/faq/"),
+            ("get", "/api/billing/patients/"),
+            ("get", "/api/billing/invoices/"),
+            ("get", "/api/billing/payments/"),
+            ("get", "/api/billing/bookings/"),
+            ("get", "/api/billing/secondary-bookings/"),
+            ("get", "/api/billing/availability/"),
+            ("get", "/api/payroll/employee-payroll/"),
+            ("get", "/api/payroll/salary-structures/"),
+            ("get", "/api/payroll/attendance/"),
+            ("post", "/api/payroll/attendance/"),
+            ("get", "/api/payroll/reports/"),
+            ("get", "/api/payroll/salary-transactions/"),
+            ("get", "/api/wallet/"),
+            ("get", "/api/notifications/"),
+            ("get", "/api/notifications/templates/"),
+            ("post", "/api/notifications/subscriber-notifications/"),
+            ("get", "/api/analytics/dashboard-kpis/"),
+            ("get", "/api/analytics/salary/"),
+            ("get", "/api/analytics/attendance/"),
+            ("get", "/api/analytics/payment-master/month-wise-performance/"),
+            ("get", "/api/analytics/invoices/"),
+        ):
+            res = getattr(self.client, method)(url, HTTP_X_TENANT=self.tenant.schema_name)
+            self.assertEqual(res.status_code, 403, {"method": method, "url": url, "status": res.status_code})
+
+        # Grant targeted model permissions to the custom group
+        self._grant(
+            "accounts.view_user",
+            "auth.view_group",
+            "catalog.view_venue",
+            "catalog.add_venue",
+            "content.view_faqtopic",
+            "billing.view_patient",
+            "billing.view_primaryorder",
+            "billing.view_payment",
+            "billing.view_invoice",
+            "payroll.view_salaryreport",
+            "payroll.view_attendance",
+            "wallet.view_wallet",
+            "notifications.view_notification",
+        )
+        user = self._refresh_operator()
+        self.client.force_authenticate(user=user)
+
+        for url in (
+            "/api/auth/users/",
+            "/api/auth/groups/",
+            "/api/catalog/venues/",
+            "/api/content/faq/",
+            "/api/billing/patients/",
+            "/api/billing/invoices/",
+            "/api/billing/payments/",
+            "/api/billing/bookings/",
+            "/api/payroll/employee-payroll/",
+            "/api/payroll/reports/",
+            "/api/payroll/attendance/",
+            "/api/wallet/",
+            "/api/notifications/",
+            "/api/analytics/dashboard-kpis/",
+            "/api/analytics/salary/",
+            "/api/analytics/attendance/",
+            "/api/analytics/payment-master/month-wise-performance/",
+            "/api/analytics/invoices/",
+        ):
+            res = self.client.get(url, HTTP_X_TENANT=self.tenant.schema_name)
+            self.assertEqual(res.status_code, 200, {"url": url, "status": res.status_code, "data": getattr(res, "data", None)})
+
+        # Granted catalog.add_venue allows POST on /api/catalog/venues/ and /api/catalog/assign-users/venue/
+        # (passes permission check, hits serializer validation 400 instead of 403)
+        res_assign = self.client.post(
+            "/api/catalog/assign-users/venue/",
+            {},
+            format="json",
+            HTTP_X_TENANT=self.tenant.schema_name,
+        )
+        self.assertEqual(res_assign.status_code, 400)
+
+        # Ungranted service permissions still return 403
+        res_assign_service = self.client.post(
+            "/api/catalog/assign-users/service/",
+            {},
+            format="json",
+            HTTP_X_TENANT=self.tenant.schema_name,
+        )
+        self.assertEqual(res_assign_service.status_code, 403)
+
+        # Ungranted delete_venue returns 403
+        res_del_venue = self.client.delete(
+            "/api/catalog/venues/1/",
+            HTTP_X_TENANT=self.tenant.schema_name,
+        )
+        self.assertEqual(res_del_venue.status_code, 403)
+
+    def test_public_control_plane_endpoints_use_django_group_permissions_and_schema_boundary(self):
+        # Even a tenant superuser cannot access public-only tenant management endpoints from a tenant schema
+        tenant_su = User.objects.create_superuser(
+            email="tenantsuper@example.com",
+            password="Password123!",
+        )
+        self.client.force_authenticate(user=tenant_su)
+        res_cross = self.client.get("/api/platform/tenants/", HTTP_X_TENANT=self.tenant.schema_name)
+        self.assertEqual(res_cross.status_code, 403)
+
+        # In public schema, access is governed by Django Group permissions
+        with schema_context(self.public_schema):
+            pub_group = Group.objects.create(name="Public Reviewer")
+            pub_user = User.objects.create_user(
+                email="pubreviewer@example.com",
+                password="Password123!",
+                is_superuser=False,
+                is_staff=True,
+                is_active=True,
+            )
+            pub_user.groups.set([pub_group])
+            pub_user = User.objects.get(pk=pub_user.pk)
+            self.client.force_authenticate(user=pub_user)
+
+            # Even with is_staff=True, without Django group permissions access is denied
+            self.assertEqual(self.client.get("/api/platform/tenants/").status_code, 403)
+            self.assertEqual(self.client.get("/api/platform/onboarding/requests/").status_code, 403)
+            self.assertEqual(self.client.get("/api/bug-report/modules/").status_code, 403)
+
+            # Grant view_tenant and view_module to the custom group
+            for app_label, codename in (("tenants", "view_tenant"), ("bug_report", "view_module")):
+                perm = Permission.objects.get(content_type__app_label=app_label, codename=codename)
+                pub_group.permissions.add(perm)
+            pub_user = User.objects.get(pk=pub_user.pk)
+            self.client.force_authenticate(user=pub_user)
+
+            self.assertEqual(self.client.get("/api/platform/tenants/").status_code, 200)
+            self.assertEqual(self.client.get("/api/bug-report/modules/").status_code, 200)
+            self.assertEqual(self.client.post("/api/bug-report/modules/", {}, format="json").status_code, 403)

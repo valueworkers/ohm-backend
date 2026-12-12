@@ -81,9 +81,9 @@ class SubscriptionFilter(django_filters.FilterSet):
     def filter_is_active(self, queryset, name, value):
         active_statuses = (Subscription.Status.ACTIVE, Subscription.Status.TRIAL)
         return queryset.filter(status__in=active_statuses) if value else queryset.exclude(status__in=active_statuses)
+from apps.accounts.permissions import DynamicModelPermissions, IsPublicSchema, IsTenantSchema
 from .tasks import provision_tenant_task
 from .services import send_quote, revise_quote, respond_to_quote, recalculate
-from .permissions import IsPlatformAdmin, IsTenantWorkspaceAdmin
 
 
 SUPPLY_LABELS = {
@@ -108,22 +108,11 @@ class PlanViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ("list", "retrieve"):
             return [AllowAny()]
-        return [IsPlatformAdmin()]
+        return [DynamicModelPermissions(), IsPublicSchema()]
 
     def _is_admin(self):
         u = self.request.user
-        from apps.accounts.permissions import is_root_user, is_superadmin
-        return bool(
-            u
-            and u.is_authenticated
-            and (
-                u.is_superuser
-                or is_superadmin(u)
-                or is_root_user(u)
-                or hasattr(u, "platform_admin_profile")
-                or u.is_staff
-            )
-        )
+        return bool(u and u.is_authenticated and u.has_perm("tenants.change_plan"))
 
     def get_queryset(self):
         qs = Plan.objects.prefetch_related("features")
@@ -181,7 +170,7 @@ class TenantProvisioningViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == "create":
             return [AllowAny()]
-        return [IsPlatformAdmin()]
+        return [DynamicModelPermissions(), IsPublicSchema()]
 
     def get_throttles(self):
         if self.action == "create":
@@ -316,6 +305,7 @@ class TenantProvisioningViewSet(viewsets.ModelViewSet):
 # --------------------------------------------------------------------------
 
 class TenantViewSet(viewsets.ModelViewSet):
+    permission_classes = [DynamicModelPermissions, IsPublicSchema]
     filterset_fields = ("status",)
     search_fields = ("name", "schema_name", "domains__domain")
     queryset = (
@@ -424,6 +414,7 @@ class TenantViewSet(viewsets.ModelViewSet):
 
 
 class SubscriptionViewSet(viewsets.ModelViewSet):
+    permission_classes = [DynamicModelPermissions, IsPublicSchema]
     serializer_class = SubscriptionSerializer
     filterset_class = SubscriptionFilter
     search_fields = ("tenant__name", "tenant__owners__email", "plan__name")
@@ -439,7 +430,8 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
 class MyTenantView(APIView):
     """Read or update the tenant selected by X-Tenant; no tenant ID is accepted."""
 
-    permission_classes = [IsTenantWorkspaceAdmin]
+    permission_classes = [DynamicModelPermissions, IsTenantSchema]
+    permission_model = Tenant
     parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def _serialize(self, request, tenant):
@@ -466,7 +458,8 @@ class MyTenantView(APIView):
 class MyTenantStatusView(APIView):
     """Activate or deactivate the tenant selected by X-Tenant."""
 
-    permission_classes = [IsTenantWorkspaceAdmin]
+    permission_classes = [DynamicModelPermissions, IsTenantSchema]
+    permission_model = Tenant
 
     def post(self, request, action):
         if action not in {"activate", "deactivate"}:
@@ -621,10 +614,7 @@ class QuoteViewSet(viewsets.ModelViewSet):
 class QuoteStatsView(APIView):
     """Pipeline numbers over the latest revision of each quote. Accepts the same filters as the list."""
 
-    def get_permissions(self):
-        if connection.schema_name == get_public_schema_name():
-            return [IsPlatformAdmin()]
-        return [IsAuthenticated()]
+    permission_model = Quote
 
     def get(self, request):
         qs = latest_revisions(Quote.objects.all())
@@ -665,10 +655,7 @@ class QuoteStatsView(APIView):
 class QuoteTaxSettingsView(APIView):
     """Get or update the seller GSTIN / GST state for the current schema's quote owner."""
 
-    def get_permissions(self):
-        if connection.schema_name == get_public_schema_name():
-            return [IsPlatformAdmin()]
-        return [IsAuthenticated()]
+    permission_model = QuoteTaxSettings
 
     def _get_settings(self, request):
         if connection.schema_name == get_public_schema_name():

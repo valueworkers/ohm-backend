@@ -12,7 +12,6 @@ from django.db.models.functions import Lower
 from django.utils import timezone
 
 from .constants import (
-    MANAGER_ROLE_NAMES,
     ROLE_CUSTOMER,
     ROLE_OPS_ADMIN,
     ROLE_RESOURCE_ADMIN,
@@ -168,28 +167,9 @@ class User(AbstractBaseUser, PermissionsMixin):
         return None
 
     @property
-    def is_customer(self):
-        """Whether this user belongs to the Customer group."""
-        return self.groups.filter(name__iexact=ROLE_CUSTOMER).exists()
-
-    @property
     def employee_id(self):
         profile = getattr(self, "employee_profile", None)
         return profile.employee_id if profile else None
-
-    @property
-    def is_owner(self):
-        return (
-            self.is_superuser
-            or self.groups.filter(name__iexact=ROLE_TENANT_ADMIN).exists()
-        )
-
-    @property
-    def is_manager(self):
-        return (
-            self.is_superuser
-            or self.groups.filter(build_group_name_q(*MANAGER_ROLE_NAMES, prefix="")).exists()
-        )
 
     def soft_delete(self):
         self.is_active = False

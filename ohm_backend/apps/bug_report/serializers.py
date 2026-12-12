@@ -73,9 +73,6 @@ class BugReportSerializer(serializers.ModelSerializer):
     severity_label = serializers.CharField(source="get_severity_display", read_only=True)
     status_label = serializers.CharField(source="get_status_display", read_only=True)
 
-    # only platform admins may change these (enforced in validate)
-    TRIAGE_FIELDS = ("status", "assignee", "resolution_notes")
-
     class Meta:
         model = BugReport
         fields = [
@@ -91,12 +88,6 @@ class BugReportSerializer(serializers.ModelSerializer):
         return (u.get_full_name() or u.get_username()) if u else None
 
     def validate(self, attrs):
-        user = self.context["request"].user
-        is_admin = bool(user.is_superuser or user.is_staff)  # keep in sync with IsPlatformAdminOrReadOnly
-        if not is_admin:
-            blocked = [f for f in self.TRIAGE_FIELDS if f in attrs]
-            if blocked:
-                raise serializers.ValidationError({f: "Only a platform admin can change this." for f in blocked})
         feature, module = attrs.get("feature"), attrs.get("module")
         if feature and module and feature.module_id != module.id:
             raise serializers.ValidationError({"feature": "This feature does not belong to the selected module."})

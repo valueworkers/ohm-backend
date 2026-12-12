@@ -1,6 +1,6 @@
 from django.db.models import Count, Q
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import filters, permissions, viewsets
+from rest_framework import filters, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -9,21 +9,6 @@ from .models import BugReport, Feature, Integration, Module
 from .serializers import (
     BugReportSerializer, FeatureSerializer, IntegrationSerializer, ModuleDetailSerializer, ModuleSerializer,
 )
-
-
-class IsPlatformAdminOrReadOnly(permissions.BasePermission):
-    """Any logged-in user may read; only an ohm platform admin may write.
-
-    Swap the `can_write` line for your existing platform-admin permission
-    (the one already used on the TenantProvisioning endpoints).
-    """
-
-    def has_permission(self, request, view):
-        if not (request.user and request.user.is_authenticated):
-            return False
-        if request.method in permissions.SAFE_METHODS:
-            return True
-        return bool(request.user.is_superuser or request.user.is_staff)  # <- replace
 
 
 def _counts():
@@ -38,7 +23,6 @@ def _counts():
 
 
 class ModuleViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsPlatformAdminOrReadOnly]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_class = ModuleFilter
     search_fields = ["name", "tech_stack"]
@@ -75,7 +59,6 @@ class ModuleViewSet(viewsets.ModelViewSet):
 class FeatureViewSet(viewsets.ModelViewSet):
     queryset = Feature.objects.select_related("module")
     serializer_class = FeatureSerializer
-    permission_classes = [IsPlatformAdminOrReadOnly]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_class = FeatureFilter
     search_fields = ["feature_id", "name", "notes", "tech_integration", "regulations"]
@@ -86,7 +69,6 @@ class FeatureViewSet(viewsets.ModelViewSet):
 class IntegrationViewSet(viewsets.ModelViewSet):
     queryset = Integration.objects.all()
     serializer_class = IntegrationSerializer
-    permission_classes = [IsPlatformAdminOrReadOnly]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_class = IntegrationFilter
     search_fields = ["name", "purpose", "used_in", "protocol"]
@@ -94,18 +76,10 @@ class IntegrationViewSet(viewsets.ModelViewSet):
     ordering = ["sort_order"]
 
 
-def _is_platform_admin(user):
-    return bool(user.is_superuser or user.is_staff)  # <- same stand-in as IsPlatformAdminOrReadOnly
-
-
 class BugReportViewSet(viewsets.ModelViewSet):
-    """Anyone logged in can file a bug and see their own; platform admins see and triage all.
-
-    Reporters cannot delete; only admins can.
-    """
+    """Bug reports managed using Django model permissions."""
 
     serializer_class = BugReportSerializer
-    permission_classes = [permissions.IsAuthenticated]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_class = BugReportFilter
     search_fields = ["title", "description", "steps_to_reproduce"]
@@ -113,14 +87,7 @@ class BugReportViewSet(viewsets.ModelViewSet):
     ordering = ["-created_at"]
 
     def get_queryset(self):
-        qs = BugReport.objects.select_related("module", "feature", "reporter", "assignee")
-        user = self.request.user
-        return qs if _is_platform_admin(user) else qs.filter(reporter=user)
-
-    def get_permissions(self):
-        if self.action == "destroy":
-            return [permissions.IsAuthenticated(), IsPlatformAdminOrReadOnly()]
-        return super().get_permissions()
+        return BugReport.objects.select_related("module", "feature", "reporter", "assignee")
 
     def perform_create(self, serializer):
         tenant = getattr(self.request, "tenant", None)

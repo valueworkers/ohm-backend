@@ -16,7 +16,6 @@ from config.pagination import StandardResultsSetPagination
 
 from django_tenants.utils import get_public_schema_name, schema_context
 from apps.accounts.models import User, UserSession
-from apps.accounts.permissions import is_root_user, is_superadmin
 from apps.accounts.services import AccountsService
 from apps.accounts.serializers import (
     ChangePasswordSerializer,
@@ -59,7 +58,11 @@ class UnifiedLoginView(APIView):
         if is_tenant_schema:
             with schema_context(get_public_schema_name()):
                 pub_user = find_user(data["username"])
-                if pub_user and (pub_user.is_superuser or is_superadmin(pub_user) or is_root_user(pub_user)):
+                if pub_user and (
+                    pub_user.is_superuser
+                    or pub_user.is_staff
+                    or hasattr(pub_user, "platform_admin_profile")
+                ):
                     public_superuser = pub_user
 
         if public_superuser:
@@ -252,7 +255,11 @@ class OTPRequestView(APIView):
         if not user and connection.schema_name != get_public_schema_name():
             with schema_context(get_public_schema_name()):
                 pub_user = find_user(data["username"])
-                if pub_user and (pub_user.is_superuser or is_superadmin(pub_user) or is_root_user(pub_user)):
+                if pub_user and (
+                    pub_user.is_superuser
+                    or pub_user.is_staff
+                    or hasattr(pub_user, "platform_admin_profile")
+                ):
                     user = pub_user
         # Identical response for unknown, inactive and ineligible accounts.
         if user and user.is_active:

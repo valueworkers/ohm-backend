@@ -135,7 +135,7 @@ class MedicareUserSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         password = validated_data.pop("_password", None)
         request = self.context.get("request")
-        if request and request.user.is_authenticated and (request.user.is_owner or request.user.is_manager):
+        if request and request.user.is_authenticated:
             validated_data["created_by"] = request.user
         user = User(**validated_data)
         user.set_password(password) if password else user.set_unusable_password()

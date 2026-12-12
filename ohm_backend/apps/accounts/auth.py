@@ -38,9 +38,13 @@ class TenantJWTAuthentication(JWTAuthentication):
                         public_user = super().get_user(validated_token)
                     except Exception:
                         raise AuthenticationFailed("Token is not valid for this tenant.", code="token_tenant_mismatch")
-                    from apps.accounts.permissions import is_root_user, is_superadmin
-                    is_platform_admin = public_user and (
-                        public_user.is_superuser or is_superadmin(public_user) or is_root_user(public_user)
+                    is_platform_admin = bool(
+                        public_user
+                        and (
+                            public_user.is_superuser
+                            or public_user.is_staff
+                            or hasattr(public_user, "platform_admin_profile")
+                        )
                     )
                     request = getattr(self, "_tenant_request", None)
                     tenant = getattr(request, "tenant", None)
@@ -127,9 +131,12 @@ class ScopedTokenRefreshSerializer(TokenRefreshSerializer):
             if token_schema == public_schema:
                 with schema_context(public_schema):
                     from apps.accounts.models import User
-                    from apps.accounts.permissions import is_root_user, is_superadmin
                     pub_user = User.objects.filter(pk=refresh.get(api_settings.USER_ID_CLAIM)).first()
-                    if pub_user and (pub_user.is_superuser or is_superadmin(pub_user) or is_root_user(pub_user)):
+                    if pub_user and (
+                        pub_user.is_superuser
+                        or pub_user.is_staff
+                        or hasattr(pub_user, "platform_admin_profile")
+                    ):
                         schema_to_check = public_schema
             if schema_to_check != token_schema:
                 raise InvalidToken("Refresh token does not belong to this workspace.")

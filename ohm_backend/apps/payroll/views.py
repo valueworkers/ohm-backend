@@ -8,7 +8,6 @@ from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.pagination import CursorPagination
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -19,13 +18,7 @@ from .models import (
     SalaryStructure,
     SalaryTransaction,
 )
-from .permissions import (
-    CanViewSalaryReport,
-    IsOwnerOrReadOnly,
-    IsPayrollAdminOrSelfReadOnly,
-    RootAdminThrottleExemptMixin,
-    is_admin_or_manager,
-)
+from .permissions import RootAdminThrottleExemptMixin
 from .serializers import (
     AttendanceSerializer,
     AttendanceStatusSerializer,
@@ -51,7 +44,6 @@ class EmployeePayrollViewSet(RootAdminThrottleExemptMixin, viewsets.ReadOnlyMode
     Read-only payroll summary list of employees.
     """
     serializer_class = EmployeePayrollListSerializer
-    permission_classes = [IsAuthenticated]
 
     filterset_fields = [
         "id",
@@ -86,8 +78,6 @@ class EmployeePayrollViewSet(RootAdminThrottleExemptMixin, viewsets.ReadOnlyMode
     ordering = ["first_name", "last_name"]
 
     def get_queryset(self):
-        user = self.request.user
-
         latest_salary = SalaryStructure.objects.filter(
             user=OuterRef("pk"),
         ).order_by("-effective_from", "-pk")
@@ -98,7 +88,7 @@ class EmployeePayrollViewSet(RootAdminThrottleExemptMixin, viewsets.ReadOnlyMode
         ).order_by("-processed_at", "-created_at")
 
         manager = getattr(User.objects, "employees", User.objects.all)
-        base_qs = (
+        return (
             manager()
             .select_related("employee_profile")
             .annotate(
@@ -111,17 +101,12 @@ class EmployeePayrollViewSet(RootAdminThrottleExemptMixin, viewsets.ReadOnlyMode
             )
         )
 
-        if is_admin_or_manager(user):
-            return base_qs
-        return base_qs.filter(id=user.id)
-
 
 class SalaryStructureViewSet(RootAdminThrottleExemptMixin, viewsets.ModelViewSet):
     """
     ViewSet for managing salary structures
     """
     serializer_class = SalaryStructureSerializer
-    permission_classes = [IsPayrollAdminOrSelfReadOnly]
 
     filterset_fields = [
         "user_id",
@@ -137,17 +122,11 @@ class SalaryStructureViewSet(RootAdminThrottleExemptMixin, viewsets.ModelViewSet
     ]
 
     def get_queryset(self):
-        user = self.request.user
-        if is_admin_or_manager(user):
-            queryset = SalaryStructure.objects.all()
-        else:
-            queryset = SalaryStructure.objects.filter(user=user)
-        return queryset.select_related("user").order_by("-effective_from")
+        return SalaryStructure.objects.select_related("user").order_by("-effective_from")
 
 
 class AttendanceStatusViewSet(RootAdminThrottleExemptMixin, viewsets.ModelViewSet):
     serializer_class = AttendanceStatusSerializer
-    permission_classes = [IsOwnerOrReadOnly]
 
     def get_queryset(self):
         return AttendanceStatus.objects.all()
@@ -161,14 +140,10 @@ class AttendanceView(RootAdminThrottleExemptMixin, APIView):
     GET: List all attendance records with filters
     POST: Create or Update attendance
     """
-    permission_classes = [IsAuthenticated]
+    permission_model = Attendance
 
     def get(self, request):
-        user = request.user
-        if is_admin_or_manager(user):
-            queryset = Attendance.objects.all()
-        else:
-            queryset = Attendance.objects.filter(user=user)
+        queryset = Attendance.objects.all()
 
         user_id = request.query_params.get("user_id")
         if user_id:
@@ -198,11 +173,6 @@ class AttendanceView(RootAdminThrottleExemptMixin, APIView):
         }, status=status.HTTP_200_OK)
 
     def post(self, request):
-        if not is_admin_or_manager(request.user):
-            return Response(
-                {"detail": "Only payroll administrators can record attendance."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
         user_id = request.data.get("user")
         date_val = request.data.get("date")
 
@@ -246,11 +216,9 @@ class SalaryReportViewSet(
     Read-only access to the persisted SalaryReport table.
     """
     serializer_class = SalaryReportSerializer
-    permission_classes = [CanViewSalaryReport]
 
     def get_queryset(self):
-        user = self.request.user
-        qs = SalaryReport.objects.all() if is_admin_or_manager(user) else SalaryReport.objects.filter(user=user)
+        qs = SalaryReport.objects.all()
 
         user_id = self.request.query_params.get("user_id")
         if user_id:
@@ -275,9 +243,6 @@ class SalaryReportViewSet(
         if not user_id:
             return Response({"error": "user_id is required"}, status=400)
 
-        if not (is_admin_or_manager(request.user) or str(request.user.id) == str(user_id)):
-            return Response({"detail": "You do not have permission to refresh this user's reports."}, status=403)
-
         try:
             user_id = int(user_id)
         except (TypeError, ValueError):
@@ -292,8 +257,6 @@ class SalaryReportViewSet(
     @action(detail=True, methods=["post"])
     def finalize(self, request, pk=None):
         report = self.get_object()
-        if not is_admin_or_manager(request.user):
-            return Response({"detail": "Only an admin can finalize a report."}, status=403)
 
         if report.is_finalized:
             return Response({"detail": "Already finalized."})
@@ -348,14 +311,9 @@ class SalaryTransactionViewSet(RootAdminThrottleExemptMixin, viewsets.ModelViewS
         "structure_final",
     ]
     serializer_class = SalaryTransactionSerializer
-    permission_classes = [IsPayrollAdminOrSelfReadOnly]
 
     def get_queryset(self):
-        user = self.request.user
         queryset = SalaryTransaction.objects.select_related("user", "salary_report")
-
-        if not is_admin_or_manager(user):
-            queryset = queryset.filter(user=user)
 
         latest_structure = SalaryStructure.objects.filter(
             user=OuterRef("user_id"),
@@ -378,19 +336,12 @@ class SalaryTransactionViewSet(RootAdminThrottleExemptMixin, viewsets.ModelViewS
 
     @db_transaction.atomic
     def create(self, request, *args, **kwargs):
-        user = request.user
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         salary_report = SalaryReport.objects.select_related("user").select_for_update().get(
             id=serializer.validated_data["salary_report_id"]
         )
-
-        if not is_admin_or_manager(user):
-            return Response(
-                {"detail": "You do not have permission to record payments for this report."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
 
         amount_paid = serializer.validated_data["amount_paid"]
 

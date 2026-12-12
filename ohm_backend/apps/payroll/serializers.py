@@ -82,17 +82,8 @@ class SalaryStructureSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "final_salary", "created_at", "updated_at"]
 
     def validate(self, attrs):
-        request = self.context.get("request")
         target_user = attrs.get("user", getattr(self.instance, "user", None))
         change_type = attrs.get("change_type", getattr(self.instance, "change_type", None))
-
-        if request is not None and target_user is not None:
-            requester = request.user
-            from apps.accounts.permissions import is_admin_or_manager
-            if not is_admin_or_manager(requester):
-                raise serializers.ValidationError({
-                    "user": "You do not have permission to modify salary structures for this user."
-                })
 
         if change_type == "BASE_SALARY":
             qs = SalaryStructure.objects.filter(user=target_user, change_type="BASE_SALARY")

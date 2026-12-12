@@ -1,7 +1,6 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from apps.billing.models import Invoice, Payment
@@ -18,7 +17,6 @@ from .serializers import (
     WalletSerializer,
     WalletTransactionSerializer,
 )
-from apps.accounts.permissions import is_admin_or_manager, is_root_user, is_superadmin
 from .services import WalletPaymentService
 
 
@@ -41,13 +39,9 @@ class WalletViewSet(viewsets.ReadOnlyModelViewSet):
     """
 
     serializer_class = WalletSerializer
-    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        """Users can only see their own wallet, admins can see all"""
-        if is_admin_or_manager(self.request.user):
-            return Wallet.objects.all().select_related("user")
-        return Wallet.objects.filter(user=self.request.user).select_related("user")
+        return Wallet.objects.all().select_related("user")
 
     def get_object(self):
         """Allow access to own wallet via 'my-wallet' or explicit ID"""

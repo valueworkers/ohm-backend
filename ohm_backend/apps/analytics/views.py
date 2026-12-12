@@ -24,6 +24,7 @@ from apps.billing.models import (
 from apps.payroll.models import (
     Attendance,
     AttendanceStatus,
+    SalaryReport,
     SalaryStructure,
     SalaryTransaction,
 )
@@ -34,7 +35,6 @@ from .filters import (
     build_period_filters,
     build_sort,
 )
-from .mixins import PermissionScopeMixin
 from .serializers import (
     EmployeeSalaryAnalysisSerializer,
     InvoiceListSerializer,
@@ -51,6 +51,8 @@ class DashboardKPIAPIView(APIView):
 
     Optional start_date and end_date (YYYY-MM-DD) override the period boundaries.
     """
+
+    permission_model = PrimaryOrder
 
     def get(self, request):
         today = date.today()
@@ -141,11 +143,13 @@ class DashboardKPIAPIView(APIView):
         })
 
 
-class SalaryAnalysisAPIView(PermissionScopeMixin, APIView):
+class SalaryAnalysisAPIView(APIView):
     """
     Returns paginated salary analysis per employee with period-wise breakdown.
     Computes data on-the-fly from Attendance and SalaryStructure.
     """
+
+    permission_model = SalaryReport
 
     pagination_class = api_settings.DEFAULT_PAGINATION_CLASS
 
@@ -485,7 +489,7 @@ class SalaryAnalysisAPIView(PermissionScopeMixin, APIView):
         period_order_by = [o for o in order_by if o.lstrip("-") not in emp_sort_fields] or ["-start_date"]
 
         employee_qs = (
-            self.get_user_queryset(request)
+            getattr(User.objects, "employees", User.objects.all)()
             .filter(emp_q)
             .select_related("employee_profile")
             .order_by(*employee_order_by)
@@ -547,11 +551,13 @@ class SalaryAnalysisAPIView(PermissionScopeMixin, APIView):
         return response
 
 
-class UserAttendanceAPIView(PermissionScopeMixin, APIView):
+class UserAttendanceAPIView(APIView):
     """
     Retrieve attendance data for users.
     Computes data on-the-fly from Attendance records.
     """
+
+    permission_model = Attendance
 
     pagination_class = api_settings.DEFAULT_PAGINATION_CLASS
 
@@ -566,11 +572,11 @@ class UserAttendanceAPIView(PermissionScopeMixin, APIView):
 
     def _get_single_user(self, request, user_id, start_month, end_month):
         try:
-            user = self.get_user_queryset(request).get(pk=user_id)
+            user = getattr(User.objects, "employees", User.objects.all)().get(pk=user_id)
         except Exception:
             return Response({"detail": "User not found."}, status=status.HTTP_404_NOT_FOUND)
 
-        qs = self.get_attendance_queryset(request).filter(user=user).select_related("status")
+        qs = Attendance.objects.filter(user=user).select_related("status")
         qs = self._apply_date_filters(qs, start_month, end_month)
 
         data = {
@@ -587,7 +593,7 @@ class UserAttendanceAPIView(PermissionScopeMixin, APIView):
         if errors:
             return Response({"errors": errors}, status=status.HTTP_400_BAD_REQUEST)
 
-        user_qs = self.get_user_queryset(request).filter(employee_q)
+        user_qs = getattr(User.objects, "employees", User.objects.all)().filter(employee_q)
         if order_by:
             user_qs = user_qs.order_by(*order_by)
         else:
@@ -598,7 +604,7 @@ class UserAttendanceAPIView(PermissionScopeMixin, APIView):
         paginated_ids = [u.id for u in paginated_users]
 
         qs = (
-            self.get_attendance_queryset(request)
+            Attendance.objects.all()
             .filter(user__id__in=paginated_ids)
             .select_related("user", "status")
         )
@@ -666,6 +672,8 @@ class PaymentMasterViewSet(viewsets.ViewSet):
     """
     ViewSet for monthly performance across invoices, bookings, and payments.
     """
+
+    permission_model = Payment
 
     DIGITAL_METHODS = {PaymentMethod.UPI, PaymentMethod.CARD, PaymentMethod.BANK}
     CASH_METHODS = {PaymentMethod.CASH}

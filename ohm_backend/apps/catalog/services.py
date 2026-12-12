@@ -95,7 +95,7 @@ class EntityAssignmentService:
         staff_to_add = []
 
         for emp in employees:
-            if getattr(emp, "is_manager", False) or emp.groups.filter(
+            if emp.groups.filter(
                 build_group_name_q(*MANAGER_ROLE_NAMES, prefix="")
             ).exists():
                 managers_to_add.append(emp)

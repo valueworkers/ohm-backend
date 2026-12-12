@@ -97,13 +97,6 @@ class OrderQuerySet(QuerySet):
     def exclude_status(self, statuses: list):
         return self.exclude(status__in=statuses)
 
-    def customer_visible(self, user):
-        if getattr(user, "is_customer", False):
-            return self.filter(
-                Q(patient__registered_by=user) | Q(user=user)
-            )
-        return self
-
     def filter_by_status(self, statuses: list):
         return self.filter(status__in=statuses)
 

@@ -3,7 +3,6 @@ from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -17,15 +16,12 @@ from .serializers import (
 )
 from .utils import push_notification
 
-from apps.accounts.permissions import is_admin_or_manager, is_root_user, is_superadmin
-
 User = get_user_model()
 
 
 class NotificationTemplateViewSet(viewsets.ModelViewSet):
     """CRUD for notification templates."""
     serializer_class = NotificationTemplateSerializer
-    permission_classes = [IsAuthenticated]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ["channel", "category", "is_active"]
     search_fields = ["name", "subject", "body"]
@@ -33,10 +29,7 @@ class NotificationTemplateViewSet(viewsets.ModelViewSet):
     ordering = ["-created_at"]
 
     def get_queryset(self):
-        user = self.request.user
-        if is_admin_or_manager(user):
-            return NotificationTemplate.objects.all()
-        return NotificationTemplate.objects.filter(owner=user)
+        return NotificationTemplate.objects.all()
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
@@ -51,14 +44,9 @@ class NotificationViewSet(viewsets.ModelViewSet):
     search_fields = ["title", "message"]
     ordering_fields = ["created_at", "priority", "status"]
     ordering = ["-created_at"]
-    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        user = self.request.user
-        qs = Notification.objects.select_related("owner", "recipient", "template")
-        if is_admin_or_manager(user):
-            return qs
-        return qs.filter(recipient=user)
+        return Notification.objects.select_related("owner", "recipient", "template")
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -97,6 +85,7 @@ class NotificationSubscriberView(APIView):
     """
     Receives events and creates Notification records.
     """
+    permission_model = Notification
     def post(self, request):
         serializer = NotificationSubscriberSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

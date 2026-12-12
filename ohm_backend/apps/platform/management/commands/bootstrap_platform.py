@@ -62,7 +62,11 @@ ROLE_SPECS = [
         "name": ROLE_SUPER_ADMIN,
         "permissions": {
             "public": [{}],
-            "tenant": [{"exclude_apps": SYSTEM_APPS + ["tenants"]}],
+            "tenant": [
+                {"exclude_apps": SYSTEM_APPS + ["tenants"]},
+                {"apps": ["auth"], "models": ["group"]},
+                {"apps": ["auth"], "models": ["permission"], "prefixes": ["view_"]},
+            ],
         },
     },
     # The tenant owner has "Tenant Admin" in public (own tenant view) and
@@ -76,7 +80,11 @@ ROLE_SPECS = [
                 {"apps": ["tenants"], "prefixes": ["view_"]},
                 {"apps": ["accounts"], "models": ["user"], "prefixes": ["view_", "change_"]},
             ],
-            "tenant": [{"exclude_apps": SYSTEM_APPS + ["tenants"]}],
+            "tenant": [
+                {"exclude_apps": SYSTEM_APPS + ["tenants"]},
+                {"apps": ["auth"], "models": ["group"]},
+                {"apps": ["auth"], "models": ["permission"], "prefixes": ["view_"]},
+            ],
         },
     },
     # Keep built-in workflow groups in the seed catalogue so runtime code can
@@ -99,7 +107,11 @@ ROLE_SPECS = [
     {
         "name": ROLE_OPS_ADMIN,
         "permissions": {
-            "public": [{"exclude_apps": SYSTEM_APPS}],
+            "public": [
+                {"exclude_apps": SYSTEM_APPS},
+                {"apps": ["auth"], "models": ["group"]},
+                {"apps": ["auth"], "models": ["permission"], "prefixes": ["view_"]},
+            ],
             "tenant": [{"apps": ["accounts", "billing"]}],
         },
     },

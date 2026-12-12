@@ -14,7 +14,7 @@ from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 import django_filters
-from rest_framework import permissions, serializers, status, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.response import Response
@@ -82,36 +82,6 @@ from .services import (
     void_invoice,
 )
 from .utils import DateParser, PaymentMappingService, MonthAvailabilityChecker, SecondaryOrderHelper
-
-
-class BookingAccessPermission(permissions.BasePermission):
-    """Customers can manage their own primary bookings; staff manage bookings and periods."""
-
-    def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated)
-
-    def has_object_permission(self, request, view, obj):
-        user = request.user
-        if request.method in permissions.SAFE_METHODS:
-            return True
-        if user.is_superuser or getattr(user, "is_owner", False) or getattr(user, "is_manager", False):
-            return True
-        return bool(
-            isinstance(view, PrimaryOrderViewSet)
-            and getattr(user, "is_customer", False)
-            and getattr(obj, "user_id", None) == user.pk
-            and request.method in ("PUT", "PATCH")
-        )
-
-
-class BookingStaffWritePermission(permissions.BasePermission):
-    def has_permission(self, request, view):
-        user = request.user
-        return bool(
-            user and user.is_authenticated
-            and (request.method in permissions.SAFE_METHODS or user.is_superuser
-                 or getattr(user, "is_owner", False) or getattr(user, "is_manager", False))
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -240,11 +210,7 @@ class PatientViewSet(viewsets.ModelViewSet):
     ordering = ["first_name", "last_name"]
 
     def get_queryset(self):
-        user = self.request.user
-        if user.is_superuser or user.is_owner:
-            queryset = Patient.objects.all()
-        else:
-            queryset = Patient.objects.filter(registered_by=user)
+        queryset = Patient.objects.all()
 
         return queryset.annotate(
             emr_count=Count("documents", distinct=True),
@@ -316,7 +282,6 @@ class PatientViewSet(viewsets.ModelViewSet):
 class PrimaryOrderViewSet(viewsets.ModelViewSet):
     """Manage patient bookings and their nested billing periods."""
 
-    permission_classes = (BookingAccessPermission,)
     search_fields = (
         "patient__id", "patient__patient_id", "=patient__phone", "=patient__email",
         "patient__first_name", "patient__last_name",
@@ -362,9 +327,6 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = self._base_queryset()
-        user = self.request.user
-        if getattr(user, "is_customer", False):
-            qs = qs.filter(user=user)
         params = self.request.query_params
         if params.get("package"):
             qs = qs.filter(secondary_orders__package_id=params["package"]).distinct()
@@ -490,8 +452,6 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def change_status(self, request, pk=None):
         order = self.get_object()
-        if not (request.user.is_superuser or getattr(request.user, "is_owner", False) or getattr(request.user, "is_manager", False)):
-            return Response({"detail": "You do not have permission to change booking status."}, status=status.HTTP_403_FORBIDDEN)
         new_status = request.data.get("status")
         if new_status not in BookingStatus.values:
             return Response({"status": "A valid status is required."}, status=status.HTTP_400_BAD_REQUEST)
@@ -519,8 +479,6 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def add_ternary_service(self, request, pk=None):
         order = self.get_object()
-        if not (request.user.is_superuser or getattr(request.user, "is_owner", False) or getattr(request.user, "is_manager", False)):
-            return Response({"detail": "You do not have permission to add services to this booking."}, status=status.HTTP_403_FORBIDDEN)
         create_serializer = TernaryOrderCreateSerializer(data=request.data, context=self.get_serializer_context())
         create_serializer.is_valid(raise_exception=True)
         values = create_serializer.validated_data
@@ -540,8 +498,6 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def update_ternary_service(self, request, pk=None):
         order = self.get_object()
-        if not (request.user.is_superuser or getattr(request.user, "is_owner", False) or getattr(request.user, "is_manager", False)):
-            return Response({"detail": "You do not have permission to update services on this booking."}, status=status.HTTP_403_FORBIDDEN)
         try:
             ternary = TernaryOrder.objects.select_related("secondary_order", "package", "venue", "service").get(
                 pk=request.data.get("ternary_order_id"), secondary_order__primary_order=order
@@ -579,7 +535,6 @@ class SecondaryOrderViewSet(viewsets.ModelViewSet):
     """Manage individual billing periods and their service line items."""
 
     serializer_class = SecondaryOrderSerializer
-    permission_classes = (BookingStaffWritePermission,)
     filterset_fields = {
         "primary_order": ["exact"],
         "primary_order__patient": ["exact"],
@@ -598,8 +553,6 @@ class SecondaryOrderViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = SecondaryOrder.objects.select_related("primary_order__patient", "primary_order__user", "package", "venue", "service").prefetch_related("ternary_orders__package", "ternary_orders__venue", "ternary_orders__service")
-        if getattr(self.request.user, "is_customer", False):
-            qs = qs.filter(primary_order__user=self.request.user)
         params = self.request.query_params
         if params.get("from"):
             qs = qs.filter(end_datetime__gte=params["from"])
@@ -646,7 +599,8 @@ class SecondaryOrderViewSet(viewsets.ModelViewSet):
 
 
 class PatientMonthAvailabilityView(APIView):
-    permission_classes = (permissions.IsAuthenticated,)
+    permission_model = Patient
+
     def get(self, request, *args, **kwargs):
         return self._handle(request.query_params)
 
@@ -657,12 +611,7 @@ class PatientMonthAvailabilityView(APIView):
         serializer = MonthAvailabilityRequestSerializer(data=data)
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
-        patient = get_object_or_404(Patient, pk=values["patient_id"])
-        user = self.request.user
-        if getattr(user, "is_customer", False) and not PrimaryOrder.objects.filter(
-            patient=patient, user=user
-        ).exists():
-            return Response({"detail": "Patient was not found."}, status=status.HTTP_404_NOT_FOUND)
+        get_object_or_404(Patient, pk=values["patient_id"])
         result = MonthAvailabilityChecker(
             patient_id=values["patient_id"], month=values["month"], year=values["year"],
             exclude_order_id=values.get("exclude_order_id"),
@@ -680,8 +629,6 @@ class LobbyOrderViewSet(PrimaryOrderViewSet):
     @transaction.atomic
     def bulk_action(self, request, pk=None):
         order = self.get_object()
-        if not (request.user.is_superuser or getattr(request.user, "is_owner", False) or getattr(request.user, "is_manager", False)):
-            return Response({"detail": "You do not have permission to process lobby bookings."}, status=status.HTTP_403_FORBIDDEN)
         ids = request.data.get("ids", [])
         action_name = request.data.get("action")
         choices = {"APPROVE": BookingStatus.BOOKED, "REJECT": BookingStatus.CANCELLED, "HOLD": BookingStatus.HOLD}
@@ -916,10 +863,6 @@ class InvoiceViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        user = self.request.user
-        # Filter by customer
-        if getattr(user, "is_customer", False):
-            queryset = queryset.filter(Q(patient__registered_by=user)|Q(user=user))
         return self._apply_period_filter(queryset)
 
     def list(self, request, *args, **kwargs):
@@ -1253,9 +1196,8 @@ class PaymentViewSet(viewsets.ModelViewSet):
     ordering = ['-created_at']
     
     def get_queryset(self):
-        """Get payments for invoices belonging to current user"""
+        """Get payments"""
         queryset = Payment.objects.select_related('invoice', 'patient')
-        user = self.request.user
 
         is_mapped = self.request.query_params.get("is_mapped")
 
@@ -1272,10 +1214,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
                     Q(patient__isnull=True) |
                     Q(invoice__isnull=True)
                 )
-                    
-        if getattr(user, "is_customer", False):
-            queryset = queryset.filter(Q(patient__registered_by=user) | Q(recorded_by=user))
-    
+
         return queryset
     
     def get_serializer_class(self):

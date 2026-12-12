@@ -38,7 +38,7 @@ from apps.accounts.models import (
     EmployeeProfile, ShiftSchedule, StaffForHire,
     User, UserDocument, UserDocumentFile, UserSession,
 )
-from apps.accounts.permissions import CanManageRoles, IsTenantAdmin, IsTenantSchema
+from apps.accounts.permissions import DynamicModelPermissions, IsTenantSchema
 from apps.accounts.serializers import (
     CustomerRegisterSerializer,
     BulkEmployeeUploadSerializer,
@@ -121,9 +121,9 @@ class UserViewSet(
 
 
 class OpsManagerViewSet(viewsets.ModelViewSet):
-    """Tenant-admin CRUD for accounts assigned to the Ops Admin group."""
+    """CRUD for accounts assigned to the Ops Admin group."""
     serializer_class = OpsManagerSerializer
-    permission_classes = [IsTenantAdmin, IsTenantSchema]
+    permission_classes = [DynamicModelPermissions, IsTenantSchema]
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
@@ -135,10 +135,9 @@ class OpsManagerViewSet(viewsets.ModelViewSet):
         instance.soft_delete()
 
 class GroupViewSet(viewsets.ModelViewSet):
-    """CRUD for Django permission groups (used as roles); managed by Superadmin, Root user, and Tenant Admin."""
+    """CRUD for Django permission groups (used as roles)."""
 
     serializer_class = GroupSerializer
-    permission_classes = [CanManageRoles]
     queryset = Group.objects.prefetch_related("permissions__content_type", "user_set").order_by("name")
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ["name"]
@@ -208,7 +207,6 @@ class PermissionViewSet(viewsets.ReadOnlyModelViewSet):
     """Read-only view for available Django permissions."""
 
     serializer_class = PermissionSerializer
-    permission_classes = [CanManageRoles]
     queryset = Permission.objects.select_related("content_type").order_by("content_type__app_label", "codename")
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ["content_type__app_label", "content_type__model"]
@@ -459,12 +457,11 @@ class StaffForHireViewSet(viewsets.ModelViewSet):
         service = self.request.query_params.get("available_for")
         if service:
             queryset = queryset.filter(available_for__contains=[service])
-        if not self.request.user.is_owner:
-            queryset = queryset.filter(is_active=True, is_available=True)
         return queryset
 
 class BulkEmployeeUploadAPIView(APIView):
-    permission_classes = [IsAuthenticated, IsTenantAdmin]
+    permission_classes = [DynamicModelPermissions, IsTenantSchema]
+    permission_model = User
     parser_classes = [MultiPartParser, FormParser]
     MAX_ROWS = 1000
 
