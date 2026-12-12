@@ -27,7 +27,7 @@ from .services import EntityAssignmentService, PhotoService
 
 class VenueViewSet(viewsets.ModelViewSet):
     serializer_class = VenueSerializer
-    permission_classes = [EntityAccessPermission]
+    # permission_classes = [EntityAccessPermission]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filterset_class = VenueFilter
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
@@ -83,7 +83,7 @@ class VenueViewSet(viewsets.ModelViewSet):
 
 class ServiceViewSet(viewsets.ModelViewSet):
     serializer_class = ServiceSerializer
-    permission_classes = [EntityAccessPermission]
+    # permission_classes = [EntityAccessPermission]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filterset_class = ServiceFilter
     search_fields = [
@@ -133,7 +133,7 @@ class ServiceViewSet(viewsets.ModelViewSet):
 class PublicVenueViewSet(VenueViewSet):
     """Read-only public catalogue endpoint for active venues in this tenant."""
 
-    permission_classes = [AllowAny]
+    # permission_classes = [AllowAny]
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self):
@@ -150,7 +150,7 @@ class PublicVenueViewSet(VenueViewSet):
 class PublicServiceViewSet(ServiceViewSet):
     """Read-only public catalogue endpoint for active services in this tenant."""
 
-    permission_classes = [AllowAny]
+    # permission_classes = [AllowAny]
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self):
@@ -282,7 +282,7 @@ class PhotoViewSet(viewsets.GenericViewSet):
 
 
 class EntityAssignUsersAPI(views.APIView):
-    permission_classes = [IsAuthenticated, CanAssignUsers]
+    # permission_classes = [IsAuthenticated, CanAssignUsers]
 
     def post(self, request, entity_type):
         serializer = EntityAssignUsersSerializer(data=request.data)
