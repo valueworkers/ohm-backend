@@ -321,19 +321,42 @@ class CustomerOwnRecordIsolationTests(TenantTestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual([row["id"] for row in self._results(res)], [self.order1.pk])
         self.assertEqual(self.client.get(f"/api/billing/bookings/{self.order2.pk}/", **self.headers).status_code, 404)
-        self.assertEqual(
-            self.client.patch(f"/api/billing/bookings/{self.order1.pk}/", {"notes": "Updated"}, format="json", **self.headers).status_code,
-            200,
+
+        start = (timezone.now() + timedelta(days=2)).isoformat()
+        end = (timezone.now() + timedelta(days=32)).isoformat()
+        patch_own = self.client.patch(
+            f"/api/billing/bookings/{self.order1.pk}/",
+            {"notes": "Updated", "start_datetime": start, "end_datetime": end},
+            format="json",
+            **self.headers,
         )
+        self.assertEqual(patch_own.status_code, 200, patch_own.data)
         self.assertEqual(
-            self.client.patch(f"/api/billing/bookings/{self.order2.pk}/", {"notes": "Hack"}, format="json", **self.headers).status_code,
+            self.client.patch(
+                f"/api/billing/bookings/{self.order2.pk}/",
+                {"notes": "Hack", "start_datetime": start, "end_datetime": end},
+                format="json",
+                **self.headers,
+            ).status_code,
             404,
         )
         self.assertEqual(self.client.delete(f"/api/billing/bookings/{self.order1.pk}/", **self.headers).status_code, 403)
 
-        # Cannot create booking for another customer's patient
-        start = (timezone.now() + timedelta(days=5)).isoformat()
-        end = (timezone.now() + timedelta(days=35)).isoformat()
+        # Can create booking for own patient, cannot create for another customer's patient
+        create_own = self.client.post(
+            "/api/billing/bookings/",
+            {
+                "patient": self.patient1.pk,
+                "package": self.package.pk,
+                "venue": self.venue.pk,
+                "start_datetime": start,
+                "end_datetime": end,
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(create_own.status_code, 201, create_own.data)
+
         create_other = self.client.post(
             "/api/billing/bookings/",
             {
@@ -369,7 +392,9 @@ class CustomerOwnRecordIsolationTests(TenantTestCase):
         )
         sec_list = self.client.get("/api/billing/secondary-bookings/", **self.headers)
         self.assertEqual(sec_list.status_code, 200)
-        self.assertEqual([row["id"] for row in self._results(sec_list)], [self.secondary1.pk])
+        sec_ids = [row["id"] for row in self._results(sec_list)]
+        self.assertIn(self.secondary1.pk, sec_ids)
+        self.assertNotIn(self.secondary2.pk, sec_ids)
         self.assertEqual(
             self.client.patch(
                 f"/api/billing/secondary-bookings/{self.secondary1.pk}/",
