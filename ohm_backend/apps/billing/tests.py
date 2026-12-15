@@ -1125,3 +1125,87 @@ class BookingLobbyAndAcceptanceTests(TenantTestCase):
             self.assertEqual(inv.paid_amount, inv.subtotal)
             self.assertEqual(inv.remaining_amount, Decimal("0.00"))
             self.assertEqual(inv.status, InvoiceStatus.PAID)
+
+    def test_registration_fee_hidden_from_secondary_views_and_marked_paid(self):
+        # Dec 16 -> Jan 16 booking with package registration fee
+        booking_res = self.client.post(
+            "/api/billing/bookings/",
+            {
+                "patient": self.patient.pk,
+                "package": self.monthly_pkg.pk,
+                "venue": self.venue.pk,
+                "start_datetime": "2026-12-16T00:00:00+05:30",
+                "end_datetime": "2027-01-16T00:00:00+05:30",
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(booking_res.status_code, 201, booking_res.data)
+        self.assertEqual(booking_res.data["secondary_orders_count"], 1)
+
+        order = PrimaryOrder.objects.get(pk=booking_res.data["id"])
+        self.assertEqual(order.total_bill, Decimal("9500.00"))
+        self.assertEqual(order.secondary_orders.filter(is_registration_fee=True).count(), 1)
+        self.assertEqual(order.secondary_orders.filter(is_registration_fee=False).count(), 1)
+
+        # Secondary bookings list hides registration-fee rows by default
+        sec_list = self.client.get(
+            f"/api/billing/secondary-bookings/?primary_order={order.pk}",
+            **self.headers,
+        )
+        self.assertEqual(sec_list.status_code, 200, sec_list.data)
+        sec_rows = self._results(sec_list)
+        self.assertEqual(len(sec_rows), 1)
+        self.assertFalse(sec_rows[0]["is_registration_fee"])
+
+        # Explicit filter still allows inspecting registration-fee rows if requested
+        reg_list = self.client.get(
+            f"/api/billing/secondary-bookings/?primary_order={order.pk}&is_registration_fee=true",
+            **self.headers,
+        )
+        self.assertEqual(reg_list.status_code, 200, reg_list.data)
+        reg_rows = self._results(reg_list)
+        self.assertEqual(len(reg_rows), 1)
+        self.assertTrue(reg_rows[0]["is_registration_fee"])
+
+        # Availability calendar on Dec 16 only shows the service period, not the registration fee row
+        avail_res = self.client.get(
+            f"/api/billing/availability/?patient_id={self.patient.pk}&month=12&year=2026",
+            **self.headers,
+        )
+        self.assertEqual(avail_res.status_code, 200, avail_res.data)
+        dec_16 = next(d for d in avail_res.data["calendar"] if d["date"] == "2026-12-16")
+        self.assertEqual(len(dec_16["bookings"]), 1)
+
+        # Second booking for same patient does not duplicate an active registration-fee row
+        second_res = self.client.post(
+            "/api/billing/bookings/",
+            {
+                "patient": self.patient.pk,
+                "package": self.monthly_pkg.pk,
+                "venue": self.venue.pk,
+                "start_datetime": "2027-02-01T00:00:00+05:30",
+                "end_datetime": "2027-03-01T00:00:00+05:30",
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(second_res.status_code, 201, second_res.data)
+        second_order = PrimaryOrder.objects.get(pk=second_res.data["id"])
+        self.assertEqual(second_order.total_bill, Decimal("9000.00"))
+        self.assertFalse(second_order.secondary_orders.filter(is_registration_fee=True).exists())
+
+        # Paying the registration-fee invoice marks patient.is_registration_fees_paid = True
+        pay_res = self.client.post(
+            "/api/billing/payments/upfront-payment/",
+            {
+                "primary_order_id": order.pk,
+                "amount": "9500.00",
+                "method": PaymentMethod.CASH,
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(pay_res.status_code, 201, pay_res.data)
+        self.patient.refresh_from_db()
+        self.assertTrue(self.patient.is_registration_fees_paid)

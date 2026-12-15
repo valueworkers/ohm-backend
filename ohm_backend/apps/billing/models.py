@@ -1710,6 +1710,17 @@ class Invoice(models.Model):
         else:
             self.status = InvoiceStatus.ISSUED
         self.save(update_fields=["status", "updated_at"])
+        if self.status == InvoiceStatus.PAID and self.secondary_order_id:
+            sec = self.secondary_order
+            if sec.is_registration_fee:
+                patient_id = self.patient_id or (
+                    sec.primary_order.patient_id if sec.primary_order_id else None
+                )
+                if patient_id:
+                    Patient.objects.filter(
+                        pk=patient_id,
+                        is_registration_fees_paid=False,
+                    ).update(is_registration_fees_paid=True)
 
     def recalculate_payments(self) -> None:
         """Recompute paid_amount, remaining_amount and status from payments."""

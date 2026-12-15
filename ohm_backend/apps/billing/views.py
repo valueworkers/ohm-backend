@@ -472,7 +472,13 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
         data["booking_type"] = package.package_type
         order = PrimaryOrder.objects.create(user=request.user, **data)
         patient = order.patient
-        if not patient.is_registration_fees_paid and package.registration_fees > 0:
+        has_active_registration_fee = SecondaryOrder.objects.filter(
+            primary_order__patient=patient,
+            is_registration_fee=True,
+        ).exclude(
+            Q(status=BookingStatus.CANCELLED) | Q(primary_order__status=BookingStatus.CANCELLED)
+        ).exists()
+        if not patient.is_registration_fees_paid and not has_active_registration_fee and package.registration_fees > 0:
             SecondaryOrder.objects.create(
                 primary_order=order, package=package, venue=venue, service=service,
                 client_address=client_address, booking_type=package.package_type,
@@ -667,6 +673,8 @@ class SecondaryOrderViewSet(viewsets.ModelViewSet):
                 | Q(primary_order__patient__registered_by=self.request.user)
             )
         params = self.request.query_params
+        if self.action == "list" and not params.get("is_registration_fee"):
+            qs = qs.filter(is_registration_fee=False)
         if params.get("from"):
             qs = qs.filter(end_datetime__gte=params["from"])
         if params.get("to"):

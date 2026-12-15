@@ -361,7 +361,7 @@ class PrimaryOrderSerializer(serializers.ModelSerializer):
         return self._location_info(obj)["location"]
 
     def get_secondary_orders_count(self, obj):
-        return obj.secondary_orders.count()
+        return sum(1 for secondary in obj.secondary_orders.all() if not secondary.is_registration_fee)
 
     class Meta:
         model = PrimaryOrder

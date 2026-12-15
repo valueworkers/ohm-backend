@@ -317,6 +317,7 @@ class SecondaryOrderHelper:
     ) -> SecondaryOrder:
         try:
             return primary_order.secondary_orders.get(
+                is_registration_fee=False,
                 start_datetime__lte=start_dt,
                 end_datetime__gte=end_dt,
             )
@@ -461,6 +462,7 @@ class MonthAvailabilityChecker:
         qs = (
             SecondaryOrder.objects.filter(
                 primary_order__patient_id=self.patient_id,
+                is_registration_fee=False,
                 start_datetime__lt=self.month_end,
                 end_datetime__gt=self.month_start,
             )
