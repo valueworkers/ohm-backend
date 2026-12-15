@@ -1548,6 +1548,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
         # ── Get or create invoices per SecondaryOrder ──────────────────────────
         invoices = []
         for secondary in secondary_orders:
+            subtotal = secondary.subtotal or Decimal("0.00")
             invoice, created = Invoice.objects.get_or_create(
                 secondary_order=secondary,
                 period_start=secondary.start_datetime,
@@ -1555,13 +1556,18 @@ class PaymentViewSet(viewsets.ModelViewSet):
                 defaults={
                     "patient":          primary_order.patient,
                     "user":             primary_order.user,
-                    "subtotal":         secondary.subtotal,
-                    "status":           InvoiceStatus.UNPAID
+                    "subtotal":         subtotal,
+                    "total_amount":     subtotal,
+                    "remaining_amount": subtotal,
+                    "status":           InvoiceStatus.UNPAID,
+                    "booking_entity":   getattr(secondary, "booking_entity", getattr(primary_order, "booking_entity", BookingEntity.VENUE)),
+                    "venue":            secondary.venue,
+                    "service":          secondary.service,
                 },
             )
 
             if not created:
-                invoice.subtotal         = secondary.subtotal
+                invoice.subtotal         = subtotal
                 invoice.total_amount     = (
                     invoice.subtotal +
                     invoice.premium_amount +
@@ -1589,6 +1595,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
         total_remaining = sum(inv.remaining_amount for inv in invoices)
 
         if amount > total_remaining:
+            transaction.set_rollback(True)
             return Response(
                 {
                     'error': f'Payment amount {amount} exceeds total outstanding balance {total_remaining}.',
@@ -1604,6 +1611,8 @@ class PaymentViewSet(viewsets.ModelViewSet):
         for invoice in invoices:
             if remaining_pot <= 0:
                 break
+            if invoice.remaining_amount <= 0:
+                continue
 
             amount_for_this = min(invoice.remaining_amount, remaining_pot)
             remaining_pot -= amount_for_this

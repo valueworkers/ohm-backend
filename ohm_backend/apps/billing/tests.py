@@ -856,14 +856,24 @@ class BookingLobbyAndAcceptanceTests(TenantTestCase):
         self.assertEqual(list(raw_order.secondary_orders.values_list("status", flat=True)), [BookingStatus.LOBBY])
 
         # Direct SecondaryOrder API & ORM creation default to LOBBY
+        sec_primary = PrimaryOrder.objects.create(
+            user=self.admin,
+            patient=self.patient,
+            booking_entity=BookingEntity.VENUE,
+            booking_type=BookingType.IN_HOUSE,
+            start_datetime=now + timedelta(days=30),
+            end_datetime=now + timedelta(days=40),
+        )
+        self.assertEqual(sec_primary.status, BookingStatus.LOBBY)
+
         sec_api_res = self.client.post(
             "/api/billing/secondary-bookings/",
             {
-                "primary_order": ongoing_order.pk,
+                "primary_order": sec_primary.pk,
                 "package": self.daily_pkg.pk,
                 "venue": self.venue.pk,
-                "start_datetime": (now + timedelta(days=21)).isoformat(),
-                "end_datetime": (now + timedelta(days=22)).isoformat(),
+                "start_datetime": (now + timedelta(days=31)).isoformat(),
+                "end_datetime": (now + timedelta(days=32)).isoformat(),
             },
             format="json",
             **self.headers,
@@ -872,11 +882,11 @@ class BookingLobbyAndAcceptanceTests(TenantTestCase):
         self.assertEqual(sec_api_res.data["status"], BookingStatus.LOBBY)
 
         sec_orm = SecondaryOrder.objects.create(
-            primary_order=ongoing_order,
+            primary_order=sec_primary,
             package=self.daily_pkg,
             venue=self.venue,
-            start_datetime=now + timedelta(days=23),
-            end_datetime=now + timedelta(days=24),
+            start_datetime=now + timedelta(days=33),
+            end_datetime=now + timedelta(days=34),
         )
         self.assertEqual(sec_orm.status, BookingStatus.LOBBY)
 
@@ -901,8 +911,8 @@ class BookingLobbyAndAcceptanceTests(TenantTestCase):
             package=self.daily_pkg,
             venue=self.venue,
             service=self.service,
-            start_datetime=now + timedelta(days=23, hours=1),
-            end_datetime=now + timedelta(days=23, hours=5),
+            start_datetime=now + timedelta(days=33, hours=1),
+            end_datetime=now + timedelta(days=33, hours=5),
         )
         self.assertEqual(ternary_orm.status, BookingStatus.LOBBY)
 
@@ -1062,3 +1072,56 @@ class BookingLobbyAndAcceptanceTests(TenantTestCase):
         )
         self.assertEqual(reject_res.status_code, 200, reject_res.data)
         self.assertEqual(reject_res.data["status"], BookingStatus.CANCELLED)
+
+    def test_upfront_payment_succeeds_on_first_attempt(self):
+        now = timezone.now()
+        booking_res = self.client.post(
+            "/api/billing/bookings/",
+            {
+                "patient": self.patient.pk,
+                "package": self.monthly_pkg.pk,
+                "venue": self.venue.pk,
+                "start_datetime": (now + timedelta(days=1)).isoformat(),
+                "end_datetime": (now + timedelta(days=20)).isoformat(),
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(booking_res.status_code, 201, booking_res.data)
+        order = PrimaryOrder.objects.get(pk=booking_res.data["id"])
+        self.assertEqual(order.total_bill, Decimal("9500.00"))
+        self.assertFalse(Invoice.objects.filter(secondary_order__primary_order=order).exists())
+
+        # Overpayment fails cleanly and rolls back invoice creation
+        overpay_res = self.client.post(
+            "/api/billing/payments/upfront-payment/",
+            {
+                "primary_order_id": order.pk,
+                "amount": "99999.00",
+                "method": PaymentMethod.CASH,
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(overpay_res.status_code, 400, overpay_res.data)
+        self.assertEqual(overpay_res.data["total_remaining"], "9500.00")
+        self.assertFalse(Invoice.objects.filter(secondary_order__primary_order=order).exists())
+
+        # Exact upfront payment succeeds on the very first attempt
+        pay_res = self.client.post(
+            "/api/billing/payments/upfront-payment/",
+            {
+                "primary_order_id": order.pk,
+                "amount": "9500.00",
+                "method": PaymentMethod.UPI,
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(pay_res.status_code, 201, pay_res.data)
+        self.assertEqual(pay_res.data["total_paid"], "9500.00")
+        for inv in Invoice.objects.filter(secondary_order__primary_order=order):
+            self.assertEqual(inv.total_amount, inv.subtotal)
+            self.assertEqual(inv.paid_amount, inv.subtotal)
+            self.assertEqual(inv.remaining_amount, Decimal("0.00"))
+            self.assertEqual(inv.status, InvoiceStatus.PAID)
