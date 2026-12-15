@@ -634,7 +634,6 @@ class Command(BaseCommand):
         service_ct = ContentType.objects.get(app_label="catalog", model="service")
 
         for r in packages:
-            owner_id = id_maps["users"].get(r[8])
             legacy_app, legacy_model, legacy_obj = r[12], r[13], r[11]
             target_ct = None
             target_obj = None
@@ -647,7 +646,6 @@ class Command(BaseCommand):
                 target_obj = id_maps["services"].get(legacy_obj)
 
             pkg = Package.objects.create(
-                owner_id=owner_id,
                 content_type=target_ct,
                 object_id=target_obj,
                 name=r[1],

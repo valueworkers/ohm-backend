@@ -271,12 +271,6 @@ class Location(models.Model):
 class Package(models.Model):
     """Pricing package that can be attached to a Venue, Service, or Resource."""
 
-    owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="billing_packages",
-    )
-
     content_type = models.ForeignKey(
         ct_models.ContentType,
         on_delete=models.CASCADE,
@@ -312,7 +306,6 @@ class Package(models.Model):
         indexes = [
             models.Index(fields=["content_type", "object_id"]),
             models.Index(fields=["package_type", "is_active"]),
-            models.Index(fields=["owner", "-created_at"]),
         ]
 
     def save(self, *args, **kwargs):

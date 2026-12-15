@@ -57,7 +57,6 @@ class LocationSerializer(serializers.ModelSerializer):
 
 
 class PackageSerializer(serializers.ModelSerializer):
-    owner_name = serializers.CharField(source="owner.get_full_name", read_only=True)
     belongs_to_type = serializers.CharField(source="content_type.model", read_only=True, allow_null=True)
 
     class Meta:

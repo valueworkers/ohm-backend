@@ -175,7 +175,7 @@ class PackageFilter(django_filters.FilterSet):
     class Meta:
         model = Package
         fields = (
-            "owner", "content_type", "object_id", "package_type", "period",
+            "content_type", "object_id", "package_type", "period",
             "is_active",
         )
 
@@ -183,7 +183,7 @@ class PackageFilter(django_filters.FilterSet):
 class PackageViewSet(viewsets.ModelViewSet):
     """Manage care packages inside the active tenant schema."""
 
-    queryset = Package.objects.select_related("owner", "content_type").all()
+    queryset = Package.objects.select_related("content_type").all()
     serializer_class = PackageSerializer
     filterset_class = PackageFilter
     search_fields = ("name", "description")

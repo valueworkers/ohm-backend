@@ -51,11 +51,11 @@ class AnalyticsSmokeTests(TenantTestCase):
         self.venue2 = Venue.objects.create(owner=self.admin, name="Beta Clinic", location=self.loc2)
         self.service = Service.objects.create(owner=self.admin, name="Care", service_type=BookingType.IN_HOUSE)
         self.pkg1 = Package.objects.create(
-            owner=self.admin, name="Monthly Alpha", price=Decimal("5000.00"),
+            name="Monthly Alpha", price=Decimal("5000.00"),
             package_type=BookingType.IN_HOUSE, period=PeriodChoices.MONTHLY,
         )
         self.pkg2 = Package.objects.create(
-            owner=self.admin, name="Daily Beta", price=Decimal("1000.00"),
+            name="Daily Beta", price=Decimal("1000.00"),
             package_type=BookingType.OPD, period=PeriodChoices.DAILY,
         )
         self.patient = Patient.objects.create(

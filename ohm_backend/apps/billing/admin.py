@@ -134,10 +134,9 @@ class LocationAdmin(TenantModelAdmin):
 
 @admin.register(Package)
 class PackageAdmin(TenantModelAdmin):
-    list_display = ("name", "owner", "package_type", "period", "price", "registration_fees", "is_active", "content_type", "created_at")
+    list_display = ("name", "package_type", "period", "price", "registration_fees", "is_active", "content_type", "created_at")
     list_filter = ("package_type", "period", "is_active", "created_at")
-    search_fields = ("name", "description", "owner__email", "owner__first_name")
-    raw_id_fields = ("owner",)
+    search_fields = ("name", "description")
     readonly_fields = ("created_at", "updated_at")
 
 

@@ -61,7 +61,6 @@ class CustomerOwnRecordIsolationTests(TenantTestCase):
 
         self.venue = Venue.objects.create(owner=self.admin, name="Care Home A")
         self.package = Package.objects.create(
-            owner=self.admin,
             name="Monthly Care",
             price=Decimal("1000.00"),
             package_type=BookingType.IN_HOUSE,
@@ -546,14 +545,12 @@ class LocationIncorporationTests(TenantTestCase):
         self.service.venue.add(self.venue_kora)
 
         self.package_inhouse = Package.objects.create(
-            owner=self.admin,
             name="In-House Monthly",
             price=Decimal("10000.00"),
             package_type=BookingType.IN_HOUSE,
             period=PeriodChoices.MONTHLY,
         )
         self.package_opd = Package.objects.create(
-            owner=self.admin,
             name="OPD Daily",
             price=Decimal("500.00"),
             package_type=BookingType.OPD,
@@ -718,3 +715,27 @@ class LocationIncorporationTests(TenantTestCase):
         pay_tern_res = self.client.get(f"/api/billing/payments/?location={self.loc_kora.pk}", **self.headers)
         self.assertEqual(pay_tern_res.status_code, 200, pay_tern_res.data)
         self.assertEqual([r["id"] for r in self._results(pay_tern_res)], [self.payment_tern.pk])
+
+    def test_packages_crud_without_owner(self):
+        create_res = self.client.post(
+            "/api/billing/packages/",
+            {
+                "name": "Weekly Rehab",
+                "package_type": BookingType.IN_HOUSE,
+                "period": PeriodChoices.WEEKLY,
+                "price": "3500.00",
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(create_res.status_code, 201, create_res.data)
+        self.assertNotIn("owner", create_res.data)
+        self.assertNotIn("owner_name", create_res.data)
+
+        list_res = self.client.get("/api/billing/packages/?package_type=IN_HOUSE", **self.headers)
+        self.assertEqual(list_res.status_code, 200, list_res.data)
+        rows = self._results(list_res)
+        self.assertTrue(any(r["id"] == create_res.data["id"] for r in rows))
+        for row in rows:
+            self.assertNotIn("owner", row)
+            self.assertNotIn("owner_name", row)
