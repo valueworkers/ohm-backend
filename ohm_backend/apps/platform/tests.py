@@ -343,14 +343,23 @@ class PlatformDashboardAndAnalyticsTests(TestCase):
         )
         cls.staff_no_perm.groups.clear()
 
-        # Tenant owner (is_staff=False, even with view_tenant) must not access cross-tenant stats
+        # Non-staff public user (even with view_tenant) without Tenant Admin role or owned tenants
+        cls.public_non_admin = User.objects.create_user(
+            email="nonadmin@ohm.com",
+            password="Password123!",
+            is_staff=False,
+            is_active=True,
+        )
+        cls.public_non_admin.groups.add(reviewer_group)
+
+        # Public Tenant Admin / owner of cls.tenant (is_staff=False)
         cls.tenant_owner = User.objects.create_user(
             email="owner@vaishnavi.com",
             password="Password123!",
             is_staff=False,
             is_active=True,
         )
-        cls.tenant_owner.groups.add(reviewer_group)
+        cls.tenant.owners.add(cls.tenant_owner)
 
         # PlatformAdmin profile user (even if is_staff=False) with view_tenant
         cls.platform_admin_profile_user = User.objects.create_user(
@@ -363,11 +372,37 @@ class PlatformDashboardAndAnalyticsTests(TestCase):
         PlatformAdmin.objects.create(user=cls.platform_admin_profile_user, title="Ops Lead")
 
         with schema_context(cls.tenant.schema_name):
+            from apps.accounts.constants import ROLE_CUSTOMER, ROLE_STAFF, ROLE_TENANT_ADMIN, find_group_ci
+
             t_admin = User.objects.create_superuser(
                 email="admin@vaishnavi.com",
                 password="Password123!",
             )
             cls.tenant_admin = t_admin
+
+            # Non-superuser Tenant Admin inside tenant schema (uses Tenant Admin group perms)
+            cls.tenant_group_admin = User.objects.create_user(
+                email="groupadmin@vaishnavi.com",
+                password="Password123!",
+                is_active=True,
+            )
+            cls.tenant_group_admin.groups.add(find_group_ci(ROLE_TENANT_ADMIN))
+
+            # Customer user inside tenant schema (must be denied)
+            cls.tenant_customer = User.objects.create_user(
+                email="cust@vaishnavi.com",
+                password="Password123!",
+                is_active=True,
+            )
+            cls.tenant_customer.groups.add(find_group_ci(ROLE_CUSTOMER))
+
+            # Staff user inside tenant schema (must be denied without billing.view_primaryorder)
+            cls.tenant_staff = User.objects.create_user(
+                email="staff@vaishnavi.com",
+                password="Password123!",
+                is_active=True,
+            )
+            cls.tenant_staff.groups.add(find_group_ci(ROLE_STAFF))
 
             # 3 active employees (one with VENDOR category) + 1 soft-deleted employee
             emp1 = User.objects.create_user(email="emp1@vaishnavi.com", password="Password123!")
@@ -529,6 +564,8 @@ class PlatformDashboardAndAnalyticsTests(TestCase):
         res = self.client.get("/api/platform/home-dashboard/")
         self.assertEqual(res.status_code, 200, res.data)
 
+        self.assertEqual(res.data["scope"], "platform")
+        self.assertIsNone(res.data["tenant"])
         base_cp = self.baseline["control_plane"]
         base_totals = self.baseline["totals"]
         self.assertEqual(res.data["no_of_tenants"], base_cp["total_tenants"] + 2)
@@ -656,41 +693,89 @@ class PlatformDashboardAndAnalyticsTests(TestCase):
         )
 
     def test_permissions_and_schema_isolation(self):
-        endpoints = (
+        all_endpoints = (
             "/api/platform/home-dashboard/",
+            "/api/platform/analytics/",
+            f"/api/platform/analytics/{self.tenant.pk}/",
+        )
+        analytics_only_endpoints = (
             "/api/platform/analytics/",
             f"/api/platform/analytics/{self.tenant.pk}/",
         )
 
         # Unauthenticated
-        for url in endpoints:
+        for url in all_endpoints:
             self.assertIn(self.client.get(url).status_code, (401, 403))
 
         # Staff without view_tenant permission
         self.client.force_authenticate(user=self.staff_no_perm)
-        for url in endpoints:
+        for url in all_endpoints:
             self.assertEqual(self.client.get(url).status_code, 403)
 
-        # Non-staff Tenant Admin even with view_tenant permission
-        self.client.force_authenticate(user=self.tenant_owner)
-        for url in endpoints:
+        # Non-staff public user without Tenant Admin role or owned tenants
+        self.client.force_authenticate(user=self.public_non_admin)
+        for url in all_endpoints:
             self.assertEqual(self.client.get(url).status_code, 403)
 
         # Staff analyst with view_tenant permission
         self.client.force_authenticate(user=self.staff_analyst)
-        for url in endpoints:
+        for url in all_endpoints:
             self.assertEqual(self.client.get(url).status_code, 200)
 
         # PlatformAdmin profile user with view_tenant permission
         self.client.force_authenticate(user=self.platform_admin_profile_user)
-        for url in endpoints:
+        for url in all_endpoints:
             self.assertEqual(self.client.get(url).status_code, 200)
 
-        # Tenant schema request is blocked by IsPublicSchema
-        self.client.force_authenticate(user=self.tenant_admin)
-        for url in endpoints:
+        # Public Tenant Admin / owner: allowed on home-dashboard (scoped strictly to own tenant),
+        # denied on platform analytics endpoints.
+        self.client.force_authenticate(user=self.tenant_owner)
+        for url in analytics_only_endpoints:
+            self.assertEqual(self.client.get(url).status_code, 403)
+        owner_home = self.client.get("/api/platform/home-dashboard/")
+        self.assertEqual(owner_home.status_code, 200, owner_home.data)
+        self.assertEqual(owner_home.data["scope"], "tenant")
+        self.assertEqual(owner_home.data["tenant"]["schema_name"], "vaishnavi_test")
+        self.assertEqual(owner_home.data["no_of_tenants"], 1)
+        self.assertEqual(owner_home.data["no_of_vendors"], 2)
+        self.assertEqual(owner_home.data["no_of_employees"], 3)
+        self.assertEqual(owner_home.data["no_of_bookings"], 3)
+        self.assertEqual(Decimal(str(owner_home.data["amount_collected"])), Decimal("86200.00"))
+        self.assertEqual(owner_home.data["lobby_pending"], 0)
+        self.assertEqual(owner_home.data["recent_onboarding_requests"], [])
+
+        # Tenant schema request: platform analytics are blocked by IsPublicSchema,
+        # while home-dashboard is allowed for tenant admins and strictly scoped to X-Tenant.
+        for user in (self.tenant_admin, self.tenant_group_admin):
+            self.client.force_authenticate(user=user)
+            for url in analytics_only_endpoints:
+                self.assertEqual(
+                    self.client.get(url, HTTP_X_TENANT=self.tenant.schema_name).status_code,
+                    403,
+                )
+            tenant_home = self.client.get(
+                "/api/platform/home-dashboard/",
+                HTTP_X_TENANT=self.tenant.schema_name,
+            )
+            self.assertEqual(tenant_home.status_code, 200, tenant_home.data)
+            self.assertEqual(tenant_home.data["scope"], "tenant")
+            self.assertEqual(tenant_home.data["tenant"]["schema_name"], "vaishnavi_test")
+            self.assertEqual(tenant_home.data["no_of_tenants"], 1)
+            self.assertEqual(tenant_home.data["no_of_vendors"], 2)
+            self.assertEqual(tenant_home.data["no_of_employees"], 3)
+            self.assertEqual(tenant_home.data["no_of_bookings"], 3)
+            self.assertEqual(Decimal(str(tenant_home.data["amount_collected"])), Decimal("86200.00"))
+            self.assertEqual(tenant_home.data["lobby_pending"], 0)
+            self.assertEqual(tenant_home.data["recent_onboarding_requests"], [])
+
+        # Customer and non-admin Staff inside tenant schema are denied on home-dashboard
+        for denied_user in (self.tenant_customer, self.tenant_staff):
+            self.client.force_authenticate(user=denied_user)
             self.assertEqual(
-                self.client.get(url, HTTP_X_TENANT=self.tenant.schema_name).status_code,
+                self.client.get(
+                    "/api/platform/home-dashboard/",
+                    HTTP_X_TENANT=self.tenant.schema_name,
+                ).status_code,
                 403,
             )
 

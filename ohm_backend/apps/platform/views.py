@@ -82,7 +82,9 @@ class SubscriptionFilter(django_filters.FilterSet):
     def filter_is_active(self, queryset, name, value):
         active_statuses = (Subscription.Status.ACTIVE, Subscription.Status.TRIAL)
         return queryset.filter(status__in=active_statuses) if value else queryset.exclude(status__in=active_statuses)
-from apps.accounts.permissions import DynamicModelPermissions, IsPublicSchema, IsTenantSchema
+from apps.accounts.constants import ROLE_TENANT_ADMIN
+from apps.accounts.permissions import DenyCustomerAccess, DynamicModelPermissions, IsPublicSchema, IsTenantSchema
+from apps.billing.models import PrimaryOrder
 from .tasks import provision_tenant_task
 from .services import send_quote, revise_quote, respond_to_quote, recalculate
 
@@ -1016,25 +1018,53 @@ class PaymentViewSet(viewsets.ModelViewSet):
             serializer.save()
 
 
+def _is_platform_admin(user) -> bool:
+    """Return True when user is a public-schema platform admin/staff/superuser."""
+    if not (user and user.is_authenticated):
+        return False
+    if user.is_superuser or user.is_staff:
+        return True
+    return hasattr(user, "platform_admin_profile")
+
+
 class IsPlatformStaff(BasePermission):
     """Allow access only to platform-level staff, superusers, or PlatformAdmin users."""
 
     message = "Only platform administrators can access this resource."
 
     def has_permission(self, request, view):
+        return _is_platform_admin(getattr(request, "user", None))
+
+
+class IsHomeDashboardUser(BasePermission):
+    """Allow platform admins globally and tenant admins/owners for their own tenant."""
+
+    message = "Only platform administrators or tenant administrators can access this resource."
+
+    def has_permission(self, request, view):
         user = getattr(request, "user", None)
         if not (user and user.is_authenticated):
             return False
-        if user.is_superuser or user.is_staff:
+        if connection.schema_name != get_public_schema_name():
             return True
-        return hasattr(user, "platform_admin_profile")
+        if _is_platform_admin(user):
+            return True
+        if user.groups.filter(name__iexact=ROLE_TENANT_ADMIN).exists():
+            return True
+        return Tenant.objects.exclude(schema_name=get_public_schema_name()).filter(
+            owners=user
+        ).exists()
 
 
 class HomeDashboardAPIView(APIView):
-    """Platform Super Admin home dashboard summary across tenants and lobby requests."""
+    """Home dashboard summary: platform-wide for public admins, tenant-scoped for tenant admins."""
 
-    permission_classes = [DynamicModelPermissions, IsPublicSchema, IsPlatformStaff]
-    permission_model = Tenant
+    permission_classes = [DynamicModelPermissions, DenyCustomerAccess, IsHomeDashboardUser]
+
+    def get_permission_model(self):
+        if connection.schema_name == get_public_schema_name():
+            return Tenant
+        return PrimaryOrder
 
     def get(self, request):
         period, start_date, end_date = resolve_date_range(
@@ -1042,16 +1072,58 @@ class HomeDashboardAPIView(APIView):
             request.query_params.get("start_date"),
             request.query_params.get("end_date"),
         )
-        snapshot = get_platform_snapshot(start_date=start_date, end_date=end_date)
+        public_schema = get_public_schema_name()
+        is_public = connection.schema_name == public_schema
+
+        if not is_public:
+            scope = "tenant"
+            snapshot = get_platform_snapshot(
+                start_date=start_date,
+                end_date=end_date,
+                tenant_ids=[request.tenant.pk],
+            )
+        elif _is_platform_admin(request.user):
+            scope = "platform"
+            snapshot = get_platform_snapshot(start_date=start_date, end_date=end_date)
+        else:
+            scope = "tenant"
+            owned_ids = list(
+                Tenant.objects.exclude(schema_name=public_schema)
+                .filter(owners=request.user)
+                .values_list("pk", flat=True)
+            )
+            snapshot = get_platform_snapshot(
+                start_date=start_date,
+                end_date=end_date,
+                tenant_ids=owned_ids,
+                owner_user=request.user,
+            )
+
         cp = snapshot["control_plane"]
         totals = snapshot["totals"]
+        scoped_tenant = (
+            snapshot["tenants"][0]
+            if scope == "tenant" and len(snapshot["tenants"]) == 1
+            else None
+        )
 
         return Response({
+            "scope": scope,
             "date": timezone.localdate(),
             "period": period,
             "start_date": start_date,
             "end_date": end_date,
             "currency": "INR",
+            "tenant": (
+                {
+                    "id": scoped_tenant["id"],
+                    "name": scoped_tenant["name"],
+                    "schema_name": scoped_tenant["schema_name"],
+                    "status": scoped_tenant["status"],
+                }
+                if scoped_tenant
+                else None
+            ),
             "no_of_tenants": cp["total_tenants"],
             "no_of_vendors": totals["vendors"],
             "no_of_employees": totals["employees"],

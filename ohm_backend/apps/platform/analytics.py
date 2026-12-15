@@ -223,31 +223,54 @@ def collect_tenant_metrics(tenant, *, start_date=None, end_date=None, include_de
         return metrics
 
 
-def _get_control_plane_summary(*, start_date=None, end_date=None):
+def _get_control_plane_summary(
+    *, start_date=None, end_date=None, tenant_ids=None, owner_user=None
+):
     """Compute public-schema tenant, lobby, subscription, and platform billing aggregates."""
     public_schema = get_public_schema_name()
     with schema_context(public_schema):
         all_tenants = Tenant.objects.exclude(schema_name=public_schema)
+        if tenant_ids is not None:
+            all_tenants = all_tenants.filter(pk__in=tenant_ids)
+
         tenant_status_counts = {
             choice: 0 for choice in Tenant.Status.values
         }
         for row in all_tenants.values("status").annotate(count=Count("id")):
             tenant_status_counts[row["status"]] = row["count"]
 
+        provisioning_qs = TenantProvisioning.objects.all()
+        if tenant_ids is not None:
+            if owner_user is not None:
+                provisioning_qs = provisioning_qs.filter(
+                    Q(tenant_id__in=tenant_ids) | Q(applicant=owner_user)
+                )
+            else:
+                provisioning_qs = provisioning_qs.filter(tenant_id__in=tenant_ids)
+
         lobby_counts = {
             choice: 0 for choice in TenantProvisioning.Status.values
         }
-        for row in TenantProvisioning.objects.values("status").annotate(count=Count("id")):
+        for row in provisioning_qs.values("status").annotate(count=Count("id")):
             lobby_counts[row["status"]] = row["count"]
+
+        subscriptions_qs = Subscription.objects.all()
+        if tenant_ids is not None:
+            subscriptions_qs = subscriptions_qs.filter(tenant_id__in=tenant_ids)
 
         sub_counts = {
             choice: 0 for choice in Subscription.Status.values
         }
-        for row in Subscription.objects.values("status").annotate(count=Count("id")):
+        for row in subscriptions_qs.values("status").annotate(count=Count("id")):
             sub_counts[row["status"]] = row["count"]
 
+        platform_payments_qs = PlatformPayment.objects.filter(
+            status=PlatformPayment.Status.SUCCEEDED
+        )
+        if tenant_ids is not None:
+            platform_payments_qs = platform_payments_qs.filter(tenant_id__in=tenant_ids)
         platform_payments_qs = _apply_date_bounds(
-            PlatformPayment.objects.filter(status=PlatformPayment.Status.SUCCEEDED),
+            platform_payments_qs,
             "paid_at__date",
             start_date,
             end_date,
@@ -256,15 +279,18 @@ def _get_control_plane_summary(*, start_date=None, end_date=None):
             total=Coalesce(Sum("amount"), ZERO)
         )["total"]
 
+        platform_bookings_qs = PlatformBooking.objects.all()
+        if tenant_ids is not None:
+            platform_bookings_qs = platform_bookings_qs.filter(tenant_id__in=tenant_ids)
         platform_bookings_qs = _apply_date_bounds(
-            PlatformBooking.objects.all(),
+            platform_bookings_qs,
             "created_at__date",
             start_date,
             end_date,
         )
 
         recent_requests = list(
-            TenantProvisioning.objects.filter(status=TenantProvisioning.Status.SUBMITTED)
+            provisioning_qs.filter(status=TenantProvisioning.Status.SUBMITTED)
             .select_related("applicant", "requested_plan")
             .order_by("-created_at")[:5]
         )
@@ -297,13 +323,28 @@ def _get_control_plane_summary(*, start_date=None, end_date=None):
         }
 
 
-def get_platform_snapshot(*, tenant_filter=None, status_filter=None, start_date=None, end_date=None):
+def get_platform_snapshot(
+    *,
+    tenant_filter=None,
+    status_filter=None,
+    start_date=None,
+    end_date=None,
+    tenant_ids=None,
+    owner_user=None,
+):
     """Aggregate public control-plane metrics and cross-tenant operational metrics."""
     public_schema = get_public_schema_name()
-    control_plane = _get_control_plane_summary(start_date=start_date, end_date=end_date)
+    control_plane = _get_control_plane_summary(
+        start_date=start_date,
+        end_date=end_date,
+        tenant_ids=tenant_ids,
+        owner_user=owner_user,
+    )
 
     with schema_context(public_schema):
         tenants_qs = Tenant.objects.exclude(schema_name=public_schema).order_by("name", "id")
+        if tenant_ids is not None:
+            tenants_qs = tenants_qs.filter(pk__in=tenant_ids)
         if status_filter:
             tenants_qs = tenants_qs.filter(status=status_filter)
         if tenant_filter:
