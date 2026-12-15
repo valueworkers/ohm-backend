@@ -44049,6 +44049,431 @@
             "description": "",
             "item": [
                 {
+                    "name": "Home Dashboard",
+                    "description": "Platform Super Admin home dashboard KPIs and recent lobby requests (public schema only).",
+                    "item": [
+                        {
+                            "name": "Get home dashboard",
+                            "description": "Returns cross-tenant counts (no_of_tenants, no_of_vendors, no_of_employees, no_of_bookings, amount_collected), lobby_pending, tenant/subscription breakdowns, and recent pending onboarding requests. Public schema platform admin only.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/platform/home-dashboard/",
+                                    "path": [
+                                        "api",
+                                        "platform",
+                                        "home-dashboard"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "period",
+                                            "value": "all",
+                                            "description": "all (default), daily, weekly, monthly, quarterly, or yearly",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "start_date",
+                                            "value": "2026-12-01",
+                                            "description": "Optional start date override (YYYY-MM-DD)",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "end_date",
+                                            "value": "2026-12-31",
+                                            "description": "Optional end date override (YYYY-MM-DD)",
+                                            "type": "string",
+                                            "disabled": true
+                                        }
+                                    ],
+                                    "variable": []
+                                }
+                            },
+                            "response": [
+                                {
+                                    "name": "Success",
+                                    "originalRequest": {
+                                        "method": "GET",
+                                        "header": [
+                                            {
+                                                "key": "Accept",
+                                                "value": "application/json",
+                                                "description": "",
+                                                "disabled": false
+                                            }
+                                        ],
+                                        "url": {
+                                            "raw": "{{baseUrl}}/api/platform/home-dashboard/",
+                                            "path": [
+                                                "api",
+                                                "platform",
+                                                "home-dashboard"
+                                            ],
+                                            "host": [
+                                                "{{baseUrl}}"
+                                            ],
+                                            "query": [
+                                                {
+                                                    "key": "period",
+                                                    "value": "all",
+                                                    "description": "all (default), daily, weekly, monthly, quarterly, or yearly",
+                                                    "disabled": true
+                                                },
+                                                {
+                                                    "key": "start_date",
+                                                    "value": "2026-12-01",
+                                                    "description": "Optional start date override (YYYY-MM-DD)",
+                                                    "disabled": true
+                                                },
+                                                {
+                                                    "key": "end_date",
+                                                    "value": "2026-12-31",
+                                                    "description": "Optional end date override (YYYY-MM-DD)",
+                                                    "disabled": true
+                                                }
+                                            ],
+                                            "variable": []
+                                        },
+                                        "body": {}
+                                    },
+                                    "cookie": [],
+                                    "status": "OK",
+                                    "code": 200,
+                                    "_postman_previewlanguage": "json",
+                                    "header": [
+                                        {
+                                            "key": "Content-Type",
+                                            "value": "application/json"
+                                        }
+                                    ],
+                                    "body": "{\n  \"date\": \"2026-12-15\",\n  \"period\": \"all\",\n  \"start_date\": null,\n  \"end_date\": null,\n  \"currency\": \"INR\",\n  \"no_of_tenants\": 1,\n  \"no_of_vendors\": 2,\n  \"no_of_employees\": 3,\n  \"no_of_bookings\": 3,\n  \"amount_collected\": \"86200.00\",\n  \"lobby_pending\": 1,\n  \"tenants_by_status\": {\n    \"provisioning\": 0,\n    \"active\": 1,\n    \"suspended\": 0\n  },\n  \"subscriptions_by_status\": {\n    \"trial\": 0,\n    \"active\": 1,\n    \"expired\": 0,\n    \"suspended\": 0\n  },\n  \"recent_onboarding_requests\": [\n    {\n      \"id\": \"00000000-0000-0000-0000-000000000000\",\n      \"organization_name\": \"Apollo Senior Care\",\n      \"slug\": \"apollo-senior\",\n      \"applicant_email\": \"applicant@example.com\",\n      \"requested_plan\": \"Enterprise\",\n      \"status\": \"submitted\",\n      \"created_at\": \"2026-12-15T10:00:00Z\"\n    }\n  ]\n}"
+                                }
+                            ],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        }
+                    ],
+                    "event": [],
+                    "auth": {}
+                },
+                {
+                    "name": "Platform Analytics",
+                    "description": "Cross-tenant platform analytics snapshot and per-tenant inspection endpoints (public schema only).",
+                    "item": [
+                        {
+                            "name": "Get platform analytics",
+                            "description": "Returns cross-tenant summary KPIs (tenants, lobby_pending, booking_value, total_bookings, patients, employees, services, vendors, amount_collected, venues, resources), lobby status counts, platform_billing totals, and per-tenant metrics list. Public schema platform admin only.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/platform/analytics/",
+                                    "path": [
+                                        "api",
+                                        "platform",
+                                        "analytics"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "period",
+                                            "value": "all",
+                                            "description": "all (default), daily, weekly, monthly, quarterly, or yearly",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "start_date",
+                                            "value": "2026-12-01",
+                                            "description": "Optional start date override (YYYY-MM-DD)",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "end_date",
+                                            "value": "2026-12-31",
+                                            "description": "Optional end date override (YYYY-MM-DD)",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "status",
+                                            "value": "active",
+                                            "description": "Filter tenants by status: active, provisioning, or suspended",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "tenant",
+                                            "value": "{{tenantId}}",
+                                            "description": "Filter by tenant ID or schema_name",
+                                            "type": "string",
+                                            "disabled": true
+                                        }
+                                    ],
+                                    "variable": []
+                                }
+                            },
+                            "response": [
+                                {
+                                    "name": "Success",
+                                    "originalRequest": {
+                                        "method": "GET",
+                                        "header": [
+                                            {
+                                                "key": "Accept",
+                                                "value": "application/json",
+                                                "description": "",
+                                                "disabled": false
+                                            }
+                                        ],
+                                        "url": {
+                                            "raw": "{{baseUrl}}/api/platform/analytics/",
+                                            "path": [
+                                                "api",
+                                                "platform",
+                                                "analytics"
+                                            ],
+                                            "host": [
+                                                "{{baseUrl}}"
+                                            ],
+                                            "query": [
+                                                {
+                                                    "key": "period",
+                                                    "value": "all",
+                                                    "description": "all (default), daily, weekly, monthly, quarterly, or yearly",
+                                                    "disabled": true
+                                                },
+                                                {
+                                                    "key": "start_date",
+                                                    "value": "2026-12-01",
+                                                    "description": "Optional start date override (YYYY-MM-DD)",
+                                                    "disabled": true
+                                                },
+                                                {
+                                                    "key": "end_date",
+                                                    "value": "2026-12-31",
+                                                    "description": "Optional end date override (YYYY-MM-DD)",
+                                                    "disabled": true
+                                                },
+                                                {
+                                                    "key": "status",
+                                                    "value": "active",
+                                                    "description": "Filter tenants by status: active, provisioning, or suspended",
+                                                    "disabled": true
+                                                },
+                                                {
+                                                    "key": "tenant",
+                                                    "value": "{{tenantId}}",
+                                                    "description": "Filter by tenant ID or schema_name",
+                                                    "disabled": true
+                                                }
+                                            ],
+                                            "variable": []
+                                        },
+                                        "body": {}
+                                    },
+                                    "cookie": [],
+                                    "status": "OK",
+                                    "code": 200,
+                                    "_postman_previewlanguage": "json",
+                                    "header": [
+                                        {
+                                            "key": "Content-Type",
+                                            "value": "application/json"
+                                        }
+                                    ],
+                                    "body": "{\n  \"filters\": {\n    \"period\": \"all\",\n    \"start_date\": null,\n    \"end_date\": null,\n    \"status\": null,\n    \"tenant\": null\n  },\n  \"currency\": \"INR\",\n  \"summary\": {\n    \"tenants\": 1,\n    \"lobby_pending\": 1,\n    \"booking_value\": \"86200.00\",\n    \"total_bookings\": 3,\n    \"patients\": 3,\n    \"employees\": 3,\n    \"services\": 7,\n    \"vendors\": 2,\n    \"amount_collected\": \"86200.00\",\n    \"venues\": 2,\n    \"resources\": 0,\n    \"staff_for_hire\": 2,\n    \"active_tenants\": 1,\n    \"provisioning_tenants\": 0,\n    \"suspended_tenants\": 0\n  },\n  \"lobby\": {\n    \"submitted\": 1,\n    \"approved\": 0,\n    \"rejected\": 0,\n    \"provisioning\": 0,\n    \"provisioned\": 0\n  },\n  \"platform_billing\": {\n    \"active_subscriptions\": 1,\n    \"trial_subscriptions\": 0,\n    \"platform_revenue_collected\": \"0.00\",\n    \"platform_bookings_count\": 0\n  },\n  \"tenants\": [\n    {\n      \"id\": 2,\n      \"name\": \"Vaishnavi Medicare\",\n      \"schema_name\": \"vaishnavi_medicare\",\n      \"status\": \"active\",\n      \"created_at\": \"2026-12-01T10:00:00Z\",\n      \"schema_ready\": true,\n      \"total_bookings\": 3,\n      \"booking_value\": \"86200.00\",\n      \"amount_collected\": \"86200.00\",\n      \"patients\": 3,\n      \"employees\": 3,\n      \"services\": 7,\n      \"vendors\": 2,\n      \"venues\": 2,\n      \"resources\": 0,\n      \"staff_for_hire\": 2\n    }\n  ]\n}"
+                                }
+                            ],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Inspect tenant analytics",
+                            "description": "Detailed platform analytics inspection for a single tenant (bookings_by_status, monthly_revenue, recent_bookings, domains, active_subscription). Public schema platform admin only.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/platform/analytics/{{tenantId}}/",
+                                    "path": [
+                                        "api",
+                                        "platform",
+                                        "analytics",
+                                        "{{tenantId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "period",
+                                            "value": "all",
+                                            "description": "all (default), daily, weekly, monthly, quarterly, or yearly",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "start_date",
+                                            "value": "2026-12-01",
+                                            "description": "Optional start date override (YYYY-MM-DD)",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "end_date",
+                                            "value": "2026-12-31",
+                                            "description": "Optional end date override (YYYY-MM-DD)",
+                                            "type": "string",
+                                            "disabled": true
+                                        }
+                                    ],
+                                    "variable": []
+                                }
+                            },
+                            "response": [
+                                {
+                                    "name": "Success",
+                                    "originalRequest": {
+                                        "method": "GET",
+                                        "header": [
+                                            {
+                                                "key": "Accept",
+                                                "value": "application/json",
+                                                "description": "",
+                                                "disabled": false
+                                            }
+                                        ],
+                                        "url": {
+                                            "raw": "{{baseUrl}}/api/platform/analytics/{{tenantId}}/",
+                                            "path": [
+                                                "api",
+                                                "platform",
+                                                "analytics",
+                                                "{{tenantId}}"
+                                            ],
+                                            "host": [
+                                                "{{baseUrl}}"
+                                            ],
+                                            "query": [
+                                                {
+                                                    "key": "period",
+                                                    "value": "all",
+                                                    "description": "all (default), daily, weekly, monthly, quarterly, or yearly",
+                                                    "disabled": true
+                                                },
+                                                {
+                                                    "key": "start_date",
+                                                    "value": "2026-12-01",
+                                                    "description": "Optional start date override (YYYY-MM-DD)",
+                                                    "disabled": true
+                                                },
+                                                {
+                                                    "key": "end_date",
+                                                    "value": "2026-12-31",
+                                                    "description": "Optional end date override (YYYY-MM-DD)",
+                                                    "disabled": true
+                                                }
+                                            ],
+                                            "variable": []
+                                        },
+                                        "body": {}
+                                    },
+                                    "cookie": [],
+                                    "status": "OK",
+                                    "code": 200,
+                                    "_postman_previewlanguage": "json",
+                                    "header": [
+                                        {
+                                            "key": "Content-Type",
+                                            "value": "application/json"
+                                        }
+                                    ],
+                                    "body": "{\n  \"filters\": {\n    \"period\": \"all\",\n    \"start_date\": null,\n    \"end_date\": null\n  },\n  \"currency\": \"INR\",\n  \"tenant\": {\n    \"id\": 2,\n    \"name\": \"Vaishnavi Medicare\",\n    \"schema_name\": \"vaishnavi_medicare\",\n    \"status\": \"active\",\n    \"created_at\": \"2026-12-01T10:00:00Z\",\n    \"schema_ready\": true,\n    \"total_bookings\": 3,\n    \"booking_value\": \"86200.00\",\n    \"amount_collected\": \"86200.00\",\n    \"patients\": 3,\n    \"employees\": 3,\n    \"services\": 7,\n    \"vendors\": 2,\n    \"venues\": 2,\n    \"resources\": 0,\n    \"staff_for_hire\": 2,\n    \"bookings_by_status\": {\n      \"IN_PROGRESS\": {\n        \"count\": 2,\n        \"value\": \"56200.00\"\n      },\n      \"FULFILLED\": {\n        \"count\": 1,\n        \"value\": \"30000.00\"\n      }\n    },\n    \"monthly_revenue\": [\n      {\n        \"month\": \"2026-12\",\n        \"amount_collected\": \"86200.00\",\n        \"payments_count\": 3\n      }\n    ],\n    \"recent_bookings\": [],\n    \"domains\": [\n      {\n        \"domain\": \"vaishnavi.o-hm.com\",\n        \"is_primary\": true,\n        \"verified\": true\n      }\n    ],\n    \"active_subscription\": {\n      \"id\": 1,\n      \"plan\": \"Enterprise\",\n      \"status\": \"active\",\n      \"starts_at\": \"2026-12-01T10:00:00Z\",\n      \"ends_at\": null,\n      \"trial_ends_at\": null\n    }\n  }\n}"
+                                }
+                            ],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        }
+                    ],
+                    "event": [],
+                    "auth": {}
+                },
+                {
                     "name": "Bookings",
                     "description": "",
                     "item": [
