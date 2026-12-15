@@ -15,6 +15,9 @@ from .views import (
     InvoiceViewSet,
     BookingViewSet,
     PaymentViewSet,
+    HomeDashboardAPIView,
+    PlatformAnalyticsAPIView,
+    PlatformTenantAnalyticsDetailAPIView,
 )
 
 router = DefaultRouter()
@@ -35,5 +38,8 @@ urlpatterns = [
     path("quotes/tax-settings/", QuoteTaxSettingsView.as_view(), name="quote-tax-settings"),
     path("public/quotes/<str:token>/respond/", PublicQuoteResponseView.as_view(), name="public-quote-response"),
     path("onboarding/check-slug/", SlugAvailabilityView.as_view(), name="check-slug"),
+    path("home-dashboard/", HomeDashboardAPIView.as_view(), name="home-dashboard"),
+    path("analytics/", PlatformAnalyticsAPIView.as_view(), name="platform-analytics"),
+    path("analytics/<int:tenant_id>/", PlatformTenantAnalyticsDetailAPIView.as_view(), name="platform-tenant-analytics"),
     path("", include(router.urls)),
 ]

@@ -19,13 +19,14 @@ import django_filters
 from django_tenants.utils import get_public_schema_name, schema_context
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.throttling import AnonRateThrottle
 from decimal import Decimal
+from .analytics import collect_tenant_metrics, get_platform_snapshot, resolve_date_range
 from .models import (
     Feature, Plan, Subscription, Tenant, TenantProvisioning,
     Quote, QuoteTaxSettings, QuoteLine, Invoice, InvoiceItem, Payment, Booking
@@ -1013,3 +1014,172 @@ class PaymentViewSet(viewsets.ModelViewSet):
             serializer.save(tenant=self.request.tenant)
         else:
             serializer.save()
+
+
+class IsPlatformStaff(BasePermission):
+    """Allow access only to platform-level staff, superusers, or PlatformAdmin users."""
+
+    message = "Only platform administrators can access this resource."
+
+    def has_permission(self, request, view):
+        user = getattr(request, "user", None)
+        if not (user and user.is_authenticated):
+            return False
+        if user.is_superuser or user.is_staff:
+            return True
+        return hasattr(user, "platform_admin_profile")
+
+
+class HomeDashboardAPIView(APIView):
+    """Platform Super Admin home dashboard summary across tenants and lobby requests."""
+
+    permission_classes = [DynamicModelPermissions, IsPublicSchema, IsPlatformStaff]
+    permission_model = Tenant
+
+    def get(self, request):
+        period, start_date, end_date = resolve_date_range(
+            request.query_params.get("period"),
+            request.query_params.get("start_date"),
+            request.query_params.get("end_date"),
+        )
+        snapshot = get_platform_snapshot(start_date=start_date, end_date=end_date)
+        cp = snapshot["control_plane"]
+        totals = snapshot["totals"]
+
+        return Response({
+            "date": timezone.localdate(),
+            "period": period,
+            "start_date": start_date,
+            "end_date": end_date,
+            "currency": "INR",
+            "no_of_tenants": cp["total_tenants"],
+            "no_of_vendors": totals["vendors"],
+            "no_of_employees": totals["employees"],
+            "no_of_bookings": totals["total_bookings"],
+            "amount_collected": totals["amount_collected"],
+            "lobby_pending": cp["lobby_pending"],
+            "tenants_by_status": cp["tenants_by_status"],
+            "subscriptions_by_status": cp["subscriptions_by_status"],
+            "recent_onboarding_requests": cp["recent_onboarding_requests"],
+        })
+
+
+class PlatformAnalyticsAPIView(APIView):
+    """Cross-tenant platform analytics snapshot and per-tenant breakdown."""
+
+    permission_classes = [DynamicModelPermissions, IsPublicSchema, IsPlatformStaff]
+    permission_model = Tenant
+
+    def get(self, request):
+        period, start_date, end_date = resolve_date_range(
+            request.query_params.get("period"),
+            request.query_params.get("start_date"),
+            request.query_params.get("end_date"),
+        )
+        status_filter = (request.query_params.get("status") or "").strip().lower() or None
+        if status_filter and status_filter not in Tenant.Status.values:
+            raise ValidationError(
+                {"status": f"Use one of: {', '.join(Tenant.Status.values)}."}
+            )
+        tenant_filter = (request.query_params.get("tenant") or "").strip() or None
+
+        snapshot = get_platform_snapshot(
+            tenant_filter=tenant_filter,
+            status_filter=status_filter,
+            start_date=start_date,
+            end_date=end_date,
+        )
+        cp = snapshot["control_plane"]
+        totals = snapshot["totals"]
+        by_status = cp["tenants_by_status"]
+
+        return Response({
+            "filters": {
+                "period": period,
+                "start_date": start_date,
+                "end_date": end_date,
+                "status": status_filter,
+                "tenant": tenant_filter,
+            },
+            "currency": "INR",
+            "summary": {
+                "tenants": snapshot["matched_tenants_count"],
+                "lobby_pending": cp["lobby_pending"],
+                "booking_value": totals["booking_value"],
+                "total_bookings": totals["total_bookings"],
+                "patients": totals["patients"],
+                "employees": totals["employees"],
+                "services": totals["services"],
+                "vendors": totals["vendors"],
+                "amount_collected": totals["amount_collected"],
+                "venues": totals["venues"],
+                "resources": totals["resources"],
+                "staff_for_hire": totals["staff_for_hire"],
+                "active_tenants": by_status.get(Tenant.Status.ACTIVE, 0),
+                "provisioning_tenants": by_status.get(Tenant.Status.PROVISIONING, 0),
+                "suspended_tenants": by_status.get(Tenant.Status.SUSPENDED, 0),
+            },
+            "lobby": cp["lobby_by_status"],
+            "platform_billing": cp["platform_billing"],
+            "tenants": snapshot["tenants"],
+        })
+
+
+class PlatformTenantAnalyticsDetailAPIView(APIView):
+    """Detailed platform analytics inspection for a single tenant workspace."""
+
+    permission_classes = [DynamicModelPermissions, IsPublicSchema, IsPlatformStaff]
+    permission_model = Tenant
+
+    def get(self, request, tenant_id):
+        period, start_date, end_date = resolve_date_range(
+            request.query_params.get("period"),
+            request.query_params.get("start_date"),
+            request.query_params.get("end_date"),
+        )
+        tenant = (
+            Tenant.objects.exclude(schema_name=get_public_schema_name())
+            .prefetch_related("subscriptions__plan", "domains")
+            .filter(pk=tenant_id)
+            .first()
+        )
+        if tenant is None:
+            raise NotFound("Tenant not found.")
+
+        metrics = collect_tenant_metrics(
+            tenant,
+            start_date=start_date,
+            end_date=end_date,
+            include_details=True,
+        )
+        latest_sub = tenant.subscriptions.first()
+        metrics["domains"] = [
+            {
+                "domain": d.domain,
+                "is_primary": d.is_primary,
+                "verified": d.verified,
+            }
+            for d in tenant.domains.all()
+        ]
+        metrics["active_subscription"] = (
+            {
+                "id": latest_sub.pk,
+                "plan": latest_sub.plan.name if latest_sub.plan_id else None,
+                "status": latest_sub.status,
+                "starts_at": latest_sub.starts_at,
+                "ends_at": latest_sub.ends_at,
+                "trial_ends_at": latest_sub.trial_ends_at,
+            }
+            if latest_sub
+            else None
+        )
+
+        return Response({
+            "filters": {
+                "period": period,
+                "start_date": start_date,
+                "end_date": end_date,
+            },
+            "currency": "INR",
+            "tenant": metrics,
+        })
