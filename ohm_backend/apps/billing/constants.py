@@ -52,6 +52,9 @@ class BookingStatus(models.TextChoices):
 MANUAL_STATUS_TRANSITIONS: dict[str, list[str]] = {
     BookingStatus.LOBBY: [
         BookingStatus.BOOKED,
+        BookingStatus.YET_TO_START,
+        BookingStatus.IN_PROGRESS,
+        BookingStatus.FULFILLED,
         BookingStatus.HOLD,
         BookingStatus.CANCELLED,
     ],
@@ -75,7 +78,9 @@ MANUAL_STATUS_TRANSITIONS: dict[str, list[str]] = {
     ],
     BookingStatus.HOLD: [
         BookingStatus.BOOKED,
+        BookingStatus.YET_TO_START,
         BookingStatus.IN_PROGRESS,
+        BookingStatus.FULFILLED,
         BookingStatus.CANCELLED,
     ],
     BookingStatus.UNFULFILLED: [

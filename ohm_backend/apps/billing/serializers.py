@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from apps.catalog.models import Service, Venue
 
-from .constants import BookingType, MANUAL_STATUS_TRANSITIONS, PAYMENT_METHOD_NORMALIZE, QuoteLineKind, Uom
+from .constants import BookingStatus, BookingType, MANUAL_STATUS_TRANSITIONS, PAYMENT_METHOD_NORMALIZE, QuoteLineKind, Uom
 from .utils import (
     resolve_invoice_address,
     resolve_invoice_location_info,
@@ -275,7 +275,7 @@ class SecondaryOrderSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
         explicit_status = validated_data.get("status")
-        if explicit_status:
+        if explicit_status and explicit_status != BookingStatus.LOBBY:
             validated_data["status_locked"] = True
         obj = SecondaryOrder(**validated_data)
         obj.save(skip_auto_status=bool(explicit_status))

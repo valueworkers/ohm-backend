@@ -47,6 +47,7 @@ from .models import (
     QuoteTaxSettings,
     SecondaryOrder,
     TernaryOrder,
+    auto_update_status,
 )
 from .serializers import (
     InvoiceSummarySerializer,
@@ -483,13 +484,13 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
             order.generate_secondary_from_random_dates(
                 parsed_dates, package=package, service=service, venue=venue,
                 client_address=client_address, booking_type=package.package_type,
-                secondary_status=None,
+                secondary_status=BookingStatus.LOBBY,
             )
         else:
             order.generate_secondary_full_range_dates(
                 package=package, service=service, venue=venue,
                 client_address=client_address, booking_type=package.package_type,
-                secondary_status=None,
+                secondary_status=BookingStatus.LOBBY,
             )
         order.refresh_from_secondaries()
         order = self._base_queryset().get(pk=order.pk)
@@ -535,6 +536,7 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
                 order.generate_secondary_from_random_dates(parsed, package=package, service=service, venue=venue, client_address=client_address, booking_type=package.package_type, prune=True)
             else:
                 order.generate_secondary_full_range_dates(package=package, service=service, venue=venue, client_address=client_address, booking_type=package.package_type, prune=True)
+            order.refresh_from_secondaries()
         order = self._base_queryset().get(pk=order.pk)
         self._sync_booking_invoices(order)
         return Response(PrimaryOrderSerializer(order, context=self.get_serializer_context()).data)
@@ -742,7 +744,15 @@ class LobbyOrderViewSet(PrimaryOrderViewSet):
         return super().get_permission_model()
 
     def get_queryset(self):
-        return super().get_queryset().filter(secondary_orders__status__in=(BookingStatus.LOBBY, BookingStatus.HOLD)).distinct()
+        return (
+            super()
+            .get_queryset()
+            .filter(
+                secondary_orders__is_registration_fee=False,
+                secondary_orders__status__in=(BookingStatus.LOBBY, BookingStatus.HOLD),
+            )
+            .distinct()
+        )
 
     @action(detail=True, methods=("post",), url_path="bulk-action")
     @transaction.atomic
@@ -750,24 +760,58 @@ class LobbyOrderViewSet(PrimaryOrderViewSet):
         order = self.get_object()
         ids = request.data.get("ids", [])
         action_name = request.data.get("action")
-        choices = {"APPROVE": BookingStatus.BOOKED, "REJECT": BookingStatus.CANCELLED, "HOLD": BookingStatus.HOLD}
-        if action_name not in choices or not isinstance(ids, list) or not ids:
+        valid_actions = ("APPROVE", "REJECT", "HOLD")
+        if action_name not in valid_actions or not isinstance(ids, list) or not ids:
             return Response({"detail": "Provide ids and a valid action (APPROVE, REJECT, HOLD)."}, status=status.HTTP_400_BAD_REQUEST)
-        rows = order.secondary_orders.filter(pk__in=ids).exclude(is_registration_fee=True)
-        if not rows.exists():
+        rows = list(order.secondary_orders.filter(pk__in=ids).exclude(is_registration_fee=True))
+        if not rows:
             return Response({"detail": "No matching secondary orders found."}, status=status.HTTP_404_NOT_FOUND)
-        for row in rows:
-            self._assert_status_transition(row.status, choices[action_name])
-        matched_ids = list(rows.values_list("pk", flat=True))
-        rows.update(status=choices[action_name], status_locked=True, updated_at=timezone.now())
-        for row_id in matched_ids:
-            SecondaryOrderHelper.cascade_status_change(
-                order,
-                choices[action_name],
-                specific_secondary_id=row_id,
+
+        now = timezone.now()
+        if action_name == "APPROVE":
+            matched_ids = []
+            for row in rows:
+                new_status = auto_update_status(row.start_datetime, row.end_datetime)
+                self._assert_status_transition(row.status, new_status)
+                row.status = new_status
+                row.status_locked = False
+                row.updated_at = now
+                matched_ids.append(row.pk)
+            SecondaryOrder.objects.bulk_update(rows, ["status", "status_locked", "updated_at"])
+
+            ternaries = list(
+                TernaryOrder.objects.filter(secondary_order_id__in=matched_ids)
+                .exclude(status=BookingStatus.CANCELLED)
             )
+            ternaries_to_update = []
+            for ternary in ternaries:
+                if ternary.status in (BookingStatus.LOBBY, BookingStatus.HOLD) or not ternary.status_locked:
+                    ternary.status = auto_update_status(ternary.start_datetime, ternary.end_datetime)
+                    ternary.status_locked = False
+                    ternary.updated_at = now
+                    ternaries_to_update.append(ternary)
+            if ternaries_to_update:
+                TernaryOrder.objects.bulk_update(ternaries_to_update, ["status", "status_locked", "updated_at"])
+        else:
+            target_status = BookingStatus.CANCELLED if action_name == "REJECT" else BookingStatus.HOLD
+            for row in rows:
+                self._assert_status_transition(row.status, target_status)
+            matched_ids = [row.pk for row in rows]
+            SecondaryOrder.objects.filter(pk__in=matched_ids).update(
+                status=target_status,
+                status_locked=True,
+                updated_at=now,
+            )
+            for row_id in matched_ids:
+                SecondaryOrderHelper.cascade_status_change(
+                    order,
+                    target_status,
+                    specific_secondary_id=row_id,
+                )
+
         order.refresh_from_secondaries()
         self._sync_booking_invoices(order)
+        order = self._base_queryset().get(pk=order.pk)
         return Response(PrimaryOrderSerializer(order, context=self.get_serializer_context()).data)
 
 

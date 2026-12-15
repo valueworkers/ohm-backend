@@ -136,7 +136,7 @@ def sync_patient_active_status() -> dict[str, int]:
 def bulk_update_status(queryset, model) -> int:
     """Recompute time-based status for every unlocked order in queryset."""
     orders = queryset.filter(status_locked=False).exclude(
-        status__in=[BookingStatus.CANCELLED, BookingStatus.LOBBY]
+        status__in=[BookingStatus.CANCELLED, BookingStatus.LOBBY, BookingStatus.HOLD]
     )
     to_update = []
     for order in orders:
@@ -731,7 +731,14 @@ class PrimaryOrder(models.Model):
                 row.end_datetime = end
                 row.subtotal = amount + row.ternary_total
                 if not row.status_locked:
-                    row.status = status or auto_update_status(start, end)
+                    if status:
+                        row.status = status
+                    elif row.status not in (
+                        BookingStatus.LOBBY,
+                        BookingStatus.HOLD,
+                        BookingStatus.CANCELLED,
+                    ):
+                        row.status = auto_update_status(start, end)
                 to_update.append(row)
 
             for start, end, amount in periods:
@@ -788,7 +795,7 @@ class PrimaryOrder(models.Model):
                         start_datetime=start,
                         end_datetime=end,
                         subtotal=amount,
-                        status=status or auto_update_status(start, end),
+                        status=status or BookingStatus.LOBBY,
                     )
                 )
 
@@ -1043,7 +1050,17 @@ class SecondaryOrder(models.Model):
         skip_auto_status = kwargs.pop("skip_auto_status", False)
         kwargs.pop("skip_primary_recalc", None)
         is_targeted_save = kwargs.get("update_fields") is not None
-        if not is_targeted_save and not skip_auto_status and not self.status_locked:
+        if (
+            self.pk is not None
+            and not is_targeted_save
+            and not skip_auto_status
+            and not self.status_locked
+            and self.status not in (
+                BookingStatus.LOBBY,
+                BookingStatus.HOLD,
+                BookingStatus.CANCELLED,
+            )
+        ):
             self.status = auto_update_status(self.start_datetime, self.end_datetime)
         super().save(*args, **kwargs)
         if not self.order_id:
@@ -1168,7 +1185,16 @@ class TernaryOrder(models.Model):
         is_targeted_save = update_fields is not None
 
         if not is_targeted_save:
-            if not skip_auto_status:
+            if (
+                self.pk is not None
+                and not skip_auto_status
+                and not self.status_locked
+                and self.status not in (
+                    BookingStatus.LOBBY,
+                    BookingStatus.HOLD,
+                    BookingStatus.CANCELLED,
+                )
+            ):
                 self.status = auto_update_status(self.start_datetime, self.end_datetime)
             self.booking_type = self.package.package_type
 

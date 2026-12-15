@@ -739,3 +739,326 @@ class LocationIncorporationTests(TenantTestCase):
         for row in rows:
             self.assertNotIn("owner", row)
             self.assertNotIn("owner_name", row)
+
+
+class BookingLobbyAndAcceptanceTests(TenantTestCase):
+    """Ensure bookings default to LOBBY on creation and update accordingly on acceptance."""
+
+    @classmethod
+    def setup_tenant(cls, tenant):
+        tenant.name = "Booking Lobby Clinic"
+        tenant.status = "active"
+
+    def setUp(self):
+        super().setUp()
+        self.client = APIClient()
+        self.headers = {"HTTP_X_TENANT": self.tenant.schema_name}
+        self.admin = User.objects.create_superuser(
+            email="lobby-admin@example.com",
+            password="Password123!",
+        )
+        self.client.force_authenticate(user=self.admin)
+
+        from apps.billing.models import TernaryOrder
+        from apps.catalog.models import Service
+
+        self.TernaryOrder = TernaryOrder
+        self.venue = Venue.objects.create(owner=self.admin, name="Lobby Care Center")
+        self.service = Service.objects.create(
+            owner=self.admin,
+            name="Nursing Care",
+            service_type=BookingType.IN_HOUSE,
+        )
+        self.monthly_pkg = Package.objects.create(
+            name="Monthly Lobby Care",
+            price=Decimal("9000.00"),
+            registration_fees=Decimal("500.00"),
+            package_type=BookingType.IN_HOUSE,
+            period=PeriodChoices.MONTHLY,
+        )
+        self.daily_pkg = Package.objects.create(
+            name="Daily Lobby Care",
+            price=Decimal("400.00"),
+            package_type=BookingType.IN_HOUSE,
+            period=PeriodChoices.DAILY,
+        )
+        self.patient = Patient.objects.create(
+            registered_by=self.admin,
+            first_name="Kiran",
+            last_name="Patel",
+            phone="9333333333",
+            address="MG Road",
+            emergency_contact="Maya Patel",
+            emergency_phone="9444444444",
+            gender="male",
+        )
+
+    def _results(self, response):
+        data = response.data
+        return data["results"] if isinstance(data, dict) and "results" in data else data
+
+    def test_all_bookings_default_to_lobby_on_creation_and_update(self):
+        now = timezone.now()
+
+        # Ongoing primary booking with registration fee
+        ongoing_res = self.client.post(
+            "/api/billing/bookings/",
+            {
+                "patient": self.patient.pk,
+                "package": self.monthly_pkg.pk,
+                "venue": self.venue.pk,
+                "start_datetime": (now - timedelta(days=1)).isoformat(),
+                "end_datetime": (now + timedelta(days=20)).isoformat(),
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(ongoing_res.status_code, 201, ongoing_res.data)
+        self.assertEqual(ongoing_res.data["status"], BookingStatus.LOBBY)
+
+        ongoing_order = PrimaryOrder.objects.get(pk=ongoing_res.data["id"])
+        self.assertEqual(ongoing_order.status, BookingStatus.LOBBY)
+        self.assertTrue(ongoing_order.secondary_orders.exists())
+        for sec in ongoing_order.secondary_orders.all():
+            self.assertEqual(sec.status, BookingStatus.LOBBY)
+
+        # Updating dates before approval keeps periods in LOBBY
+        patch_res = self.client.patch(
+            f"/api/billing/bookings/{ongoing_order.pk}/",
+            {
+                "start_datetime": (now - timedelta(days=1)).isoformat(),
+                "end_datetime": (now + timedelta(days=25)).isoformat(),
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(patch_res.status_code, 200, patch_res.data)
+        self.assertEqual(patch_res.data["status"], BookingStatus.LOBBY)
+        for sec in ongoing_order.secondary_orders.filter(is_registration_fee=False):
+            self.assertEqual(sec.status, BookingStatus.LOBBY)
+
+        # Daily booking using raw_dates in the past also defaults to LOBBY
+        past_date = (timezone.localdate() - timedelta(days=3)).isoformat()
+        raw_res = self.client.post(
+            "/api/billing/bookings/",
+            {
+                "patient": self.patient.pk,
+                "package": self.daily_pkg.pk,
+                "venue": self.venue.pk,
+                "raw_dates": [past_date],
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(raw_res.status_code, 201, raw_res.data)
+        self.assertEqual(raw_res.data["status"], BookingStatus.LOBBY)
+        raw_order = PrimaryOrder.objects.get(pk=raw_res.data["id"])
+        self.assertEqual(list(raw_order.secondary_orders.values_list("status", flat=True)), [BookingStatus.LOBBY])
+
+        # Direct SecondaryOrder API & ORM creation default to LOBBY
+        sec_api_res = self.client.post(
+            "/api/billing/secondary-bookings/",
+            {
+                "primary_order": ongoing_order.pk,
+                "package": self.daily_pkg.pk,
+                "venue": self.venue.pk,
+                "start_datetime": (now + timedelta(days=21)).isoformat(),
+                "end_datetime": (now + timedelta(days=22)).isoformat(),
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(sec_api_res.status_code, 201, sec_api_res.data)
+        self.assertEqual(sec_api_res.data["status"], BookingStatus.LOBBY)
+
+        sec_orm = SecondaryOrder.objects.create(
+            primary_order=ongoing_order,
+            package=self.daily_pkg,
+            venue=self.venue,
+            start_datetime=now + timedelta(days=23),
+            end_datetime=now + timedelta(days=24),
+        )
+        self.assertEqual(sec_orm.status, BookingStatus.LOBBY)
+
+        # TernaryOrder API & ORM creation default to LOBBY
+        ternary_api_res = self.client.post(
+            f"/api/billing/bookings/{ongoing_order.pk}/create-ternary-service/",
+            {
+                "package": self.daily_pkg.pk,
+                "venue": self.venue.pk,
+                "service": self.service.pk,
+                "start_datetime": (now + timedelta(days=2)).isoformat(),
+                "end_datetime": (now + timedelta(days=3)).isoformat(),
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(ternary_api_res.status_code, 201, ternary_api_res.data)
+        self.assertEqual(ternary_api_res.data["status"], BookingStatus.LOBBY)
+
+        ternary_orm = self.TernaryOrder.objects.create(
+            secondary_order=sec_orm,
+            package=self.daily_pkg,
+            venue=self.venue,
+            service=self.service,
+            start_datetime=now + timedelta(days=23, hours=1),
+            end_datetime=now + timedelta(days=23, hours=5),
+        )
+        self.assertEqual(ternary_orm.status, BookingStatus.LOBBY)
+
+    def test_acceptance_api_updates_statuses_accordingly(self):
+        from apps.billing.models import bulk_update_status
+
+        now = timezone.now()
+
+        # 1. Future booking -> YET_TO_START upon APPROVE
+        future_res = self.client.post(
+            "/api/billing/bookings/",
+            {
+                "patient": self.patient.pk,
+                "package": self.monthly_pkg.pk,
+                "venue": self.venue.pk,
+                "start_datetime": (now + timedelta(days=2)).isoformat(),
+                "end_datetime": (now + timedelta(days=10)).isoformat(),
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(future_res.status_code, 201, future_res.data)
+        future_order = PrimaryOrder.objects.get(pk=future_res.data["id"])
+        future_sec_ids = list(
+            future_order.secondary_orders.filter(is_registration_fee=False).values_list("pk", flat=True)
+        )
+
+        # Add a nested ternary service (also in LOBBY)
+        self.client.post(
+            f"/api/billing/bookings/{future_order.pk}/create-ternary-service/",
+            {
+                "package": self.daily_pkg.pk,
+                "venue": self.venue.pk,
+                "service": self.service.pk,
+                "start_datetime": (now + timedelta(days=3)).isoformat(),
+                "end_datetime": (now + timedelta(days=4)).isoformat(),
+            },
+            format="json",
+            **self.headers,
+        )
+
+        # Before approval, bulk_update_status must leave LOBBY untouched
+        self.assertEqual(bulk_update_status(SecondaryOrder.objects.filter(pk__in=future_sec_ids), SecondaryOrder), 0)
+        lobby_ids = [row["id"] for row in self._results(self.client.get("/api/billing/lobby/", **self.headers))]
+        self.assertIn(future_order.pk, lobby_ids)
+
+        # HOLD then APPROVE
+        hold_res = self.client.post(
+            f"/api/billing/lobby/{future_order.pk}/bulk-action/",
+            {"ids": future_sec_ids, "action": "HOLD"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(hold_res.status_code, 200, hold_res.data)
+        self.assertEqual(hold_res.data["status"], BookingStatus.HOLD)
+
+        approve_future = self.client.post(
+            f"/api/billing/lobby/{future_order.pk}/bulk-action/",
+            {"ids": future_sec_ids, "action": "APPROVE"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(approve_future.status_code, 200, approve_future.data)
+        self.assertEqual(approve_future.data["status"], BookingStatus.YET_TO_START)
+        future_sec = SecondaryOrder.objects.get(pk=future_sec_ids[0])
+        self.assertEqual(future_sec.status, BookingStatus.YET_TO_START)
+        self.assertFalse(future_sec.status_locked)
+        future_tern = future_sec.ternary_orders.first()
+        self.assertEqual(future_tern.status, BookingStatus.YET_TO_START)
+        self.assertFalse(future_tern.status_locked)
+
+        # Should no longer appear in lobby (even though registration fee row exists)
+        lobby_ids_after = [row["id"] for row in self._results(self.client.get("/api/billing/lobby/", **self.headers))]
+        self.assertNotIn(future_order.pk, lobby_ids_after)
+
+        # 2. Ongoing booking -> IN_PROGRESS upon APPROVE
+        ongoing_res = self.client.post(
+            "/api/billing/bookings/",
+            {
+                "patient": self.patient.pk,
+                "package": self.monthly_pkg.pk,
+                "venue": self.venue.pk,
+                "start_datetime": (now - timedelta(days=1)).isoformat(),
+                "end_datetime": (now + timedelta(days=5)).isoformat(),
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(ongoing_res.status_code, 201, ongoing_res.data)
+        ongoing_order = PrimaryOrder.objects.get(pk=ongoing_res.data["id"])
+        ongoing_sec_ids = list(
+            ongoing_order.secondary_orders.filter(is_registration_fee=False).values_list("pk", flat=True)
+        )
+        approve_ongoing = self.client.post(
+            f"/api/billing/lobby/{ongoing_order.pk}/bulk-action/",
+            {"ids": ongoing_sec_ids, "action": "APPROVE"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(approve_ongoing.status_code, 200, approve_ongoing.data)
+        self.assertEqual(approve_ongoing.data["status"], BookingStatus.IN_PROGRESS)
+        self.assertEqual(SecondaryOrder.objects.get(pk=ongoing_sec_ids[0]).status, BookingStatus.IN_PROGRESS)
+
+        # 3. Past booking -> FULFILLED upon APPROVE and syncs invoice
+        past_res = self.client.post(
+            "/api/billing/bookings/",
+            {
+                "patient": self.patient.pk,
+                "package": self.monthly_pkg.pk,
+                "venue": self.venue.pk,
+                "start_datetime": (now - timedelta(days=10)).isoformat(),
+                "end_datetime": (now - timedelta(days=2)).isoformat(),
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(past_res.status_code, 201, past_res.data)
+        past_order = PrimaryOrder.objects.get(pk=past_res.data["id"])
+        past_sec_ids = list(
+            past_order.secondary_orders.filter(is_registration_fee=False).values_list("pk", flat=True)
+        )
+        approve_past = self.client.post(
+            f"/api/billing/lobby/{past_order.pk}/bulk-action/",
+            {"ids": past_sec_ids, "action": "APPROVE"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(approve_past.status_code, 200, approve_past.data)
+        self.assertEqual(approve_past.data["status"], BookingStatus.FULFILLED)
+        past_sec = SecondaryOrder.objects.get(pk=past_sec_ids[0])
+        self.assertEqual(past_sec.status, BookingStatus.FULFILLED)
+        self.assertTrue(past_sec.invoices.exists())
+
+        # 4. REJECT action -> CANCELLED
+        reject_res_create = self.client.post(
+            "/api/billing/bookings/",
+            {
+                "patient": self.patient.pk,
+                "package": self.daily_pkg.pk,
+                "venue": self.venue.pk,
+                "start_datetime": (now + timedelta(days=15)).isoformat(),
+                "end_datetime": (now + timedelta(days=16)).isoformat(),
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(reject_res_create.status_code, 201, reject_res_create.data)
+        reject_order = PrimaryOrder.objects.get(pk=reject_res_create.data["id"])
+        reject_sec_ids = list(
+            reject_order.secondary_orders.filter(is_registration_fee=False).values_list("pk", flat=True)
+        )
+        reject_res = self.client.post(
+            f"/api/billing/lobby/{reject_order.pk}/bulk-action/",
+            {"ids": reject_sec_ids, "action": "REJECT"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(reject_res.status_code, 200, reject_res.data)
+        self.assertEqual(reject_res.data["status"], BookingStatus.CANCELLED)
