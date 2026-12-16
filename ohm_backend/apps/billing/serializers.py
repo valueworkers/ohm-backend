@@ -80,6 +80,7 @@ class PatientDocumentFileSerializer(serializers.ModelSerializer):
 
 class PatientDocumentSerializer(serializers.ModelSerializer):
     files = PatientDocumentFileSerializer(many=True, read_only=True)
+    patient_name = serializers.CharField(source="patient.get_full_name", read_only=True, default=None)
 
     class Meta:
         model = PatientDocument
