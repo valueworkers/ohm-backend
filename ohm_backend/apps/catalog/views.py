@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, status, views, viewsets
 from rest_framework.decorators import action
@@ -7,14 +8,15 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
-from .filters import ResourceFilter, ServiceFilter, VenueFilter
-from .models import Photos, Resource, Service, Venue
+from .filters import ResourceFilter, ResourceVariantFilter, ServiceFilter, VenueFilter
+from .models import Photos, Resource, ResourceVariant, Service, Venue
 from .serializers import (
     EntityAssignUsersSerializer,
     PhotoUploadSerializer,
     PhotosSerializer,
     ResourceDropdownSerializer,
     ResourceSerializer,
+    ResourceVariantSerializer,
     ServiceDropdownSerializer,
     ServiceSerializer,
     VenueDropdownSerializer,
@@ -129,24 +131,25 @@ class ResourceViewSet(viewsets.ModelViewSet):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filterset_class = ResourceFilter
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
-    search_fields = ["name", "description", "address"]
+    search_fields = ["name", "brand", "category", "description", "address"]
     ordering_fields = [
         "name",
+        "brand",
+        "category",
         "available_quantity",
         "total_quantity",
-        "sell_price_per_unit",
         "rent_price_per_unit_per_day",
         "created_at",
     ]
     ordering = ["-created_at"]
 
     def get_queryset(self):
-        return Resource.objects.select_related("owner", "venue", "service").prefetch_related(
-            "manager", "staff", "photos"
+        return Resource.objects.select_related("venue", "service").prefetch_related(
+            "photos", "variants"
         ).filter(is_deleted=False)
 
     def perform_create(self, serializer):
-        serializer.save(owner=self.request.user, is_active=True)
+        serializer.save()
 
     def perform_destroy(self, instance):
         instance.soft_delete()
@@ -156,6 +159,42 @@ class ResourceViewSet(viewsets.ModelViewSet):
         queryset = self.filter_queryset(self.get_queryset())
         serializer = ResourceDropdownSerializer(queryset, many=True)
         return Response(serializer.data)
+
+
+class ResourceVariantViewSet(viewsets.ModelViewSet):
+    permission_model = ResourceVariant
+    serializer_class = ResourceVariantSerializer
+    filterset_class = ResourceVariantFilter
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ["resource__name", "resource__brand", "resource__category"]
+    ordering_fields = ["price", "compare_at_price", "available_quantity", "total_quantity", "id"]
+    ordering = ["id"]
+
+    def _get_parent_resource(self):
+        resource_pk = self.kwargs.get("resource_pk")
+        if resource_pk is None:
+            return None
+        if not hasattr(self, "_cached_parent_resource"):
+            self._cached_parent_resource = get_object_or_404(
+                Resource, pk=resource_pk, is_deleted=False
+            )
+        return self._cached_parent_resource
+
+    def get_queryset(self):
+        qs = ResourceVariant.objects.select_related("resource").filter(
+            resource__is_deleted=False
+        )
+        parent = self._get_parent_resource()
+        if parent is not None:
+            qs = qs.filter(resource=parent)
+        return qs
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        parent = self._get_parent_resource()
+        if parent is not None:
+            context["parent_resource"] = parent
+        return context
 
 
 class PhotoViewSet(viewsets.GenericViewSet):

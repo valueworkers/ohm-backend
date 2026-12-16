@@ -5,13 +5,22 @@ DRF serializers for all billing, quotation, order, and invoice models.
 """
 
 import datetime
+from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
-from apps.catalog.models import Service, Venue
+from apps.catalog.models import Resource, ResourceVariant, Service, Venue
 
-from .constants import BookingStatus, BookingType, MANUAL_STATUS_TRANSITIONS, PAYMENT_METHOD_NORMALIZE, QuoteLineKind, Uom
+from .constants import (
+    BookingStatus,
+    BookingType,
+    InvoiceStatus,
+    MANUAL_STATUS_TRANSITIONS,
+    PAYMENT_METHOD_NORMALIZE,
+    QuoteLineKind,
+    Uom,
+)
 from .utils import (
     resolve_invoice_address,
     resolve_invoice_location_info,
@@ -647,6 +656,13 @@ class SendEmailSerializer(serializers.Serializer):
 # Invoice & Payment Serializers
 # ---------------------------------------------------------------------------
 
+def _format_resource_variant_label(variant):
+    if variant is None:
+        return None
+    opts = variant.option_values if isinstance(variant.option_values, dict) else {}
+    return " / ".join(str(v) for v in opts.values()) or None
+
+
 class InvoiceItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvoiceItem
@@ -660,6 +676,220 @@ class InvoiceItemSerializer(serializers.ModelSerializer):
             "id", "discount_amount", "taxable_value", "cgst_amount",
             "sgst_amount", "igst_amount", "amount",
         ]
+
+
+class ResourceInvoiceItemSerializer(serializers.ModelSerializer):
+    resource_name = serializers.CharField(source="resource.name", read_only=True, allow_null=True)
+    resource_variant_label = serializers.SerializerMethodField()
+
+    class Meta:
+        model = InvoiceItem
+        fields = [
+            "id", "position", "line_type",
+            "resource", "resource_name",
+            "resource_variant", "resource_variant_label",
+            "date",
+            "description", "hsn_sac",
+            "specification", "quantity", "uom", "unit_price",
+            "discount_percent", "lead_time", "gst_rate", "discount_amount",
+            "taxable_value", "cgst_amount", "sgst_amount", "igst_amount", "amount",
+        ]
+        read_only_fields = [
+            "id", "discount_amount", "taxable_value", "cgst_amount",
+            "sgst_amount", "igst_amount", "amount",
+        ]
+
+    def get_resource_variant_label(self, obj):
+        return _format_resource_variant_label(obj.resource_variant)
+
+
+class PatientResourceMappingSerializer(serializers.ModelSerializer):
+    """Map a catalog Resource/ResourceVariant to a Patient on a specific date via InvoiceItem."""
+
+    patient = serializers.PrimaryKeyRelatedField(
+        queryset=Patient.objects.filter(is_deleted=False),
+        source="invoice.patient",
+        required=False,
+    )
+    patient_name = serializers.CharField(source="invoice.patient.get_full_name", read_only=True)
+    invoice = serializers.PrimaryKeyRelatedField(read_only=True)
+    invoice_number = serializers.CharField(source="invoice.invoice_number", read_only=True)
+    invoice_status = serializers.CharField(source="invoice.status", read_only=True)
+    resource = serializers.PrimaryKeyRelatedField(
+        queryset=Resource.objects.filter(is_deleted=False),
+        required=False,
+    )
+    resource_name = serializers.CharField(source="resource.name", read_only=True, allow_null=True)
+    resource_variant = serializers.PrimaryKeyRelatedField(
+        queryset=ResourceVariant.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+    resource_variant_label = serializers.SerializerMethodField()
+    date = serializers.DateField(required=False)
+    quantity = serializers.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        min_value=Decimal("0.01"),
+        required=False,
+    )
+    uom = serializers.ChoiceField(choices=Uom.choices, required=False)
+    unit_price = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        min_value=Decimal("0.00"),
+        required=False,
+    )
+    discount_percent = serializers.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        min_value=Decimal("0.00"),
+        max_value=Decimal("100.00"),
+        required=False,
+    )
+    gst_rate = serializers.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        min_value=Decimal("0.00"),
+        max_value=Decimal("100.00"),
+        required=False,
+    )
+    description = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    specification = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    hsn_sac = serializers.CharField(max_length=8, required=False, allow_blank=True)
+    lead_time = serializers.CharField(max_length=50, required=False, allow_blank=True)
+
+    class Meta:
+        model = InvoiceItem
+        fields = [
+            "id",
+            "invoice",
+            "invoice_number",
+            "invoice_status",
+            "position",
+            "line_type",
+            "patient",
+            "patient_name",
+            "date",
+            "resource",
+            "resource_name",
+            "resource_variant",
+            "resource_variant_label",
+            "description",
+            "specification",
+            "hsn_sac",
+            "lead_time",
+            "quantity",
+            "uom",
+            "unit_price",
+            "discount_percent",
+            "gst_rate",
+            "discount_amount",
+            "taxable_value",
+            "cgst_amount",
+            "sgst_amount",
+            "igst_amount",
+            "amount",
+        ]
+        read_only_fields = [
+            "id",
+            "invoice",
+            "invoice_number",
+            "invoice_status",
+            "position",
+            "line_type",
+            "discount_amount",
+            "taxable_value",
+            "cgst_amount",
+            "sgst_amount",
+            "igst_amount",
+            "amount",
+        ]
+
+    def get_resource_variant_label(self, obj):
+        return _format_resource_variant_label(obj.resource_variant)
+
+    def validate(self, attrs):
+        is_create = self.instance is None
+        patient = attrs.get("invoice", {}).get("patient")
+        if is_create and patient is None:
+            raise serializers.ValidationError({"patient": "This field is required."})
+
+        resource = attrs.get("resource", getattr(self.instance, "resource", None))
+        if is_create and resource is None:
+            raise serializers.ValidationError({"resource": "This field is required."})
+        if resource is not None and ("resource" in attrs) and not resource.is_active:
+            raise serializers.ValidationError({"resource": "Selected resource is inactive."})
+
+        if "resource_variant" in attrs:
+            variant = attrs["resource_variant"]
+        elif not is_create and "resource" in attrs and attrs["resource"] != self.instance.resource:
+            variant = None
+            attrs["resource_variant"] = None
+        else:
+            variant = getattr(self.instance, "resource_variant", None)
+
+        if variant is not None:
+            if resource is None or variant.resource_id != resource.pk:
+                raise serializers.ValidationError({
+                    "resource_variant": "Selected resource variant does not belong to the specified resource."
+                })
+            if (is_create or "resource_variant" in attrs) and not variant.is_active:
+                raise serializers.ValidationError({
+                    "resource_variant": "Selected resource variant is inactive."
+                })
+        elif (is_create or "resource" in attrs or "resource_variant" in attrs) and resource is not None:
+            effective_uom = attrs.get("uom", getattr(self.instance, "uom", Uom.PCS))
+            has_explicit_price = "unit_price" in attrs and attrs["unit_price"] is not None
+            if resource.has_variants and not has_explicit_price and effective_uom != Uom.DAY:
+                raise serializers.ValidationError({
+                    "resource_variant": "Please select a resource_variant for this resource or provide unit_price."
+                })
+
+        if is_create:
+            attrs.setdefault("date", timezone.localdate())
+            attrs.setdefault("quantity", Decimal("1.00"))
+            attrs.setdefault("uom", Uom.PCS)
+            attrs.setdefault("discount_percent", Decimal("0.00"))
+            attrs.setdefault("gst_rate", Decimal("18.00"))
+
+        return attrs
+
+    def create(self, validated_data):
+        from .services import BillingError, create_patient_resource_mapping
+
+        invoice_data = validated_data.pop("invoice", {})
+        patient = invoice_data["patient"]
+        try:
+            return create_patient_resource_mapping(
+                patient=patient,
+                mapping_date=validated_data["date"],
+                resource=validated_data["resource"],
+                resource_variant=validated_data.get("resource_variant"),
+                quantity=validated_data["quantity"],
+                uom=validated_data["uom"],
+                unit_price=validated_data.get("unit_price"),
+                discount_percent=validated_data.get("discount_percent", Decimal("0.00")),
+                gst_rate=validated_data.get("gst_rate", Decimal("18.00")),
+                hsn_sac=validated_data.get("hsn_sac", ""),
+                specification=validated_data.get("specification", ""),
+                description=validated_data.get("description", ""),
+                lead_time=validated_data.get("lead_time", ""),
+            )
+        except BillingError as exc:
+            raise serializers.ValidationError({"detail": str(exc)})
+
+    def update(self, instance, validated_data):
+        from .services import BillingError, update_patient_resource_mapping
+
+        invoice_data = validated_data.pop("invoice", {})
+        updates = dict(validated_data)
+        if "patient" in invoice_data:
+            updates["patient"] = invoice_data["patient"]
+        try:
+            return update_patient_resource_mapping(instance, **updates)
+        except BillingError as exc:
+            raise serializers.ValidationError({"detail": str(exc)})
 
 class PaymentSerializer(serializers.ModelSerializer):
     """Serializer for Payment model"""
@@ -881,6 +1111,65 @@ class InvoiceSummarySerializer(serializers.Serializer):
     unpaid_count          = serializers.IntegerField()
     partially_paid_count  = serializers.IntegerField()
     paid_count            = serializers.IntegerField()
+
+
+class ResourceInvoiceSerializer(serializers.ModelSerializer):
+    """Serializer for standalone monthly/aggregate resource-based invoices."""
+
+    patient_name = serializers.CharField(source="patient.get_full_name", read_only=True, allow_null=True)
+    items = ResourceInvoiceItemSerializer(many=True, read_only=True)
+    payments = PaymentSerializer(many=True, read_only=True)
+    aggregated_items = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Invoice
+        fields = [
+            "id",
+            "invoice_number",
+            "status",
+            "invoice_type_tag",
+            "booking_entity",
+            "patient",
+            "patient_name",
+            "user",
+            "customer_name",
+            "attention",
+            "address",
+            "buyer_email",
+            "gstin",
+            "state",
+            "state_code",
+            "is_interstate",
+            "issue_date",
+            "due_days",
+            "due_date",
+            "period_start",
+            "period_end",
+            "currency",
+            "subtotal",
+            "discount_amount",
+            "taxable_amount",
+            "cgst_amount",
+            "sgst_amount",
+            "igst_amount",
+            "tax_amount",
+            "round_off",
+            "total_amount",
+            "paid_amount",
+            "remaining_amount",
+            "terms",
+            "notes",
+            "created_at",
+            "updated_at",
+            "items",
+            "aggregated_items",
+            "payments",
+        ]
+        read_only_fields = fields
+
+    def get_aggregated_items(self, obj):
+        from .services import aggregate_resource_invoice_items
+        return aggregate_resource_invoice_items(obj)
 
 class InvoiceDropdownSerializer(serializers.ModelSerializer):
     patient_name = serializers.CharField(source="patient.get_full_name",read_only=True)

@@ -457,7 +457,7 @@ class PlatformDashboardAndAnalyticsTests(TestCase):
             svc_del.soft_delete()
 
             venue = Venue.objects.create(owner=t_admin, name="Main Center")
-            Resource.objects.create(owner=t_admin, name="Oxygen Concentrator", venue=venue)
+            Resource.objects.create(name="Oxygen Concentrator", venue=venue)
 
             pkg = Package.objects.create(
                 name="Monthly Nursing",

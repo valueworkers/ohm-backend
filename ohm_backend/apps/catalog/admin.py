@@ -9,7 +9,7 @@ from django.contrib.contenttypes.admin import GenericTabularInline
 from django.db import connection
 from django_tenants.utils import get_public_schema_name
 
-from .models import Photos, Resource, Service, Venue
+from .models import Photos, Resource, ResourceVariant, Service, Venue
 
 
 class TenantModelAdmin(admin.ModelAdmin):
@@ -41,7 +41,7 @@ class ResourceVenueInline(admin.TabularInline):
     model = Resource
     fk_name = "venue"
     extra = 0
-    fields = ("name", "total_quantity", "available_quantity", "sell_price_per_unit", "is_active")
+    fields = ("name", "brand", "category", "total_quantity", "available_quantity", "rent_price_per_unit_per_day", "is_active")
     show_change_link = True
 
 
@@ -49,8 +49,14 @@ class ResourceServiceInline(admin.TabularInline):
     model = Resource
     fk_name = "service"
     extra = 0
-    fields = ("name", "total_quantity", "available_quantity", "rent_price_per_unit_per_day", "is_active")
+    fields = ("name", "brand", "category", "total_quantity", "available_quantity", "rent_price_per_unit_per_day", "is_active")
     show_change_link = True
+
+
+class ResourceVariantInline(admin.TabularInline):
+    model = ResourceVariant
+    extra = 0
+    fields = ("option_values", "price", "compare_at_price", "total_quantity", "available_quantity", "is_active")
 
 
 class ServiceVenueInline(admin.TabularInline):
@@ -158,17 +164,16 @@ class ServiceAdmin(TenantModelAdmin):
 @admin.register(Resource)
 class ResourceAdmin(TenantModelAdmin):
     list_display = (
-        "id", "name", "owner", "venue", "service",
+        "id", "name", "brand", "category", "venue", "service",
         "total_quantity", "available_quantity",
-        "sell_price_per_unit", "rent_price_per_unit_per_day",
+        "rent_price_per_unit_per_day",
         "is_active", "is_deleted",
     )
-    list_filter = ("is_active", "is_deleted", "created_at")
-    search_fields = ("name", "description", "address", "owner__email")
-    raw_id_fields = ("owner", "venue", "service")
-    filter_horizontal = ("manager", "staff")
+    list_filter = ("category", "brand", "is_active", "is_deleted", "created_at")
+    search_fields = ("name", "brand", "category", "description", "address")
+    raw_id_fields = ("venue", "service")
     readonly_fields = ("created_at", "updated_at")
-    inlines = [PhotosInline]
+    inlines = [ResourceVariantInline, PhotosInline]
     ordering = ("-created_at",)
     actions = ("activate_selected", "deactivate_selected", "soft_delete_selected", "restore_selected")
 
@@ -194,3 +199,15 @@ class ResourceAdmin(TenantModelAdmin):
     def restore_selected(self, request, queryset):
         count = queryset.update(is_deleted=False, is_active=True)
         self.message_user(request, f"{count} resource(s) restored.", messages.SUCCESS)
+
+
+@admin.register(ResourceVariant)
+class ResourceVariantAdmin(TenantModelAdmin):
+    list_display = (
+        "id", "resource", "option_values",
+        "price", "compare_at_price",
+        "total_quantity", "available_quantity", "is_active",
+    )
+    list_filter = ("is_active", "resource__category", "resource__brand")
+    search_fields = ("resource__name", "resource__brand", "resource__category")
+    raw_id_fields = ("resource",)

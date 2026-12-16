@@ -1,5 +1,5 @@
 import django_filters
-from .models import Resource, Service, Venue
+from .models import Resource, ResourceVariant, Service, Venue
 
 
 class VenueFilter(django_filters.FilterSet):
@@ -120,26 +120,88 @@ class ServiceFilter(django_filters.FilterSet):
 
 class ResourceFilter(django_filters.FilterSet):
     name = django_filters.CharFilter(lookup_expr="icontains")
+    brand = django_filters.CharFilter(lookup_expr="icontains")
+    brand__iexact = django_filters.CharFilter(field_name="brand", lookup_expr="iexact")
+    category = django_filters.CharFilter(lookup_expr="icontains")
+    category__iexact = django_filters.CharFilter(field_name="category", lookup_expr="iexact")
     venue = django_filters.ModelChoiceFilter(queryset=Venue.objects.filter(is_deleted=False))
     service = django_filters.ModelChoiceFilter(queryset=Service.objects.filter(is_deleted=False))
     min_available = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="gte")
     is_active = django_filters.BooleanFilter()
-    manager = django_filters.NumberFilter(field_name="manager__id")
-    staff = django_filters.NumberFilter(field_name="staff__id")
-    owner = django_filters.NumberFilter(field_name="owner__id")
     min_quantity = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="gte")
     max_quantity = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="lte")
-    min_price = django_filters.NumberFilter(field_name="sell_price_per_unit", lookup_expr="gte")
-    max_price = django_filters.NumberFilter(field_name="sell_price_per_unit", lookup_expr="lte")
+    min_rent_price = django_filters.NumberFilter(field_name="rent_price_per_unit_per_day", lookup_expr="gte")
+    max_rent_price = django_filters.NumberFilter(field_name="rent_price_per_unit_per_day", lookup_expr="lte")
+    min_price = django_filters.NumberFilter(method="filter_min_price")
+    max_price = django_filters.NumberFilter(method="filter_max_price")
+    has_variants = django_filters.BooleanFilter(method="filter_has_variants")
     tags = django_filters.CharFilter(method="filter_tags")
     has_photos = django_filters.BooleanFilter(method="filter_has_photos")
 
     class Meta:
         model = Resource
-        fields = ["name", "venue", "service", "min_available", "is_active", "manager", "staff", "owner", "min_quantity", "max_quantity", "min_price", "max_price", "tags", "has_photos"]
+        fields = [
+            "name",
+            "brand",
+            "brand__iexact",
+            "category",
+            "category__iexact",
+            "venue",
+            "service",
+            "min_available",
+            "is_active",
+            "min_quantity",
+            "max_quantity",
+            "min_rent_price",
+            "max_rent_price",
+            "min_price",
+            "max_price",
+            "has_variants",
+            "tags",
+            "has_photos",
+        ]
+
+    def filter_min_price(self, queryset, name, value):
+        return queryset.filter(variants__price__gte=value).distinct()
+
+    def filter_max_price(self, queryset, name, value):
+        return queryset.filter(variants__price__lte=value).distinct()
+
+    def filter_has_variants(self, queryset, name, value):
+        variant_resource_ids = ResourceVariant.objects.exclude(option_values={}).values("resource_id")
+        if value:
+            return queryset.filter(id__in=variant_resource_ids)
+        return queryset.exclude(id__in=variant_resource_ids)
 
     def filter_tags(self, queryset, name, value):
         return queryset.filter(tags__contains=[value])
 
     def filter_has_photos(self, queryset, name, value):
         return queryset.filter(photos__isnull=not value).distinct()
+
+
+class ResourceVariantFilter(django_filters.FilterSet):
+    resource = django_filters.ModelChoiceFilter(queryset=Resource.objects.filter(is_deleted=False))
+    is_active = django_filters.BooleanFilter()
+    min_price = django_filters.NumberFilter(field_name="price", lookup_expr="gte")
+    max_price = django_filters.NumberFilter(field_name="price", lookup_expr="lte")
+    min_available = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="gte")
+    min_quantity = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="gte")
+    max_quantity = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="lte")
+    in_stock = django_filters.BooleanFilter(method="filter_in_stock")
+
+    class Meta:
+        model = ResourceVariant
+        fields = [
+            "resource",
+            "is_active",
+            "min_price",
+            "max_price",
+            "min_available",
+            "min_quantity",
+            "max_quantity",
+            "in_stock",
+        ]
+
+    def filter_in_stock(self, queryset, name, value):
+        return queryset.filter(available_quantity__gt=0) if value else queryset.filter(available_quantity=0)

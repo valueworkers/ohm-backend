@@ -156,7 +156,7 @@ ROLE_SPECS = [
         "name": ROLE_RESOURCE_ADMIN,
         "permissions": {"tenant": [
             {"apps": ["catalog"], "prefixes": ["view_"]},
-            {"apps": ["catalog"], "models": ["resource", "photos"]},
+            {"apps": ["catalog"], "models": ["resource", "resourcevariant", "photos"]},
         ]},
     },
     {

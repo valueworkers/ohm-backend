@@ -30717,6 +30717,1253 @@
                     "auth": {}
                 },
                 {
+                    "name": "Patient Resources",
+                    "description": "Resource-to-patient mapping CRUD stored as InvoiceItem rows on monthly resource invoices.",
+                    "item": [
+                        {
+                            "name": "Map resource to patient",
+                            "description": "Create a resource-to-patient mapping for a date. Attaches an InvoiceItem to the patient's open monthly resource Invoice.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"patient\": \"{{patientId}}\",\n  \"date\": \"2026-12-16\",\n  \"resource\": \"{{resourceId}}\",\n  \"resource_variant\": \"{{resourceVariantId}}\",\n  \"quantity\": \"2.00\",\n  \"uom\": \"BOX\",\n  \"unit_price\": \"450.00\",\n  \"discount_percent\": \"0.00\",\n  \"gst_rate\": \"18.00\",\n  \"hsn_sac\": \"4015\",\n  \"specification\": \"Latex - Blue / Box of 100s\",\n  \"description\": \"Examination Gloves\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/patient-resources/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "patient-resources"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "List patient resource mappings",
+                            "description": "List resource-to-patient mappings with filters for patient, resource, date, month, and UOM.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/patient-resources/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "patient-resources"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "page",
+                                            "value": "{{page}}",
+                                            "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "page_size",
+                                            "value": "{{pageSize}}",
+                                            "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "patient",
+                                            "value": "{{patientId}}",
+                                            "description": "Patient ID",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "resource",
+                                            "value": "{{resourceId}}",
+                                            "description": "Resource ID",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "resource_variant",
+                                            "value": "{{resourceVariantId}}",
+                                            "description": "ResourceVariant ID",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "date",
+                                            "value": "2026-12-16",
+                                            "description": "Exact date (YYYY-MM-DD)",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "date__gte",
+                                            "value": "2026-12-01",
+                                            "description": "Start date",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "date__lte",
+                                            "value": "2026-12-31",
+                                            "description": "End date",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "year",
+                                            "value": "2026",
+                                            "description": "Year of mapping date",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "month",
+                                            "value": "12",
+                                            "description": "Month of mapping date (1-12)",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "uom",
+                                            "value": "BOX",
+                                            "description": "Unit of measure",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "invoice",
+                                            "value": "{{resourceInvoiceId}}",
+                                            "description": "Resource invoice ID",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "invoice_status",
+                                            "value": "DRAFT",
+                                            "description": "Invoice status",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "gloves",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-date",
+                                            "description": "Sort by id, date, quantity, unit_price, amount, position",
+                                            "type": "string",
+                                            "disabled": true
+                                        }
+                                    ],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Get patient resource mapping",
+                            "description": "Retrieve a single resource-to-patient mapping.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/patient-resources/{{patientResourceId}}/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "patient-resources",
+                                        "{{patientResourceId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Update patient resource mapping",
+                            "description": "Update quantity, UOM, date, resource, or pricing on a mapping and recalculate monthly invoice totals.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"quantity\": \"3.00\",\n  \"uom\": \"BOX\",\n  \"date\": \"2026-12-17\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/patient-resources/{{patientResourceId}}/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "patient-resources",
+                                        "{{patientResourceId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Replace patient resource mapping",
+                            "description": "Full update of a resource-to-patient mapping.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "PUT",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"patient\": \"{{patientId}}\",\n  \"date\": \"2026-12-17\",\n  \"resource\": \"{{resourceId}}\",\n  \"resource_variant\": \"{{resourceVariantId}}\",\n  \"quantity\": \"3.00\",\n  \"uom\": \"BOX\",\n  \"unit_price\": \"450.00\",\n  \"discount_percent\": \"0.00\",\n  \"gst_rate\": \"18.00\",\n  \"hsn_sac\": \"4015\",\n  \"specification\": \"Latex - Blue / Box of 100s\",\n  \"description\": \"Examination Gloves\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/patient-resources/{{patientResourceId}}/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "patient-resources",
+                                        "{{patientResourceId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Delete patient resource mapping",
+                            "description": "Delete a resource-to-patient mapping and recalculate its monthly resource invoice.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "DELETE",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/patient-resources/{{patientResourceId}}/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "patient-resources",
+                                        "{{patientResourceId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Get month-end resource invoice",
+                            "description": "Retrieve the aggregate month-end resource invoice for a patient and billing period.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/patient-resources/month-end-invoice/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "patient-resources",
+                                        "month-end-invoice"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "patient",
+                                            "value": "{{patientId}}",
+                                            "description": "Required patient ID",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "year",
+                                            "value": "2026",
+                                            "description": "Billing year (or use billing_month=YYYY-MM)",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "month",
+                                            "value": "12",
+                                            "description": "Billing month 1-12",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "billing_month",
+                                            "value": "2026-12",
+                                            "description": "Optional YYYY-MM alternative to year/month",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "invoice_id",
+                                            "value": "{{resourceInvoiceId}}",
+                                            "description": "Optional specific resource invoice ID",
+                                            "type": "string",
+                                            "disabled": true
+                                        }
+                                    ],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Issue month-end resource invoice",
+                            "description": "Finalize and issue the draft month-end aggregate resource invoice for a patient.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"patient\": \"{{patientId}}\",\n  \"billing_month\": \"2026-12\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/patient-resources/month-end-invoice/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "patient-resources",
+                                        "month-end-invoice"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Resource Invoices",
+                    "description": "Dedicated resource-based invoicing endpoints, isolated from Primary/Secondary booking invoices.",
+                    "item": [
+                        {
+                            "name": "List resource invoices",
+                            "description": "List resource-based invoices only (isolated from /api/billing/invoices/).",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/resource-invoices/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "resource-invoices"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "page",
+                                            "value": "{{page}}",
+                                            "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "page_size",
+                                            "value": "{{pageSize}}",
+                                            "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "patient",
+                                            "value": "{{patientId}}",
+                                            "description": "Patient ID",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "status",
+                                            "value": "DRAFT",
+                                            "description": "Invoice status (DRAFT, ISSUED, PAID, etc.)",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "year",
+                                            "value": "2026",
+                                            "description": "Billing period year",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "month",
+                                            "value": "12",
+                                            "description": "Billing period month (1-12)",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "invoice_number",
+                                            "value": "RESINV",
+                                            "description": "icontains",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "issue_date__gte",
+                                            "value": "2026-12-01",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "issue_date__lte",
+                                            "value": "2026-12-31",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "RESINV",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-issue_date",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        }
+                                    ],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Get resource invoice",
+                            "description": "Retrieve a resource invoice including itemized entries, aggregated_items, and payments.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/resource-invoices/{{resourceInvoiceId}}/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "resource-invoices",
+                                        "{{resourceInvoiceId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Get month-end resource invoice",
+                            "description": "Retrieve the month-end aggregate resource invoice for a patient and billing period.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/resource-invoices/month-end/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "resource-invoices",
+                                        "month-end"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "patient",
+                                            "value": "{{patientId}}",
+                                            "description": "Required patient ID",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "year",
+                                            "value": "2026",
+                                            "description": "Billing year",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "month",
+                                            "value": "12",
+                                            "description": "Billing month (1-12)",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "billing_month",
+                                            "value": "2026-12",
+                                            "description": "Optional YYYY-MM alternative to year/month",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "invoice_id",
+                                            "value": "{{resourceInvoiceId}}",
+                                            "description": "Optional specific resource invoice ID",
+                                            "type": "string",
+                                            "disabled": true
+                                        }
+                                    ],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Issue month-end resource invoice",
+                            "description": "Finalize and issue the draft month-end aggregate resource invoice for a patient.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"patient\": \"{{patientId}}\",\n  \"billing_month\": \"2026-12\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/resource-invoices/month-end/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "resource-invoices",
+                                        "month-end"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Issue resource invoice",
+                            "description": "Issue a specific draft resource invoice by ID.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/resource-invoices/{{resourceInvoiceId}}/issue/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "resource-invoices",
+                                        "{{resourceInvoiceId}}",
+                                        "issue"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Void resource invoice",
+                            "description": "Mark a resource invoice as VOID.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/resource-invoices/{{resourceInvoiceId}}/void/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "resource-invoices",
+                                        "{{resourceInvoiceId}}",
+                                        "void"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Add payment to resource invoice",
+                            "description": "Record a payment against an issued resource invoice.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"amount\": \"1062.00\",\n  \"method\": \"UPI\",\n  \"reference\": \"UTR123456789\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/resource-invoices/{{resourceInvoiceId}}/add_payment/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "resource-invoices",
+                                        "{{resourceInvoiceId}}",
+                                        "add_payment"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Resource invoice summary",
+                            "description": "Aggregate summary statistics strictly for resource-based invoices.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/resource-invoices/summary/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "resource-invoices",
+                                        "summary"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "patient",
+                                            "value": "{{patientId}}",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "status",
+                                            "value": "ISSUED",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "year",
+                                            "value": "2026",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "month",
+                                            "value": "12",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        }
+                                    ],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        }
+                    ]
+                },
+                {
                     "name": "Payments",
                     "description": "Billing payment endpoints for recording, mapping, querying, and managing payments.",
                     "item": [
@@ -33732,7 +34979,7 @@
                     "item": [
                         {
                             "name": "Create resource",
-                            "description": "Create a resource. available_quantity must not exceed total_quantity. Saves id to resourceId.",
+                            "description": "Create a resource with optional brand, category, and nested variants.",
                             "event": [],
                             "auth": {},
                             "request": {
@@ -33749,7 +34996,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"name\": \"Motorized Wheelchair\",\n  \"address\": \"Indiranagar Warehouse\",\n  \"description\": \"Foldable electric wheelchair\",\n  \"total_quantity\": 10,\n  \"available_quantity\": 10,\n  \"sell_price_per_unit\": \"45000.00\",\n  \"rent_price_per_unit_per_day\": \"500.00\",\n  \"tags\": [\n    \"mobility\",\n    \"equipment\"\n  ],\n  \"venue\": null,\n  \"service\": null\n}",
+                                    "raw": "{\n  \"name\": \"Examination Gloves\",\n  \"brand\": \"SafeTouch\",\n  \"category\": \"PPE\",\n  \"address\": \"Indiranagar Warehouse\",\n  \"description\": \"Powder-free medical examination gloves\",\n  \"total_quantity\": 0,\n  \"available_quantity\": 0,\n  \"rent_price_per_unit_per_day\": \"0.00\",\n  \"tags\": [\n    \"ppe\",\n    \"consumable\"\n  ],\n  \"venue\": null,\n  \"service\": null,\n  \"variants\": [\n    {\n      \"option_values\": {\n        \"Type\": \"Latex - Blue\",\n        \"Quantity\": \"Box of 100s\"\n      },\n      \"price\": \"450.00\",\n      \"compare_at_price\": \"550.00\",\n      \"total_quantity\": 30,\n      \"available_quantity\": 25,\n      \"is_active\": true\n    },\n    {\n      \"option_values\": {\n        \"Type\": \"Nitrile - Black\",\n        \"Quantity\": \"Box of 100s\"\n      },\n      \"price\": \"650.00\",\n      \"compare_at_price\": \"750.00\",\n      \"total_quantity\": 20,\n      \"available_quantity\": 20,\n      \"is_active\": true\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -33766,7 +35013,7 @@
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
+                                        "description": "Tenant schema slug",
                                         "type": "string"
                                     },
                                     {
@@ -33790,62 +35037,7 @@
                                     "variable": []
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/catalog/resources/",
-                                            "path": [
-                                                "api",
-                                                "catalog",
-                                                "resources"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"name\": \"Motorized Wheelchair\",\n  \"address\": \"Indiranagar Warehouse\",\n  \"description\": \"Foldable electric wheelchair\",\n  \"total_quantity\": 10,\n  \"available_quantity\": 10,\n  \"sell_price_per_unit\": \"45000.00\",\n  \"rent_price_per_unit_per_day\": \"500.00\",\n  \"tags\": [\n    \"mobility\",\n    \"equipment\"\n  ],\n  \"venue\": null,\n  \"service\": null\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
+                            "response": [],
                             "protocolProfileBehavior": {
                                 "strictSSL": false,
                                 "followRedirects": true
@@ -33879,7 +35071,7 @@
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
+                                        "description": "Tenant schema slug",
                                         "type": "string"
                                     }
                                 ],
@@ -33908,255 +35100,149 @@
                                         },
                                         {
                                             "key": "name",
-                                            "value": "Wheelchair",
+                                            "value": "Gloves",
                                             "description": "icontains",
-                                            "type": "string"
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "brand",
+                                            "value": "SafeTouch",
+                                            "description": "icontains",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "brand__iexact",
+                                            "value": "SafeTouch",
+                                            "description": "Exact brand match",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "category",
+                                            "value": "PPE",
+                                            "description": "icontains",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "category__iexact",
+                                            "value": "PPE",
+                                            "description": "Exact category match",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "has_variants",
+                                            "value": "true",
+                                            "description": "Filter by whether resource has option variants",
+                                            "type": "string",
+                                            "disabled": true
                                         },
                                         {
                                             "key": "venue",
                                             "value": "{{venueId}}",
                                             "description": "",
-                                            "type": "string"
+                                            "type": "string",
+                                            "disabled": true
                                         },
                                         {
                                             "key": "service",
                                             "value": "{{serviceId}}",
                                             "description": "",
-                                            "type": "string"
+                                            "type": "string",
+                                            "disabled": true
                                         },
                                         {
                                             "key": "min_available",
                                             "value": "1",
                                             "description": "",
-                                            "type": "string"
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "min_quantity",
+                                            "value": "1",
+                                            "description": "Minimum available quantity",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "max_quantity",
+                                            "value": "50",
+                                            "description": "Maximum available quantity",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "min_price",
+                                            "value": "100",
+                                            "description": "Minimum variant price",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "max_price",
+                                            "value": "1000",
+                                            "description": "Maximum variant price",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "min_rent_price",
+                                            "value": "0",
+                                            "description": "Minimum rent price per unit per day",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "max_rent_price",
+                                            "value": "1000",
+                                            "description": "Maximum rent price per unit per day",
+                                            "type": "string",
+                                            "disabled": true
                                         },
                                         {
                                             "key": "is_active",
                                             "value": "true",
                                             "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "search",
-                                            "value": "oxygen",
-                                            "description": "",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "ordering",
-                                            "value": "-created_at",
-                                            "description": "Sort by name, quantities, prices, or created_at",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "manager",
-                                            "value": "{{userId}}",
-                                            "description": "Manager user ID",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "staff",
-                                            "value": "{{userId}}",
-                                            "description": "Staff user ID",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "owner",
-                                            "value": "{{userId}}",
-                                            "description": "Owner user ID",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "min_quantity",
-                                            "value": "1",
-                                            "description": "Minimum total quantity",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "max_quantity",
-                                            "value": "10",
-                                            "description": "Maximum total quantity",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "min_price",
-                                            "value": "100",
-                                            "description": "Minimum sell price per unit",
-                                            "type": "string"
-                                        },
-                                        {
-                                            "key": "max_price",
-                                            "value": "1000",
-                                            "description": "Maximum sell price per unit",
-                                            "type": "string"
+                                            "type": "string",
+                                            "disabled": true
                                         },
                                         {
                                             "key": "tags",
-                                            "value": "mobility",
+                                            "value": "ppe",
                                             "description": "Must include tag",
-                                            "type": "string"
+                                            "type": "string",
+                                            "disabled": true
                                         },
                                         {
                                             "key": "has_photos",
                                             "value": "true",
                                             "description": "Must have photos",
-                                            "type": "string"
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "gloves",
+                                            "description": "Search name, brand, category, description, address",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "-created_at",
+                                            "description": "Sort by name, brand, category, quantities, rent_price_per_unit_per_day, created_at",
+                                            "type": "string",
+                                            "disabled": true
                                         }
                                     ],
                                     "variable": []
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "GET",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/catalog/resources/",
-                                            "path": [
-                                                "api",
-                                                "catalog",
-                                                "resources"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [
-                                                {
-                                                    "key": "page",
-                                                    "value": "{{page}}",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "page_size",
-                                                    "value": "{{pageSize}}",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "name",
-                                                    "value": "Wheelchair",
-                                                    "description": "icontains",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "venue",
-                                                    "value": "{{venueId}}",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "service",
-                                                    "value": "{{serviceId}}",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "min_available",
-                                                    "value": "1",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "is_active",
-                                                    "value": "true",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "search",
-                                                    "value": "oxygen",
-                                                    "description": "",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "ordering",
-                                                    "value": "-created_at",
-                                                    "description": "Sort by name, quantities, prices, or created_at",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "manager",
-                                                    "value": "{{userId}}",
-                                                    "description": "Manager user ID",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "staff",
-                                                    "value": "{{userId}}",
-                                                    "description": "Staff user ID",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "owner",
-                                                    "value": "{{userId}}",
-                                                    "description": "Owner user ID",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "min_quantity",
-                                                    "value": "1",
-                                                    "description": "Minimum total quantity",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "max_quantity",
-                                                    "value": "10",
-                                                    "description": "Maximum total quantity",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "min_price",
-                                                    "value": "100",
-                                                    "description": "Minimum sell price per unit",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "max_price",
-                                                    "value": "1000",
-                                                    "description": "Maximum sell price per unit",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "tags",
-                                                    "value": "mobility",
-                                                    "description": "Must include tag",
-                                                    "type": "string"
-                                                },
-                                                {
-                                                    "key": "has_photos",
-                                                    "value": "true",
-                                                    "description": "Must have photos",
-                                                    "type": "string"
-                                                }
-                                            ],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
+                            "response": [],
                             "protocolProfileBehavior": {
                                 "strictSSL": false,
                                 "followRedirects": true
@@ -34164,7 +35250,7 @@
                         },
                         {
                             "name": "Get resource",
-                            "description": "",
+                            "description": "Retrieve resource details including variants, has_variants, and photos.",
                             "event": [],
                             "auth": {},
                             "request": {
@@ -34190,7 +35276,7 @@
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
+                                        "description": "Tenant schema slug",
                                         "type": "string"
                                     }
                                 ],
@@ -34209,49 +35295,7 @@
                                     "variable": []
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "GET",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/catalog/resources/{{resourceId}}/",
-                                            "path": [
-                                                "api",
-                                                "catalog",
-                                                "resources",
-                                                "{{resourceId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
+                            "response": [],
                             "protocolProfileBehavior": {
                                 "strictSSL": false,
                                 "followRedirects": true
@@ -34259,7 +35303,7 @@
                         },
                         {
                             "name": "Update resource",
-                            "description": "",
+                            "description": "Partially update resource fields and/or sync variants.",
                             "event": [],
                             "auth": {},
                             "request": {
@@ -34276,7 +35320,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"available_quantity\": 8\n}",
+                                    "raw": "{\n  \"brand\": \"SafeTouch Pro\",\n  \"available_quantity\": 8\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -34293,7 +35337,7 @@
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
+                                        "description": "Tenant schema slug",
                                         "type": "string"
                                     },
                                     {
@@ -34318,63 +35362,7 @@
                                     "variable": []
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "PATCH",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/catalog/resources/{{resourceId}}/",
-                                            "path": [
-                                                "api",
-                                                "catalog",
-                                                "resources",
-                                                "{{resourceId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"available_quantity\": 8\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
+                            "response": [],
                             "protocolProfileBehavior": {
                                 "strictSSL": false,
                                 "followRedirects": true
@@ -34382,7 +35370,7 @@
                         },
                         {
                             "name": "Replace resource",
-                            "description": "",
+                            "description": "Full update of a resource and its variants.",
                             "event": [],
                             "auth": {},
                             "request": {
@@ -34399,7 +35387,7 @@
                                 "method": "PUT",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"name\": \"Motorized Wheelchair\",\n  \"total_quantity\": 10,\n  \"available_quantity\": 8,\n  \"sell_price_per_unit\": \"45000.00\",\n  \"rent_price_per_unit_per_day\": \"500.00\",\n  \"is_active\": true\n}",
+                                    "raw": "{\n  \"name\": \"Motorized Wheelchair\",\n  \"brand\": \"Karma\",\n  \"category\": \"Mobility\",\n  \"address\": \"Indiranagar Warehouse\",\n  \"description\": \"Foldable electric wheelchair\",\n  \"total_quantity\": 10,\n  \"available_quantity\": 8,\n  \"rent_price_per_unit_per_day\": \"500.00\",\n  \"tags\": [\n    \"mobility\",\n    \"equipment\"\n  ],\n  \"is_active\": true,\n  \"venue\": null,\n  \"service\": null,\n  \"variants\": []\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -34416,7 +35404,7 @@
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
+                                        "description": "Tenant schema slug",
                                         "type": "string"
                                     },
                                     {
@@ -34441,63 +35429,7 @@
                                     "variable": []
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "PUT",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "Content-Type",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/catalog/resources/{{resourceId}}/",
-                                            "path": [
-                                                "api",
-                                                "catalog",
-                                                "resources",
-                                                "{{resourceId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "raw",
-                                            "raw": "{\n  \"name\": \"Motorized Wheelchair\",\n  \"total_quantity\": 10,\n  \"available_quantity\": 8,\n  \"sell_price_per_unit\": \"45000.00\",\n  \"rent_price_per_unit_per_day\": \"500.00\",\n  \"is_active\": true\n}",
-                                            "options": {
-                                                "raw": {
-                                                    "language": "json"
-                                                }
-                                            }
-                                        }
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
+                            "response": [],
                             "protocolProfileBehavior": {
                                 "strictSSL": false,
                                 "followRedirects": true
@@ -34505,7 +35437,7 @@
                         },
                         {
                             "name": "Delete resource",
-                            "description": "",
+                            "description": "Soft-delete a resource (sets is_active=false and is_deleted=true).",
                             "event": [],
                             "auth": {},
                             "request": {
@@ -34531,7 +35463,7 @@
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
+                                        "description": "Tenant schema slug",
                                         "type": "string"
                                     }
                                 ],
@@ -34550,49 +35482,7 @@
                                     "variable": []
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "DELETE",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/catalog/resources/{{resourceId}}/",
-                                            "path": [
-                                                "api",
-                                                "catalog",
-                                                "resources",
-                                                "{{resourceId}}"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
+                            "response": [],
                             "protocolProfileBehavior": {
                                 "strictSSL": false,
                                 "followRedirects": true
@@ -34600,7 +35490,7 @@
                         },
                         {
                             "name": "Resources dropdown",
-                            "description": "",
+                            "description": "Lightweight list of resources including has_variants and variants for dropdowns.",
                             "event": [],
                             "auth": {},
                             "request": {
@@ -34626,7 +35516,7 @@
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "",
+                                        "description": "Tenant schema slug",
                                         "type": "string"
                                     }
                                 ],
@@ -34641,60 +35531,11 @@
                                     "host": [
                                         "{{baseUrl}}"
                                     ],
-                                    "query": [
-                                        {
-                                            "key": "ordering",
-                                            "value": "id",
-                                            "description": "Sort by fields exposed by this endpoint; prefix a field with - for descending.",
-                                            "type": "string"
-                                        }
-                                    ],
+                                    "query": [],
                                     "variable": []
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success",
-                                    "originalRequest": {
-                                        "method": "GET",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "description": "",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "description": "",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/catalog/resources/dropdown/",
-                                            "path": [
-                                                "api",
-                                                "catalog",
-                                                "resources",
-                                                "dropdown"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {}
-                                    },
-                                    "cookie": [],
-                                    "status": "OK",
-                                    "code": 200,
-                                    "_postman_previewlanguage": "text",
-                                    "header": [],
-                                    "body": ""
-                                }
-                            ],
+                            "response": [],
                             "protocolProfileBehavior": {
                                 "strictSSL": false,
                                 "followRedirects": true
@@ -34724,6 +35565,885 @@
                         }
                     ],
                     "auth": {}
+                },
+                {
+                    "name": "Resource Variants",
+                    "description": "CRUD endpoints for ResourceVariant (nested under resources and flat).",
+                    "item": [
+                        {
+                            "name": "Create resource variant (nested)",
+                            "description": "Create a variant under a specific resource.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"option_values\": {\n    \"Type\": \"Latex - Blue\",\n    \"Quantity\": \"Box of 100s\"\n  },\n  \"price\": \"450.00\",\n  \"compare_at_price\": \"550.00\",\n  \"total_quantity\": 30,\n  \"available_quantity\": 25,\n  \"is_active\": true\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resources/{{resourceId}}/variants/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resources",
+                                        "{{resourceId}}",
+                                        "variants"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "List resource variants (nested)",
+                            "description": "List variants belonging to a specific resource.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resources/{{resourceId}}/variants/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resources",
+                                        "{{resourceId}}",
+                                        "variants"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "page",
+                                            "value": "{{page}}",
+                                            "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "page_size",
+                                            "value": "{{pageSize}}",
+                                            "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "true",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "min_price",
+                                            "value": "100",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "max_price",
+                                            "value": "1000",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "in_stock",
+                                            "value": "true",
+                                            "description": "true for available_quantity > 0",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "min_quantity",
+                                            "value": "1",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "max_quantity",
+                                            "value": "50",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "latex",
+                                            "description": "Search resource name, brand, or category",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "price",
+                                            "description": "Sort by price, compare_at_price, available_quantity, total_quantity, id",
+                                            "type": "string",
+                                            "disabled": true
+                                        }
+                                    ],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Get resource variant (nested)",
+                            "description": "Retrieve a specific variant under a resource.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resources/{{resourceId}}/variants/{{resourceVariantId}}/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resources",
+                                        "{{resourceId}}",
+                                        "variants",
+                                        "{{resourceVariantId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Update resource variant (nested)",
+                            "description": "Partially update a variant under a resource.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"price\": \"475.00\",\n  \"available_quantity\": 20\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resources/{{resourceId}}/variants/{{resourceVariantId}}/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resources",
+                                        "{{resourceId}}",
+                                        "variants",
+                                        "{{resourceVariantId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Replace resource variant (nested)",
+                            "description": "Full update of a variant under a resource.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "PUT",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"option_values\": {\n    \"Type\": \"Latex - Blue\",\n    \"Quantity\": \"Box of 100s\"\n  },\n  \"price\": \"475.00\",\n  \"compare_at_price\": \"550.00\",\n  \"total_quantity\": 30,\n  \"available_quantity\": 20,\n  \"is_active\": true\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resources/{{resourceId}}/variants/{{resourceVariantId}}/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resources",
+                                        "{{resourceId}}",
+                                        "variants",
+                                        "{{resourceVariantId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Delete resource variant (nested)",
+                            "description": "Delete a variant under a resource.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "DELETE",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resources/{{resourceId}}/variants/{{resourceVariantId}}/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resources",
+                                        "{{resourceId}}",
+                                        "variants",
+                                        "{{resourceVariantId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Create resource variant (flat)",
+                            "description": "Create a variant by specifying resource ID in payload.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"resource\": \"{{resourceId}}\",\n  \"option_values\": {\n    \"Seat\": \"18 inch\"\n  },\n  \"price\": \"12000.00\",\n  \"compare_at_price\": \"15000.00\",\n  \"total_quantity\": 5,\n  \"available_quantity\": 4,\n  \"is_active\": true\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resource-variants/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resource-variants"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "List resource variants (flat)",
+                            "description": "List all resource variants across non-deleted resources.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resource-variants/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resource-variants"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [
+                                        {
+                                            "key": "resource",
+                                            "value": "{{resourceId}}",
+                                            "description": "Filter by resource ID",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "page",
+                                            "value": "{{page}}",
+                                            "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "page_size",
+                                            "value": "{{pageSize}}",
+                                            "description": "",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "true",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "min_price",
+                                            "value": "100",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "max_price",
+                                            "value": "1000",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "in_stock",
+                                            "value": "true",
+                                            "description": "true for available_quantity > 0",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "min_quantity",
+                                            "value": "1",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "max_quantity",
+                                            "value": "50",
+                                            "description": "",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "search",
+                                            "value": "latex",
+                                            "description": "Search resource name, brand, or category",
+                                            "type": "string",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "ordering",
+                                            "value": "price",
+                                            "description": "Sort by price, compare_at_price, available_quantity, total_quantity, id",
+                                            "type": "string",
+                                            "disabled": true
+                                        }
+                                    ],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Get resource variant (flat)",
+                            "description": "Retrieve a resource variant by ID.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resource-variants/{{resourceVariantId}}/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resource-variants",
+                                        "{{resourceVariantId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Update resource variant (flat)",
+                            "description": "Partially update a resource variant.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "PATCH",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"available_quantity\": 3,\n  \"is_active\": true\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resource-variants/{{resourceVariantId}}/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resource-variants",
+                                        "{{resourceVariantId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Replace resource variant (flat)",
+                            "description": "Full update of a resource variant.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "PUT",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"resource\": \"{{resourceId}}\",\n  \"option_values\": {\n    \"Seat\": \"18 inch\"\n  },\n  \"price\": \"12500.00\",\n  \"compare_at_price\": \"15000.00\",\n  \"total_quantity\": 5,\n  \"available_quantity\": 3,\n  \"is_active\": true\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resource-variants/{{resourceVariantId}}/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resource-variants",
+                                        "{{resourceVariantId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Delete resource variant (flat)",
+                            "description": "Delete a resource variant.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "DELETE",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resource-variants/{{resourceVariantId}}/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resource-variants",
+                                        "{{resourceVariantId}}"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        }
+                    ]
                 },
                 {
                     "name": "Services",
@@ -35750,7 +37470,7 @@
                 },
                 {
                     "name": "Assign Users",
-                    "description": "",
+                    "description": "Assign or unassign managers and staff for Venue and Service entities.",
                     "item": [
                         {
                             "name": "Assign employees to entity",

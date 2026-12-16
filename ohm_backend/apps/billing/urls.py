@@ -18,11 +18,13 @@ from .views import (
     PackageViewSet,
     PatientMonthAvailabilityView,
     PatientDocumentViewSet,
+    PatientResourceMappingViewSet,
     PatientViewSet,
     PaymentViewSet,
     PrimaryOrderViewSet,
     QuoteTaxSettingsViewSet,
     QuoteViewSet,
+    ResourceInvoiceViewSet,
     SecondaryOrderViewSet,
 )
 
@@ -34,6 +36,8 @@ router.register(r"payments", PaymentViewSet, basename="payment")
 router.register(r"locations", LocationViewSet, basename="location")
 router.register(r"packages", PackageViewSet, basename="package")
 router.register(r"patient-documents", PatientDocumentViewSet, basename="patient-document")
+router.register(r"patient-resources", PatientResourceMappingViewSet, basename="patient-resource")
+router.register(r"resource-invoices", ResourceInvoiceViewSet, basename="resource-invoice")
 router.register(r"patients", PatientViewSet, basename="patient")
 router.register(r"contact-bookings", ContactBookingViewSet, basename="contact-booking")
 router.register(r"bookings", PrimaryOrderViewSet, basename="booking")

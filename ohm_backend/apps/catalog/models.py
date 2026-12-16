@@ -155,30 +155,15 @@ class Service(models.Model):
 
 class Resource(models.Model):
     photos = GenericRelation(Photos, related_query_name="resource_photos")
-    owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="own_resource",
-    )
-    manager = models.ManyToManyField(
-        settings.AUTH_USER_MODEL,
-        blank=True,
-        related_name="managed_resources",
-    )
-    staff = models.ManyToManyField(
-        settings.AUTH_USER_MODEL,
-        related_name="assigned_resource",
-        blank=True,
-        help_text="Staff assigned to this resource",
-    )
 
     name = models.CharField(max_length=200)
+    brand = models.CharField(max_length=120, blank=True)
+    category = models.CharField(max_length=120, blank=True, db_index=True)
     address = models.TextField(blank=True)
     description = models.TextField(blank=True)
-
+    # Used when the resource has no variants
     total_quantity = models.PositiveIntegerField(default=1)
     available_quantity = models.PositiveIntegerField(default=1)
-    sell_price_per_unit = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     rent_price_per_unit_per_day = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     tags = models.JSONField(default=list, blank=True, null=True)
 
@@ -191,16 +176,38 @@ class Resource(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    @property
+    def has_variants(self):
+        return self.variants.exclude(option_values={}).exists()
+
     def soft_delete(self):
         self.is_active = False
         self.is_deleted = True
         self.save(update_fields=["is_active", "is_deleted"])
 
     def __str__(self):
-        return f"{self.name} ({self.owner})"
+        return self.name
 
     class Meta:
         indexes = [
-            models.Index(fields=["owner", "is_active"]),
+            models.Index(fields=["is_active"]),
             models.Index(fields=["available_quantity"]),
         ]
+
+
+class ResourceVariant(models.Model):
+    resource = models.ForeignKey(Resource, on_delete=models.CASCADE, related_name="variants")
+    # {} for a product with no options (e.g. Underpad, Cotton Roll)
+    option_values = models.JSONField(default=dict, blank=True)  # {"Type": "Latex - Blue", "Quantity": "Box of 100s"}
+
+    price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    compare_at_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)  # MRP
+    total_quantity = models.PositiveIntegerField(default=0)
+    available_quantity = models.PositiveIntegerField(default=0)
+
+    is_active = models.BooleanField(default=True)  # False = hidden / unavailable
+
+    def __str__(self):
+        values = self.option_values.values() if isinstance(self.option_values, dict) else []
+        label = " / ".join(str(v) for v in values)
+        return f"{self.resource.name} - {label}" if label else self.resource.name

@@ -154,7 +154,6 @@ class DashboardKPIAPIView(APIView):
             all_staff.exclude(
                 Q(assigned_venues__isnull=False)
                 | Q(assigned_services__isnull=False)
-                | Q(assigned_resource__isnull=False)
             )
             .distinct()
             .count()

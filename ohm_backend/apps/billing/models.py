@@ -1683,7 +1683,7 @@ class Invoice(models.Model):
                 prefix = "VINV"
             elif self.service_id:
                 prefix = "SRVINV"
-            elif self.resource_id:
+            elif self.resource_id or self.booking_entity == BookingEntity.RESOURCE or self.invoice_type_tag == InvoiceType.RESOURCE:
                 prefix = "RESINV"
 
             self.invoice_number = f"{prefix}{self.id:08}"
@@ -1865,6 +1865,21 @@ class InvoiceItem(models.Model):
         choices=InvoiceLineType.choices,
         default=InvoiceLineType.CUSTOM,
     )
+    resource = models.ForeignKey(
+        "catalog.Resource",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="invoice_items",
+    )
+    resource_variant = models.ForeignKey(
+        "catalog.ResourceVariant",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="invoice_items",
+    )
+    date = models.DateField(null=True, blank=True, db_index=True)
     description = models.CharField(max_length=255)
     hsn_sac = models.CharField(max_length=8, blank=True)
     specification = models.CharField(max_length=255, blank=True)
@@ -1900,6 +1915,10 @@ class InvoiceItem(models.Model):
 
     class Meta:
         ordering = ["position", "id"]
+        indexes = [
+            models.Index(fields=["date"]),
+            models.Index(fields=["line_type", "date"]),
+        ]
 
     def __str__(self) -> str:
         return f"{self.invoice.invoice_number} #{self.position}: {self.description}"

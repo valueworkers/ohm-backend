@@ -26,7 +26,9 @@ from apps.accounts.permissions import is_customer_only
 from .constants import (
     BookingEntity,
     BookingStatus,
+    InvoiceLineType,
     InvoiceStatus,
+    InvoiceType,
     PaymentMappingStatus,
     PaymentMethod,
     MANUAL_STATUS_TRANSITIONS,
@@ -36,6 +38,7 @@ from .constants import (
 from .models import (
     ContactBooking,
     Invoice,
+    InvoiceItem,
     Location,
     Package,
     Patient,
@@ -60,6 +63,7 @@ from .serializers import (
     MonthAvailabilityRequestSerializer,
     MonthAvailabilityResponseSerializer,
     PackageSerializer,
+    PatientResourceMappingSerializer,
     PatientSerializer,
     PatientDocumentSerializer,
     PaymentSerializer,
@@ -68,6 +72,7 @@ from .serializers import (
     PrimaryOrderUpdateSerializer,
     QuoteSerializer,
     QuoteTaxSettingsSerializer,
+    ResourceInvoiceSerializer,
     SendEmailSerializer,
     SecondaryOrderSerializer,
     TernaryOrderCreateSerializer,
@@ -76,13 +81,19 @@ from .serializers import (
 from .filters import (
     InvoiceFilter,
     PatientFilter,
+    PatientResourceMappingFilter,
     PaymentFilter,
     PrimaryOrderFilter,
+    ResourceInvoiceFilter,
     SecondaryOrderFilter,
 )
 from .services import (
+    BillingError,
     create_invoice_from_quote,
+    delete_patient_resource_mapping,
+    get_patient_month_end_resource_invoice,
     issue_invoice,
+    month_period_bounds,
     recalculate_quote,
     record_payment,
     respond_to_quote,
@@ -130,6 +141,88 @@ def _assert_customer_owns_patient(user, patient):
     if is_customer_only(user) and patient is not None:
         if not Patient.objects.filter(_customer_patient_q(user), pk=patient.pk).exists():
             raise PermissionDenied("You can only access your own patients.")
+
+
+def _parse_billing_month_params(request) -> tuple[int, int]:
+    """Parse year/month or billing_month (YYYY-MM) from query params or request body."""
+    data = request.data if hasattr(request, "data") and isinstance(request.data, dict) else {}
+    billing_month = request.query_params.get("billing_month") or data.get("billing_month")
+    if billing_month:
+        parts = str(billing_month).strip().split("-")
+        if len(parts) != 2:
+            raise serializers.ValidationError({"billing_month": "Must be in YYYY-MM format."})
+        try:
+            year, month = int(parts[0]), int(parts[1])
+        except ValueError:
+            raise serializers.ValidationError({"billing_month": "Must be in YYYY-MM format."})
+    else:
+        today = timezone.localdate()
+        year_raw = request.query_params.get("year") or data.get("year")
+        month_raw = request.query_params.get("month") or data.get("month")
+        try:
+            year = int(year_raw) if year_raw is not None else today.year
+            month = int(month_raw) if month_raw is not None else today.month
+        except ValueError:
+            raise serializers.ValidationError({"detail": "year and month must be valid integers."})
+
+    if not (1900 <= year <= 2100):
+        raise serializers.ValidationError({"year": "Year must be between 1900 and 2100."})
+    if not (1 <= month <= 12):
+        raise serializers.ValidationError({"month": "Month must be between 1 and 12."})
+    return year, month
+
+
+def _build_month_end_resource_invoice_response(request, *, patient_id=None):
+    data = request.data if hasattr(request, "data") and isinstance(request.data, dict) else {}
+    pid = patient_id or request.query_params.get("patient") or data.get("patient")
+    if not pid:
+        return Response({"patient": "This parameter is required."}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return Response({"patient": "Must be a valid integer ID."}, status=status.HTTP_400_BAD_REQUEST)
+
+    patient = get_object_or_404(Patient, pk=pid, is_deleted=False)
+    _assert_customer_owns_patient(request.user, patient)
+
+    year, month = _parse_billing_month_params(request)
+
+    invoice_id_raw = request.query_params.get("invoice_id") or data.get("invoice_id")
+    invoice_id = None
+    if invoice_id_raw is not None:
+        try:
+            invoice_id = int(invoice_id_raw)
+        except (TypeError, ValueError):
+            return Response({"invoice_id": "Must be a valid integer ID."}, status=status.HTTP_400_BAD_REQUEST)
+
+    issue_raw = request.query_params.get("issue") if "issue" in request.query_params else data.get("issue")
+    if request.method == "POST":
+        issue_now = True if issue_raw is None else str(issue_raw).lower() in ("true", "1", "yes")
+    else:
+        issue_now = False
+
+    invoice, aggregated_items = get_patient_month_end_resource_invoice(
+        patient,
+        year,
+        month,
+        issue_now=issue_now,
+        invoice_id=invoice_id,
+    )
+    if invoice is None:
+        return Response(
+            {"detail": f"No resource invoice found for patient {patient.pk} in {year:04d}-{month:02d}."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    _, _, month_end = month_period_bounds(date(year, month, 1))
+    payload = dict(ResourceInvoiceSerializer(invoice).data)
+    payload["billing_period"] = {
+        "year": year,
+        "month": month,
+        "period_start": date(year, month, 1).isoformat(),
+        "period_end": month_end.isoformat(),
+    }
+    return Response(payload, status=status.HTTP_200_OK)
 
 
 # ---------------------------------------------------------------------------
@@ -1036,7 +1129,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         return Invoice
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = super().get_queryset().exclude(invoice_type_tag=InvoiceType.RESOURCE)
         if is_customer_only(self.request.user):
             queryset = queryset.filter(_customer_invoice_q(self.request.user))
         return self._apply_period_filter(queryset)
@@ -1319,6 +1412,174 @@ class InvoiceViewSet(viewsets.ModelViewSet):
 
         serializer = InvoiceDropdownSerializer(queryset, many=True)
         return Response(serializer.data)
+
+
+class ResourceInvoiceViewSet(viewsets.ModelViewSet):
+    """Dedicated read/manage API for resource-based invoices, isolated from booking invoices."""
+
+    permission_model = Invoice
+    serializer_class = ResourceInvoiceSerializer
+    filterset_class = ResourceInvoiceFilter
+    http_method_names = ["get", "post", "head", "options"]
+    search_fields = [
+        "invoice_number",
+        "patient__id",
+        "=patient__patient_id",
+        "=patient__phone",
+        "=patient__email",
+        "patient__first_name",
+        "patient__last_name",
+        "status",
+    ]
+    ordering_fields = ["id", "issue_date", "due_date", "period_start", "period_end", "total_amount", "created_at"]
+    ordering = ["-issue_date", "-created_at"]
+
+    def get_permission_model(self):
+        if self.action == "add_payment":
+            return Payment
+        return Invoice
+
+    def get_queryset(self):
+        qs = (
+            Invoice.objects.select_related("patient", "user")
+            .prefetch_related("items__resource", "items__resource_variant", "payments")
+            .filter(
+                invoice_type_tag=InvoiceType.RESOURCE,
+                booking_entity=BookingEntity.RESOURCE,
+                secondary_order__isnull=True,
+                ternary_order__isnull=True,
+            )
+        )
+        if is_customer_only(self.request.user):
+            qs = qs.filter(_customer_invoice_q(self.request.user))
+        return qs
+
+    def create(self, request, *args, **kwargs):
+        return Response(
+            {"detail": "Use /api/billing/patient-resources/ to create resource mappings and invoices."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    @action(detail=False, methods=["get", "post"], url_path="month-end")
+    def month_end(self, request):
+        """Retrieve (GET) or finalize/issue (POST) the month-end aggregate resource invoice for a patient."""
+        return _build_month_end_resource_invoice_response(request)
+
+    @action(detail=True, methods=["post"])
+    def issue(self, request, pk=None):
+        """Finalize and issue a draft resource invoice."""
+        invoice = self.get_object()
+        try:
+            invoice = issue_invoice(invoice)
+        except BillingError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(invoice).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"])
+    def void(self, request, pk=None):
+        """Void a resource invoice."""
+        invoice = self.get_object()
+        try:
+            invoice = void_invoice(invoice)
+        except BillingError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self.get_serializer(invoice).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"])
+    def add_payment(self, request, pk=None):
+        """Record a payment against a resource invoice."""
+        invoice = self.get_object()
+        serializer = PaymentCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = dict(serializer.validated_data)
+        try:
+            payment = record_payment(
+                invoice,
+                amount=data["amount"],
+                method=data["method"],
+                reference=data.get("reference", ""),
+                paid_at=data.get("paid_date"),
+                user=request.user,
+                is_verified=not is_customer_only(request.user),
+            )
+        except BillingError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["get"])
+    def summary(self, request):
+        """Aggregate summary statistics for resource-based invoices only."""
+        queryset = self.filter_queryset(self.get_queryset())
+        stats = queryset.aggregate(
+            generated_invoices=Count("id"),
+            total_amount=Coalesce(Sum("total_amount"), Decimal("0.00")),
+            paid_amount=Coalesce(Sum("paid_amount"), Decimal("0.00")),
+            remaining_amount=Coalesce(Sum("remaining_amount"), Decimal("0.00")),
+            unpaid_count=Count("id", filter=Q(status=InvoiceStatus.UNPAID)),
+            partially_paid_count=Count("id", filter=Q(status=InvoiceStatus.PARTIALLY_PAID)),
+            paid_count=Count("id", filter=Q(status=InvoiceStatus.PAID)),
+        )
+        return Response(InvoiceSummarySerializer(stats).data)
+
+
+class PatientResourceMappingViewSet(viewsets.ModelViewSet):
+    """CRUD API for mapping resources/variants to patients by date using Invoice and InvoiceItem."""
+
+    permission_model = InvoiceItem
+    serializer_class = PatientResourceMappingSerializer
+    filterset_class = PatientResourceMappingFilter
+    search_fields = [
+        "description",
+        "specification",
+        "resource__name",
+        "resource__brand",
+        "invoice__invoice_number",
+        "invoice__patient__first_name",
+        "invoice__patient__last_name",
+    ]
+    ordering_fields = ["id", "date", "quantity", "unit_price", "amount", "position"]
+    ordering = ["-date", "-id"]
+
+    def get_permission_model(self):
+        if self.action == "month_end_invoice":
+            return Invoice
+        return InvoiceItem
+
+    def get_queryset(self):
+        qs = (
+            InvoiceItem.objects.select_related(
+                "invoice",
+                "invoice__patient",
+                "resource",
+                "resource_variant",
+            )
+            .filter(
+                line_type=InvoiceLineType.RESOURCE,
+                invoice__invoice_type_tag=InvoiceType.RESOURCE,
+                invoice__booking_entity=BookingEntity.RESOURCE,
+                invoice__secondary_order__isnull=True,
+                invoice__ternary_order__isnull=True,
+                invoice__patient__isnull=False,
+            )
+            .exclude(invoice__status__in=[InvoiceStatus.VOID, InvoiceStatus.CANCELLED])
+        )
+        if is_customer_only(self.request.user):
+            qs = qs.filter(
+                Q(invoice__user=self.request.user)
+                | Q(invoice__patient__registered_by=self.request.user)
+            )
+        return qs
+
+    def perform_destroy(self, instance):
+        try:
+            delete_patient_resource_mapping(instance)
+        except BillingError as exc:
+            raise serializers.ValidationError({"detail": str(exc)})
+
+    @action(detail=False, methods=["get", "post"], url_path="month-end-invoice")
+    def month_end_invoice(self, request):
+        """Retrieve (GET) or finalize/issue (POST) the month-end aggregate resource invoice for a patient."""
+        return _build_month_end_resource_invoice_response(request)
 
 class PaymentViewSet(viewsets.ModelViewSet):
     """

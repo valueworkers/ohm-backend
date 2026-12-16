@@ -1,13 +1,16 @@
+import json
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
+from django.http import QueryDict
 from rest_framework import serializers
 
 from apps.billing.models import Location
 from apps.billing.utils import resolve_venue_location_info
 from .constants import ALLOWED_PHOTO_EXTENSIONS, MAX_PHOTO_SIZE_BYTES, EntityType
-from .models import Photos, Resource, Service, Venue
+from .models import Photos, Resource, ResourceVariant, Service, Venue
 
 User = get_user_model()
 
@@ -368,29 +371,108 @@ class ServiceDropdownSerializer(serializers.ModelSerializer):
         return _resolve_service_location(obj)["locality"]
 
 
+class _BaseResourceVariantSerializer(serializers.ModelSerializer):
+    """Shared validation for standalone and nested resource variant serializers."""
+
+    def validate_option_values(self, value):
+        if value is not None and not isinstance(value, dict):
+            raise serializers.ValidationError("option_values must be a JSON object.")
+        return value if value is not None else {}
+
+    def validate_price(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError("Price cannot be negative.")
+        return value
+
+    def validate_compare_at_price(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError("Compare at price cannot be negative.")
+        return value
+
+    def validate(self, attrs):
+        total = attrs.get("total_quantity", getattr(self.instance, "total_quantity", 0))
+        avail = attrs.get("available_quantity", getattr(self.instance, "available_quantity", 0))
+        if avail > total:
+            raise serializers.ValidationError({
+                "available_quantity": "Available quantity cannot exceed total quantity."
+            })
+        return attrs
+
+
+class ResourceVariantInlineSerializer(_BaseResourceVariantSerializer):
+    id = serializers.IntegerField(required=False)
+
+    class Meta:
+        model = ResourceVariant
+        fields = [
+            "id",
+            "option_values",
+            "price",
+            "compare_at_price",
+            "total_quantity",
+            "available_quantity",
+            "is_active",
+        ]
+
+
+class ResourceVariantSerializer(_BaseResourceVariantSerializer):
+    resource = serializers.PrimaryKeyRelatedField(
+        queryset=Resource.objects.filter(is_deleted=False),
+        required=False,
+    )
+    resource_name = serializers.CharField(read_only=True, source="resource.name")
+
+    class Meta:
+        model = ResourceVariant
+        fields = [
+            "id",
+            "resource",
+            "resource_name",
+            "option_values",
+            "price",
+            "compare_at_price",
+            "total_quantity",
+            "available_quantity",
+            "is_active",
+        ]
+        read_only_fields = ["id"]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        parent_resource = self.context.get("parent_resource")
+        if parent_resource is not None:
+            if "resource" in attrs and attrs["resource"].pk != parent_resource.pk:
+                raise serializers.ValidationError({
+                    "resource": "Resource in payload does not match URL resource."
+                })
+            attrs["resource"] = parent_resource
+        elif self.instance is None and "resource" not in attrs:
+            raise serializers.ValidationError({"resource": "This field is required."})
+        return attrs
+
+
 class ResourceSerializer(serializers.ModelSerializer):
     photos = PhotosSerializer(many=True, read_only=True)
-    owner = UserMiniSerializer(read_only=True)
-    manager = UserMiniSerializer(many=True, read_only=True)
-    staff = UserMiniSerializer(many=True, read_only=True)
-    venue_name = serializers.CharField(read_only=True, source="venue.name")
-    service_name = serializers.CharField(read_only=True, source="service.name")
+    variants = ResourceVariantInlineSerializer(many=True, required=False)
+    has_variants = serializers.BooleanField(read_only=True)
+    venue_name = serializers.CharField(read_only=True, source="venue.name", allow_null=True)
+    service_name = serializers.CharField(read_only=True, source="service.name", allow_null=True)
 
     class Meta:
         model = Resource
         fields = [
             "id",
-            "owner",
-            "manager",
-            "staff",
             "name",
+            "brand",
+            "category",
             "address",
             "description",
             "total_quantity",
             "available_quantity",
-            "sell_price_per_unit",
             "rent_price_per_unit_per_day",
             "tags",
+            "has_variants",
+            "variants",
             "is_active",
             "is_deleted",
             "venue",
@@ -401,7 +483,30 @@ class ResourceSerializer(serializers.ModelSerializer):
             "updated_at",
             "photos",
         ]
-        read_only_fields = ["id", "is_deleted", "created_at", "updated_at"]
+        read_only_fields = ["id", "has_variants", "is_deleted", "created_at", "updated_at"]
+
+    def to_internal_value(self, data):
+        if isinstance(data, QueryDict):
+            data = {k: (v[0] if len(v) == 1 else v) for k, v in data.lists()}
+        elif hasattr(data, "copy") and isinstance(data.get("variants"), str):
+            data = data.copy()
+
+        if isinstance(data, dict) and isinstance(data.get("variants"), str):
+            raw_variants = data["variants"].strip()
+            if raw_variants:
+                try:
+                    data["variants"] = json.loads(raw_variants)
+                except json.JSONDecodeError as exc:
+                    raise serializers.ValidationError({"variants": f"Invalid JSON: {exc}"})
+            else:
+                data.pop("variants", None)
+
+        return super().to_internal_value(data)
+
+    def validate_rent_price_per_unit_per_day(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError("Rent price cannot be negative.")
+        return value
 
     def validate(self, attrs):
         total = attrs.get("total_quantity", getattr(self.instance, "total_quantity", 1))
@@ -412,58 +517,94 @@ class ResourceSerializer(serializers.ModelSerializer):
             })
         return attrs
 
+    def _attach_photos(self, resource, photos_data, *, mark_first_primary):
+        if not photos_data:
+            return
+        ct = ContentType.objects.get_for_model(Resource)
+        Photos.objects.bulk_create([
+            Photos(
+                image=img,
+                is_primary=(mark_first_primary and idx == 0),
+                content_type=ct,
+                object_id=resource.id,
+            )
+            for idx, img in enumerate(photos_data)
+        ])
+
+    def _sync_variants(self, resource, variants_data):
+        existing_by_id = {v.id: v for v in resource.variants.all()}
+        keep_ids = set()
+        to_create = []
+        for item in variants_data:
+            item_data = dict(item)
+            variant_id = item_data.pop("id", None)
+            if variant_id is not None:
+                if variant_id not in existing_by_id:
+                    raise serializers.ValidationError({
+                        "variants": f"Variant id {variant_id} does not belong to this resource."
+                    })
+                variant = existing_by_id[variant_id]
+                for attr, value in item_data.items():
+                    setattr(variant, attr, value)
+                variant.save()
+                keep_ids.add(variant_id)
+            else:
+                to_create.append(ResourceVariant(resource=resource, **item_data))
+
+        resource.variants.exclude(id__in=keep_ids).delete()
+        if to_create:
+            ResourceVariant.objects.bulk_create(to_create)
+
     @transaction.atomic
     def create(self, validated_data):
         request = self.context.get("request")
         photos_data = request.FILES.getlist("photos") if request else []
+        variants_data = validated_data.pop("variants", None)
 
         resource = Resource.objects.create(**validated_data)
 
-        if photos_data:
-            ct = ContentType.objects.get_for_model(Resource)
-            Photos.objects.bulk_create([
-                Photos(
-                    image=img,
-                    is_primary=(idx == 0),
-                    content_type=ct,
-                    object_id=resource.id,
+        if variants_data:
+            ResourceVariant.objects.bulk_create([
+                ResourceVariant(
+                    resource=resource,
+                    **{k: v for k, v in variant.items() if k != "id"},
                 )
-                for idx, img in enumerate(photos_data)
+                for variant in variants_data
             ])
 
+        self._attach_photos(resource, photos_data, mark_first_primary=True)
         return resource
 
     @transaction.atomic
     def update(self, instance, validated_data):
         request = self.context.get("request")
         photos_data = request.FILES.getlist("photos") if request else []
+        variants_data = validated_data.pop("variants", None)
 
         instance = super().update(instance, validated_data)
 
-        if photos_data:
-            ct = ContentType.objects.get_for_model(Resource)
-            Photos.objects.bulk_create([
-                Photos(
-                    image=img,
-                    is_primary=False,
-                    content_type=ct,
-                    object_id=instance.id,
-                )
-                for img in photos_data
-            ])
+        if variants_data is not None:
+            self._sync_variants(instance, variants_data)
 
+        self._attach_photos(instance, photos_data, mark_first_primary=False)
         return instance
 
 
 class ResourceDropdownSerializer(serializers.ModelSerializer):
+    has_variants = serializers.BooleanField(read_only=True)
+    variants = ResourceVariantInlineSerializer(many=True, read_only=True)
+
     class Meta:
         model = Resource
         fields = [
             "id",
             "name",
+            "brand",
+            "category",
             "available_quantity",
-            "sell_price_per_unit",
             "rent_price_per_unit_per_day",
+            "has_variants",
+            "variants",
         ]
 
 

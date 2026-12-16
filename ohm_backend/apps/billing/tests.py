@@ -9,9 +9,19 @@ from rest_framework.test import APIClient
 
 from apps.accounts.constants import ROLE_CUSTOMER
 from apps.accounts.models import User, UserDocument
-from apps.billing.constants import BookingEntity, BookingStatus, BookingType, InvoiceStatus, PaymentMethod, PeriodChoices
+from apps.billing.constants import (
+    BookingEntity,
+    BookingStatus,
+    BookingType,
+    InvoiceStatus,
+    InvoiceType,
+    PaymentMethod,
+    PeriodChoices,
+    Uom,
+)
 from apps.billing.models import (
     Invoice,
+    InvoiceItem,
     Package,
     Patient,
     PatientDocument,
@@ -19,7 +29,7 @@ from apps.billing.models import (
     PrimaryOrder,
     SecondaryOrder,
 )
-from apps.catalog.models import Venue
+from apps.catalog.models import Resource, ResourceVariant, Venue
 
 
 class CustomerOwnRecordIsolationTests(TenantTestCase):
@@ -1209,3 +1219,342 @@ class BookingLobbyAndAcceptanceTests(TenantTestCase):
         self.assertEqual(pay_res.status_code, 201, pay_res.data)
         self.patient.refresh_from_db()
         self.assertTrue(self.patient.is_registration_fees_paid)
+
+
+class PatientResourceMappingAndMonthEndInvoiceTests(TenantTestCase):
+    """Verify resource-to-patient mappings via Invoice/InvoiceItem and month-end aggregate retrieval."""
+
+    @classmethod
+    def setup_tenant(cls, tenant):
+        tenant.name = "Resource Billing Clinic"
+        tenant.status = "active"
+
+    def setUp(self):
+        super().setUp()
+        self.client = APIClient()
+        self.headers = {"HTTP_X_TENANT": self.tenant.schema_name}
+        self.customer_group = Group.objects.get(name=ROLE_CUSTOMER)
+
+        self.admin = User.objects.create_superuser(
+            email="res-bill-admin@example.com",
+            password="Password123!",
+        )
+        self.cust1 = User.objects.create_user(
+            email="res-cust1@example.com",
+            password="Password123!",
+        )
+        self.cust1.groups.add(self.customer_group)
+        self.cust2 = User.objects.create_user(
+            email="res-cust2@example.com",
+            password="Password123!",
+        )
+        self.cust2.groups.add(self.customer_group)
+
+        self.patient1 = Patient.objects.create(
+            registered_by=self.cust1,
+            first_name="Asha",
+            last_name="Rao",
+            phone="9000011111",
+            address="Bengaluru",
+            emergency_contact="Ravi",
+            emergency_phone="9000022222",
+            gender="female",
+        )
+        self.patient2 = Patient.objects.create(
+            registered_by=self.cust2,
+            first_name="Vikram",
+            last_name="Nair",
+            phone="9000033333",
+            address="Bengaluru",
+            emergency_contact="Meera",
+            emergency_phone="9000044444",
+            gender="male",
+        )
+
+        # Resource without variants (default {} variant holds unit price)
+        self.cotton = Resource.objects.create(
+            name="Cotton Roll",
+            brand="MedSoft",
+            category="Consumables",
+            total_quantity=50,
+            available_quantity=50,
+        )
+        ResourceVariant.objects.create(
+            resource=self.cotton,
+            option_values={},
+            price=Decimal("100.00"),
+            total_quantity=50,
+            available_quantity=50,
+        )
+
+        # Resource with variants
+        self.gloves = Resource.objects.create(
+            name="Examination Gloves",
+            brand="SafeTouch",
+            category="PPE",
+            total_quantity=0,
+            available_quantity=0,
+        )
+        self.gloves_latex = ResourceVariant.objects.create(
+            resource=self.gloves,
+            option_values={"Type": "Latex - Blue", "Quantity": "Box of 100s"},
+            price=Decimal("400.00"),
+            total_quantity=20,
+            available_quantity=20,
+        )
+
+        # Rental resource
+        self.wheelchair = Resource.objects.create(
+            name="Wheelchair",
+            brand="Karma",
+            category="Mobility",
+            rent_price_per_unit_per_day=Decimal("250.00"),
+            total_quantity=5,
+            available_quantity=5,
+        )
+
+        self.client.force_authenticate(user=self.admin)
+
+    def _results(self, response):
+        data = response.data
+        return data["results"] if isinstance(data, dict) and "results" in data else data
+
+    def test_resource_mapping_crud_and_month_end_aggregation(self):
+        # 1. Create mappings across Dec 2026 for patient1
+        m1 = self.client.post(
+            "/api/billing/patient-resources/",
+            {
+                "patient": self.patient1.pk,
+                "date": "2026-12-02",
+                "resource": self.cotton.pk,
+                "quantity": "2.00",
+                "uom": Uom.ROL,
+                "gst_rate": "0.00",
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(m1.status_code, 201, m1.data)
+        self.assertEqual(m1.data["unit_price"], "100.00")
+        self.assertEqual(m1.data["amount"], "200.00")
+        self.assertTrue(m1.data["invoice_number"].startswith("RESINV"))
+
+        # Second entry of same resource in Dec 2026 attaches to same monthly invoice
+        m2 = self.client.post(
+            "/api/billing/patient-resources/",
+            {
+                "patient": self.patient1.pk,
+                "date": "2026-12-10",
+                "resource": self.cotton.pk,
+                "quantity": "3.00",
+                "uom": Uom.ROL,
+                "gst_rate": "0.00",
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(m2.status_code, 201, m2.data)
+        self.assertEqual(m2.data["invoice"], m1.data["invoice"])
+
+        # Variant resource mapping
+        m3 = self.client.post(
+            "/api/billing/patient-resources/",
+            {
+                "patient": self.patient1.pk,
+                "date": "2026-12-12",
+                "resource": self.gloves.pk,
+                "resource_variant": self.gloves_latex.pk,
+                "quantity": "1.00",
+                "uom": Uom.BOX,
+                "gst_rate": "18.00",
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(m3.status_code, 201, m3.data)
+        self.assertEqual(m3.data["invoice"], m1.data["invoice"])
+        self.assertEqual(m3.data["unit_price"], "400.00")
+        self.assertEqual(m3.data["amount"], "472.00")
+
+        # Rental mapping using DAY UOM
+        m4 = self.client.post(
+            "/api/billing/patient-resources/",
+            {
+                "patient": self.patient1.pk,
+                "date": "2026-12-15",
+                "resource": self.wheelchair.pk,
+                "quantity": "4.00",
+                "uom": Uom.DAY,
+                "gst_rate": "0.00",
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(m4.status_code, 201, m4.data)
+        self.assertEqual(m4.data["unit_price"], "250.00")
+        self.assertEqual(m4.data["amount"], "1000.00")
+
+        # Retrieve month-end invoice via dedicated resource-invoice & patient-resource endpoints
+        for url in (
+            f"/api/billing/resource-invoices/month-end/?patient={self.patient1.pk}&year=2026&month=12",
+            f"/api/billing/patient-resources/month-end-invoice/?patient={self.patient1.pk}&billing_month=2026-12",
+            f"/api/billing/resource-invoices/{m1.data['invoice']}/",
+        ):
+            res = self.client.get(url, **self.headers)
+            self.assertEqual(res.status_code, 200, res.data)
+            self.assertEqual(res.data["id"], m1.data["invoice"])
+            self.assertEqual(res.data["status"], InvoiceStatus.DRAFT)
+            self.assertEqual(res.data["issue_date"], "2026-12-31")
+            self.assertEqual(res.data["total_amount"], "1972.00")
+            self.assertEqual(len(res.data["items"]), 4)
+            self.assertEqual(len(res.data["aggregated_items"]), 3)
+            cotton_agg = next(
+                row for row in res.data["aggregated_items"] if row["resource"] == self.cotton.pk
+            )
+            self.assertEqual(cotton_agg["total_quantity"], "5.00")
+            self.assertEqual(cotton_agg["total_amount"], "500.00")
+            self.assertEqual(cotton_agg["dates"], ["2026-12-02", "2026-12-10"])
+            self.assertEqual(cotton_agg["entry_count"], 2)
+
+        # Isolation check: resource-mapping invoices must NOT appear in primary/secondary /api/billing/invoices/
+        std_inv_list = self.client.get("/api/billing/invoices/", **self.headers)
+        self.assertEqual(std_inv_list.status_code, 200)
+        self.assertEqual(self._results(std_inv_list), [])
+        std_summary = self.client.get("/api/billing/invoices/summary/", **self.headers)
+        self.assertEqual(std_summary.status_code, 200)
+        self.assertEqual(std_summary.data["generated_invoices"], 0)
+
+        # Resource invoice list & summary endpoints DO show the resource invoice
+        res_inv_list = self.client.get("/api/billing/resource-invoices/", **self.headers)
+        self.assertEqual(res_inv_list.status_code, 200)
+        self.assertEqual([r["id"] for r in self._results(res_inv_list)], [m1.data["invoice"]])
+        res_summary = self.client.get("/api/billing/resource-invoices/summary/", **self.headers)
+        self.assertEqual(res_summary.status_code, 200)
+        self.assertEqual(res_summary.data["generated_invoices"], 1)
+
+        # Move m4 to Jan 2027 via PATCH -> updates both Dec 2026 and Jan 2027 invoices
+        patch_res = self.client.patch(
+            f"/api/billing/patient-resources/{m4.data['id']}/",
+            {"date": "2027-01-05"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(patch_res.status_code, 200, patch_res.data)
+        self.assertNotEqual(patch_res.data["invoice"], m1.data["invoice"])
+
+        dec_after = self.client.get(
+            f"/api/billing/resource-invoices/month-end/?patient={self.patient1.pk}&year=2026&month=12",
+            **self.headers,
+        )
+        self.assertEqual(dec_after.data["total_amount"], "972.00")
+
+        # Delete Jan 2027 item -> Jan 2027 invoice recalculates to 0.00
+        del_res = self.client.delete(
+            f"/api/billing/patient-resources/{m4.data['id']}/",
+            **self.headers,
+        )
+        self.assertEqual(del_res.status_code, 204)
+        jan_inv = Invoice.objects.get(pk=patch_res.data["invoice"])
+        self.assertEqual(jan_inv.total_amount, Decimal("0.00"))
+
+        # Issue Dec 2026 month-end invoice via POST and record payment on /resource-invoices/{id}/add_payment/
+        issue_res = self.client.post(
+            "/api/billing/resource-invoices/month-end/",
+            {"patient": self.patient1.pk, "billing_month": "2026-12"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(issue_res.status_code, 200, issue_res.data)
+        self.assertEqual(issue_res.data["status"], InvoiceStatus.ISSUED)
+
+        pay_res = self.client.post(
+            f"/api/billing/resource-invoices/{m1.data['invoice']}/add_payment/",
+            {"amount": "972.00", "method": PaymentMethod.CASH},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(pay_res.status_code, 201, pay_res.data)
+        dec_paid = self.client.get(
+            f"/api/billing/resource-invoices/{m1.data['invoice']}/",
+            **self.headers,
+        )
+        self.assertEqual(dec_paid.data["status"], InvoiceStatus.PAID)
+
+    def test_resource_mapping_validation_and_customer_isolation(self):
+        # Missing variant on varianted resource fails
+        bad_var = self.client.post(
+            "/api/billing/patient-resources/",
+            {
+                "patient": self.patient1.pk,
+                "date": "2026-12-03",
+                "resource": self.gloves.pk,
+                "quantity": "1.00",
+                "uom": Uom.BOX,
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(bad_var.status_code, 400)
+        self.assertIn("resource_variant", bad_var.data)
+
+        # Mismatched variant fails
+        mismatch = self.client.post(
+            "/api/billing/patient-resources/",
+            {
+                "patient": self.patient1.pk,
+                "date": "2026-12-03",
+                "resource": self.cotton.pk,
+                "resource_variant": self.gloves_latex.pk,
+                "quantity": "1.00",
+                "uom": Uom.ROL,
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(mismatch.status_code, 400)
+
+        # Create valid mapping for patient1
+        self.client.post(
+            "/api/billing/patient-resources/",
+            {
+                "patient": self.patient1.pk,
+                "date": "2026-12-03",
+                "resource": self.cotton.pk,
+                "quantity": "1.00",
+                "uom": Uom.ROL,
+            },
+            format="json",
+            **self.headers,
+        )
+
+        # Customer 1 can read own patient's mappings and month-end invoice, cannot write or read cust2
+        self.client.force_authenticate(user=self.cust1)
+        own_list = self.client.get("/api/billing/patient-resources/", **self.headers)
+        self.assertEqual(own_list.status_code, 200)
+        self.assertEqual(len(self._results(own_list)), 1)
+
+        own_me = self.client.get(
+            f"/api/billing/resource-invoices/month-end/?patient={self.patient1.pk}&year=2026&month=12",
+            **self.headers,
+        )
+        self.assertEqual(own_me.status_code, 200)
+
+        other_me = self.client.get(
+            f"/api/billing/resource-invoices/month-end/?patient={self.patient2.pk}&year=2026&month=12",
+            **self.headers,
+        )
+        self.assertEqual(other_me.status_code, 403)
+
+        write_denied = self.client.post(
+            "/api/billing/patient-resources/",
+            {
+                "patient": self.patient1.pk,
+                "date": "2026-12-04",
+                "resource": self.cotton.pk,
+                "quantity": "1.00",
+                "uom": Uom.ROL,
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(write_denied.status_code, 403)

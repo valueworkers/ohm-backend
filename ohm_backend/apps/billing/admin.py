@@ -361,9 +361,14 @@ class InvoiceAdmin(TenantModelAdmin):
 
 @admin.register(InvoiceItem)
 class InvoiceItemAdmin(TenantModelAdmin):
-    list_display = ("id", "invoice", "description", "quantity", "unit_price", "discount_amount", "gst_rate", "amount")
-    search_fields = ("description", "hsn_sac", "invoice__invoice_number")
-    raw_id_fields = ("invoice",)
+    list_display = (
+        "id", "invoice", "line_type", "resource", "resource_variant",
+        "date", "description", "quantity", "uom", "unit_price",
+        "discount_amount", "gst_rate", "amount",
+    )
+    list_filter = ("line_type", "uom", "date")
+    search_fields = ("description", "hsn_sac", "invoice__invoice_number", "resource__name")
+    raw_id_fields = ("invoice", "resource", "resource_variant")
 
 
 @admin.register(Payment)

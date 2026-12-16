@@ -6,8 +6,9 @@ Business logic for quotes, invoices, GST calculations, and email delivery.
 
 from __future__ import annotations
 
+import calendar
 import logging
-from datetime import timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from secrets import token_urlsafe
 
@@ -15,13 +16,17 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMultiAlternatives
 from django.db import transaction
+from django.db.models import Max
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.html import format_html_join
 
 from apps.platform import gst
 from .constants import (
+    BookingEntity,
+    InvoiceLineType,
     InvoiceStatus,
+    InvoiceType,
     PaymentMethod,
     PAYMENT_METHOD_NORMALIZE,
     QuoteLineKind,
@@ -34,6 +39,7 @@ from .models import (
     Invoice,
     InvoiceItem,
     InvoiceSequence,
+    Patient,
     Payment,
     Quote,
     QuoteCounter,
@@ -413,6 +419,36 @@ def respond_to_quote(token: str, action: str) -> Quote:
 # Invoice Services
 # ---------------------------------------------------------------------------
 
+def _resolve_invoice_supply_type(invoice: Invoice) -> str:
+    """Resolve buyer/seller GST supply type and update invoice state metadata."""
+    seller_code, _, seller_gstin = get_seller_tax_settings()
+    if seller_gstin:
+        invoice.issuer = {**(invoice.issuer or default_issuer()), "gstin": seller_gstin}
+    buyer_code = gst.resolve_state_code(invoice.gstin, invoice.state)
+    stype = gst.supply_type(seller_code, buyer_code or seller_code)
+    invoice.state_code = buyer_code or ""
+    invoice.is_interstate = (stype == gst.INTER_STATE)
+    return stype
+
+
+def _compute_line_amounts(
+    *,
+    quantity: Decimal,
+    unit_price: Decimal,
+    discount_percent: Decimal,
+    gst_rate: Decimal,
+    supply_type: str,
+) -> dict:
+    """Compute discount, taxable value, CGST/SGST/IGST, and total for a single line item."""
+    return gst.compute_line(
+        quantity=quantity,
+        unit_price=unit_price,
+        discount_percent=discount_percent,
+        gst_rate=gst_rate,
+        stype=supply_type,
+    )
+
+
 @transaction.atomic
 def save_invoice(invoice: Invoice, items_data: list[dict] | None = None, *, raise_now: bool = False) -> Invoice:
     """Save an invoice and calculate its itemized GST amounts."""
@@ -422,14 +458,7 @@ def save_invoice(invoice: Invoice, items_data: list[dict] | None = None, *, rais
     if not invoice.issuer:
         invoice.issuer = default_issuer()
 
-    seller_code, _, seller_gstin = get_seller_tax_settings()
-    if seller_gstin:
-        invoice.issuer = {**invoice.issuer, "gstin": seller_gstin}
-
-    buyer_code = gst.resolve_state_code(invoice.gstin, invoice.state)
-    stype, _ = gst.determine_supply_type(seller_code, buyer_code or seller_code)
-    invoice.state_code = buyer_code or ""
-    invoice.is_interstate = (stype == gst.INTER_STATE)
+    stype = _resolve_invoice_supply_type(invoice)
 
     if not invoice.terms:
         invoice.terms = default_terms()
@@ -446,17 +475,22 @@ def save_invoice(invoice: Invoice, items_data: list[dict] | None = None, *, rais
             rate = Decimal(str(item.get("unit_price", 0)))
             disc_pct = Decimal(str(item.get("discount_percent", 0)))
             gst_rate = Decimal(str(item.get("gst_rate", 18)))
-
-            gross = _money(qty * rate)
-            disc_amt = _money(gross * (disc_pct / Decimal("100")))
-            taxable = max(gross - disc_amt, ZERO)
-            tax_dict = gst.compute_tax(taxable, gst_rate, stype)
+            computed = _compute_line_amounts(
+                quantity=qty,
+                unit_price=rate,
+                discount_percent=disc_pct,
+                gst_rate=gst_rate,
+                supply_type=stype,
+            )
 
             new_items.append(
                 InvoiceItem(
                     invoice=invoice,
                     position=idx,
                     line_type=item.get("line_type", "custom_service"),
+                    resource=item.get("resource"),
+                    resource_variant=item.get("resource_variant"),
+                    date=item.get("date"),
                     description=item.get("description", "Item"),
                     hsn_sac=item.get("hsn_sac", ""),
                     specification=item.get("specification", ""),
@@ -466,12 +500,7 @@ def save_invoice(invoice: Invoice, items_data: list[dict] | None = None, *, rais
                     discount_percent=disc_pct,
                     lead_time=item.get("lead_time", ""),
                     gst_rate=gst_rate,
-                    discount_amount=disc_amt,
-                    taxable_value=taxable,
-                    cgst_amount=tax_dict["cgst"],
-                    sgst_amount=tax_dict["sgst"],
-                    igst_amount=tax_dict["igst"],
-                    amount=taxable + tax_dict["cgst"] + tax_dict["sgst"] + tax_dict["igst"],
+                    **computed,
                 )
             )
         InvoiceItem.objects.bulk_create(new_items)
@@ -522,8 +551,9 @@ def record_payment(
     reference: str = "",
     paid_at=None,
     user=None,
+    is_verified: bool = True,
 ) -> Payment:
-    """Record a verified payment against an issued invoice."""
+    """Record a payment against an issued invoice."""
     if invoice.status in {InvoiceStatus.DRAFT, InvoiceStatus.VOID}:
         raise BillingError("Payments cannot be recorded against a draft or void invoice.")
 
@@ -538,7 +568,7 @@ def record_payment(
         method=method,
         reference=reference,
         paid_date=paid_at or timezone.now(),
-        is_verified=True,
+        is_verified=is_verified,
         recorded_by=user,
     )
     invoice.recalculate_payments()
@@ -717,3 +747,385 @@ def send_invoice_email(invoice: Invoice, user=None, *, test_recipients=None) -> 
         invoice.save(update_fields=["sent_at"])
 
     return invoice
+
+
+# ---------------------------------------------------------------------------
+# Resource-to-Patient Mapping & Month-End Aggregate Resource Invoice
+# ---------------------------------------------------------------------------
+
+def month_period_bounds(target_date: date) -> tuple[datetime, datetime, date]:
+    """Return aware (period_start, period_end, month_end_date) for target_date's calendar month."""
+    first_day = target_date.replace(day=1)
+    last_day = target_date.replace(day=calendar.monthrange(target_date.year, target_date.month)[1])
+    tz = timezone.get_current_timezone()
+    period_start = timezone.make_aware(datetime.combine(first_day, time.min), tz)
+    period_end = timezone.make_aware(datetime.combine(last_day, time.max.replace(microsecond=0)), tz)
+    return period_start, period_end, last_day
+
+
+def _resolve_resource_unit_price(resource, resource_variant, uom: str) -> Decimal:
+    """Resolve default unit price from variant, daily rental rate, or default no-option variant."""
+    if resource_variant is not None:
+        return _money(resource_variant.price)
+    if uom == Uom.DAY and resource.rent_price_per_unit_per_day:
+        return _money(resource.rent_price_per_unit_per_day)
+    default_variant = resource.variants.filter(option_values={}, is_active=True).first()
+    if default_variant is not None:
+        return _money(default_variant.price)
+    return _money(resource.rent_price_per_unit_per_day)
+
+
+def _variant_label(resource_variant) -> str:
+    if resource_variant is None:
+        return ""
+    opts = resource_variant.option_values if isinstance(resource_variant.option_values, dict) else {}
+    return " / ".join(str(v) for v in opts.values())
+
+
+def _build_resource_item_description(resource, resource_variant, description: str = "") -> str:
+    if description and description.strip():
+        return description.strip()[:255]
+    label = _variant_label(resource_variant)
+    text = f"{resource.name} - {label}" if label else resource.name
+    return text[:255]
+
+
+def _build_resource_item_specification(resource_variant, specification: str = "") -> str:
+    if specification and specification.strip():
+        return specification.strip()[:255]
+    return _variant_label(resource_variant)[:255]
+
+
+def recalculate_resource_invoice(invoice: Invoice) -> Invoice:
+    """Recalculate invoice totals from items, zeroing totals when all items are removed."""
+    if invoice.items.exists():
+        invoice.recalculate_from_items()
+        Invoice.objects.filter(pk=invoice.pk).update(taxable_amount=invoice.subtotal)
+        invoice.taxable_amount = invoice.subtotal
+        return invoice
+
+    invoice.subtotal = ZERO
+    invoice.discount_amount = ZERO
+    invoice.taxable_amount = ZERO
+    invoice.cgst_amount = ZERO
+    invoice.sgst_amount = ZERO
+    invoice.igst_amount = ZERO
+    invoice.tax_amount = ZERO
+    invoice.total_amount = ZERO
+    invoice.remaining_amount = invoice.balance_due
+    Invoice.objects.filter(pk=invoice.pk).update(
+        subtotal=invoice.subtotal,
+        discount_amount=invoice.discount_amount,
+        taxable_amount=invoice.taxable_amount,
+        cgst_amount=invoice.cgst_amount,
+        sgst_amount=invoice.sgst_amount,
+        igst_amount=invoice.igst_amount,
+        tax_amount=invoice.tax_amount,
+        total_amount=invoice.total_amount,
+        remaining_amount=invoice.remaining_amount,
+    )
+    return invoice
+
+
+@transaction.atomic
+def get_or_create_patient_monthly_resource_invoice(patient: Patient, billing_date: date) -> Invoice:
+    """Return the open monthly resource Invoice for patient in billing_date's month, or create one."""
+    existing = (
+        Invoice.objects.filter(
+            patient=patient,
+            invoice_type_tag=InvoiceType.RESOURCE,
+            booking_entity=BookingEntity.RESOURCE,
+            secondary_order__isnull=True,
+            ternary_order__isnull=True,
+            status=InvoiceStatus.DRAFT,
+            period_end__year=billing_date.year,
+            period_end__month=billing_date.month,
+        )
+        .order_by("-id")
+        .first()
+    )
+    if existing is not None:
+        return existing
+
+    period_start, period_end, month_end_date = month_period_bounds(billing_date)
+    due_days = default_due_days()
+    invoice = Invoice(
+        patient=patient,
+        user=patient.registered_by,
+        invoice_type_tag=InvoiceType.RESOURCE,
+        booking_entity=BookingEntity.RESOURCE,
+        status=InvoiceStatus.DRAFT,
+        period_start=period_start,
+        period_end=period_end,
+        issue_date=month_end_date,
+        due_days=due_days,
+        due_date=month_end_date + timedelta(days=due_days),
+        issuer=default_issuer(),
+        terms=default_terms(),
+    )
+    _resolve_invoice_supply_type(invoice)
+    invoice.save()
+    return invoice
+
+
+@transaction.atomic
+def create_patient_resource_mapping(
+    *,
+    patient: Patient,
+    mapping_date: date,
+    resource,
+    resource_variant=None,
+    quantity: Decimal = Decimal("1.00"),
+    uom: str = Uom.PCS,
+    unit_price: Decimal | None = None,
+    discount_percent: Decimal = ZERO,
+    gst_rate: Decimal = Decimal("18.00"),
+    hsn_sac: str = "",
+    specification: str = "",
+    description: str = "",
+    lead_time: str = "",
+) -> InvoiceItem:
+    """Map a resource (and optional variant) to a patient on a date as an InvoiceItem on their monthly Invoice."""
+    invoice = get_or_create_patient_monthly_resource_invoice(patient, mapping_date)
+    supply_type = _resolve_invoice_supply_type(invoice)
+
+    resolved_price = (
+        _money(unit_price)
+        if unit_price is not None
+        else _resolve_resource_unit_price(resource, resource_variant, uom)
+    )
+    computed = _compute_line_amounts(
+        quantity=Decimal(str(quantity)),
+        unit_price=resolved_price,
+        discount_percent=Decimal(str(discount_percent)),
+        gst_rate=Decimal(str(gst_rate)),
+        supply_type=supply_type,
+    )
+    next_pos = (invoice.items.aggregate(max_pos=Max("position"))["max_pos"] or 0) + 1
+
+    item = InvoiceItem.objects.create(
+        invoice=invoice,
+        position=next_pos,
+        line_type=InvoiceLineType.RESOURCE,
+        resource=resource,
+        resource_variant=resource_variant,
+        date=mapping_date,
+        description=_build_resource_item_description(resource, resource_variant, description),
+        hsn_sac=hsn_sac,
+        specification=_build_resource_item_specification(resource_variant, specification),
+        quantity=quantity,
+        uom=uom,
+        unit_price=resolved_price,
+        discount_percent=discount_percent,
+        lead_time=lead_time,
+        gst_rate=gst_rate,
+        **computed,
+    )
+    recalculate_resource_invoice(invoice)
+    return item
+
+
+@transaction.atomic
+def update_patient_resource_mapping(item: InvoiceItem, **updates) -> InvoiceItem:
+    """Update a resource-to-patient InvoiceItem and recalculate affected monthly invoice(s)."""
+    old_invoice = item.invoice
+    if old_invoice.status not in {InvoiceStatus.DRAFT, InvoiceStatus.ISSUED}:
+        raise BillingError("Only mappings on draft or newly issued invoices can be updated.")
+
+    new_patient = updates.get("patient", old_invoice.patient)
+    new_date = updates.get("date", item.date or timezone.localdate())
+    new_resource = updates.get("resource", item.resource)
+    new_variant = updates.get("resource_variant", item.resource_variant)
+    new_uom = updates.get("uom", item.uom)
+
+    period_changed = (
+        new_patient.pk != old_invoice.patient_id
+        or not old_invoice.period_end
+        or old_invoice.period_end.year != new_date.year
+        or old_invoice.period_end.month != new_date.month
+    )
+    if period_changed:
+        if old_invoice.paid_amount > ZERO:
+            raise BillingError("Cannot move a mapping out of an invoice that already has payments.")
+        target_invoice = get_or_create_patient_monthly_resource_invoice(new_patient, new_date)
+        item.invoice = target_invoice
+        item.position = (target_invoice.items.aggregate(max_pos=Max("position"))["max_pos"] or 0) + 1
+    else:
+        target_invoice = old_invoice
+
+    resource_changed = (
+        ("resource" in updates and updates["resource"] != item.resource)
+        or ("resource_variant" in updates and updates["resource_variant"] != item.resource_variant)
+        or ("uom" in updates and updates["uom"] != item.uom)
+    )
+    if "unit_price" in updates and updates["unit_price"] is not None:
+        resolved_price = _money(updates["unit_price"])
+    elif resource_changed and new_resource is not None:
+        resolved_price = _resolve_resource_unit_price(new_resource, new_variant, new_uom)
+    else:
+        resolved_price = item.unit_price
+
+    if "description" in updates and updates["description"]:
+        resolved_desc = updates["description"].strip()[:255]
+    elif resource_changed and new_resource is not None:
+        resolved_desc = _build_resource_item_description(new_resource, new_variant)
+    else:
+        resolved_desc = item.description
+
+    if "specification" in updates and updates["specification"] is not None:
+        resolved_spec = updates["specification"].strip()[:255]
+    elif resource_changed:
+        resolved_spec = _build_resource_item_specification(new_variant)
+    else:
+        resolved_spec = item.specification
+
+    item.resource = new_resource
+    item.resource_variant = new_variant
+    item.date = new_date
+    item.uom = new_uom
+    item.quantity = updates.get("quantity", item.quantity)
+    item.unit_price = resolved_price
+    item.discount_percent = updates.get("discount_percent", item.discount_percent)
+    item.gst_rate = updates.get("gst_rate", item.gst_rate)
+    item.hsn_sac = updates.get("hsn_sac", item.hsn_sac)
+    item.lead_time = updates.get("lead_time", item.lead_time)
+    item.description = resolved_desc
+    item.specification = resolved_spec
+
+    supply_type = _resolve_invoice_supply_type(target_invoice)
+    computed = _compute_line_amounts(
+        quantity=Decimal(str(item.quantity)),
+        unit_price=Decimal(str(item.unit_price)),
+        discount_percent=Decimal(str(item.discount_percent)),
+        gst_rate=Decimal(str(item.gst_rate)),
+        supply_type=supply_type,
+    )
+    for field_name, val in computed.items():
+        setattr(item, field_name, val)
+    item.save()
+
+    recalculate_resource_invoice(target_invoice)
+    if old_invoice.pk != target_invoice.pk:
+        recalculate_resource_invoice(old_invoice)
+    return item
+
+
+@transaction.atomic
+def delete_patient_resource_mapping(item: InvoiceItem) -> None:
+    """Remove a resource-to-patient InvoiceItem and recalculate its monthly Invoice."""
+    invoice = item.invoice
+    if invoice.status not in {InvoiceStatus.DRAFT, InvoiceStatus.ISSUED}:
+        raise BillingError("Only mappings on draft or newly issued invoices can be deleted.")
+    if invoice.paid_amount > ZERO:
+        raise BillingError("Cannot delete a mapping from an invoice that already has payments.")
+    item.delete()
+    recalculate_resource_invoice(invoice)
+
+
+def aggregate_resource_invoice_items(invoice: Invoice) -> list[dict]:
+    """Group an invoice's resource line items by resource, variant, UOM, rate, discount, and GST."""
+    grouped: dict[tuple, dict] = {}
+    items = invoice.items.select_related("resource", "resource_variant").order_by("date", "position", "id")
+
+    for item in items:
+        key = (
+            item.resource_id,
+            item.resource_variant_id,
+            item.uom,
+            item.unit_price,
+            item.discount_percent,
+            item.gst_rate,
+        )
+        entry = grouped.get(key)
+        if entry is None:
+            entry = {
+                "resource": item.resource_id,
+                "resource_name": item.resource.name if item.resource_id else item.description,
+                "resource_variant": item.resource_variant_id,
+                "resource_variant_label": _variant_label(item.resource_variant) or None,
+                "uom": item.uom,
+                "unit_price": item.unit_price,
+                "discount_percent": item.discount_percent,
+                "gst_rate": item.gst_rate,
+                "total_quantity": ZERO,
+                "discount_amount": ZERO,
+                "taxable_value": ZERO,
+                "cgst_amount": ZERO,
+                "sgst_amount": ZERO,
+                "igst_amount": ZERO,
+                "total_amount": ZERO,
+                "dates": set(),
+                "entry_count": 0,
+            }
+            grouped[key] = entry
+
+        entry["total_quantity"] += item.quantity
+        entry["discount_amount"] += item.discount_amount
+        entry["taxable_value"] += item.taxable_value
+        entry["cgst_amount"] += item.cgst_amount
+        entry["sgst_amount"] += item.sgst_amount
+        entry["igst_amount"] += item.igst_amount
+        entry["total_amount"] += item.amount
+        if item.date:
+            entry["dates"].add(item.date.isoformat())
+        entry["entry_count"] += 1
+
+    result = []
+    for entry in grouped.values():
+        result.append({
+            "resource": entry["resource"],
+            "resource_name": entry["resource_name"],
+            "resource_variant": entry["resource_variant"],
+            "resource_variant_label": entry["resource_variant_label"],
+            "uom": entry["uom"],
+            "unit_price": f"{entry['unit_price']:.2f}",
+            "discount_percent": f"{entry['discount_percent']:.2f}",
+            "gst_rate": f"{entry['gst_rate']:.2f}",
+            "total_quantity": f"{entry['total_quantity']:.2f}",
+            "discount_amount": f"{entry['discount_amount']:.2f}",
+            "taxable_value": f"{entry['taxable_value']:.2f}",
+            "cgst_amount": f"{entry['cgst_amount']:.2f}",
+            "sgst_amount": f"{entry['sgst_amount']:.2f}",
+            "igst_amount": f"{entry['igst_amount']:.2f}",
+            "total_amount": f"{entry['total_amount']:.2f}",
+            "dates": sorted(entry["dates"]),
+            "entry_count": entry["entry_count"],
+        })
+    return result
+
+
+@transaction.atomic
+def get_patient_month_end_resource_invoice(
+    patient: Patient,
+    year: int,
+    month: int,
+    *,
+    issue_now: bool = False,
+    invoice_id: int | None = None,
+) -> tuple[Invoice | None, list[dict]]:
+    """Retrieve (and optionally issue) the month-end resource Invoice and aggregated line summary."""
+    qs = (
+        Invoice.objects.select_related("patient", "user")
+        .prefetch_related("items__resource", "items__resource_variant", "payments")
+        .filter(
+            patient=patient,
+            invoice_type_tag=InvoiceType.RESOURCE,
+            booking_entity=BookingEntity.RESOURCE,
+            secondary_order__isnull=True,
+            ternary_order__isnull=True,
+            period_end__year=year,
+            period_end__month=month,
+        )
+        .exclude(status__in=[InvoiceStatus.VOID, InvoiceStatus.CANCELLED])
+    )
+    if invoice_id is not None:
+        qs = qs.filter(pk=invoice_id)
+
+    invoice = qs.order_by("-id").first()
+    if invoice is None:
+        return None, []
+
+    if issue_now and invoice.status == InvoiceStatus.DRAFT:
+        invoice = issue_invoice(invoice)
+
+    return invoice, aggregate_resource_invoice_items(invoice)

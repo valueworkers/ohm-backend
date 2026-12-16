@@ -71,7 +71,6 @@ class EntityAssignmentService:
     ENTITY_MODELS = {
         EntityType.VENUE: Venue,
         EntityType.SERVICE: Service,
-        EntityType.RESOURCE: Resource,
     }
 
     @classmethod

@@ -1,6 +1,6 @@
 import django_filters
 
-from .models import Invoice, Patient, Payment, PrimaryOrder, SecondaryOrder
+from .models import Invoice, InvoiceItem, Patient, Payment, PrimaryOrder, SecondaryOrder
 from .utils import (
     INVOICE_LOCATION_PATHS,
     PAYMENT_LOCATION_PATHS,
@@ -111,6 +111,62 @@ class InvoiceFilter(_LocationFilterMixin, django_filters.FilterSet):
             "service": ["exact"],
             "status": ["exact"],
         }
+
+
+class ResourceInvoiceFilter(django_filters.FilterSet):
+    """Filter dedicated monthly/aggregate resource invoices."""
+
+    patient = django_filters.NumberFilter(field_name="patient_id")
+    status = django_filters.CharFilter(field_name="status", lookup_expr="exact")
+    invoice_number = django_filters.CharFilter(field_name="invoice_number", lookup_expr="icontains")
+    year = django_filters.NumberFilter(field_name="period_end__year")
+    month = django_filters.NumberFilter(field_name="period_end__month")
+    issue_date__gte = django_filters.DateFilter(field_name="issue_date", lookup_expr="gte")
+    issue_date__lte = django_filters.DateFilter(field_name="issue_date", lookup_expr="lte")
+
+    class Meta:
+        model = Invoice
+        fields = [
+            "patient",
+            "status",
+            "invoice_number",
+            "year",
+            "month",
+            "issue_date__gte",
+            "issue_date__lte",
+        ]
+
+
+class PatientResourceMappingFilter(django_filters.FilterSet):
+    """Filter resource-to-patient InvoiceItem mappings by patient, resource, date, UOM, and invoice."""
+
+    patient = django_filters.NumberFilter(field_name="invoice__patient_id")
+    invoice = django_filters.NumberFilter(field_name="invoice_id")
+    invoice_status = django_filters.CharFilter(field_name="invoice__status", lookup_expr="exact")
+    resource = django_filters.NumberFilter(field_name="resource_id")
+    resource_variant = django_filters.NumberFilter(field_name="resource_variant_id")
+    date = django_filters.DateFilter(field_name="date", lookup_expr="exact")
+    date__gte = django_filters.DateFilter(field_name="date", lookup_expr="gte")
+    date__lte = django_filters.DateFilter(field_name="date", lookup_expr="lte")
+    year = django_filters.NumberFilter(field_name="date__year")
+    month = django_filters.NumberFilter(field_name="date__month")
+    uom = django_filters.CharFilter(field_name="uom", lookup_expr="exact")
+
+    class Meta:
+        model = InvoiceItem
+        fields = [
+            "patient",
+            "invoice",
+            "invoice_status",
+            "resource",
+            "resource_variant",
+            "date",
+            "date__gte",
+            "date__lte",
+            "year",
+            "month",
+            "uom",
+        ]
 
 
 class PaymentFilter(_LocationFilterMixin, django_filters.FilterSet):
