@@ -1561,6 +1561,7 @@ class PatientResourceMappingAndMonthEndInvoiceTests(TenantTestCase):
 
     def test_invoice_summary_endpoints_include_overdue_count(self):
         for status_val in (
+            InvoiceStatus.ISSUED,
             InvoiceStatus.UNPAID,
             InvoiceStatus.PARTIALLY_PAID,
             InvoiceStatus.PAID,
@@ -1594,8 +1595,8 @@ class PatientResourceMappingAndMonthEndInvoiceTests(TenantTestCase):
         ):
             res = self.client.get(url, **self.headers)
             self.assertEqual(res.status_code, 200, res.data)
-            self.assertEqual(res.data["generated_invoices"], 4)
-            self.assertEqual(res.data["unpaid_count"], 1)
+            self.assertEqual(res.data["generated_invoices"], 5)
+            self.assertEqual(res.data["unpaid_count"], 2)
             self.assertEqual(res.data["partially_paid_count"], 1)
             self.assertEqual(res.data["paid_count"], 1)
             self.assertEqual(res.data["overdue_count"], 1)

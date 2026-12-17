@@ -1384,7 +1384,7 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             total_amount=amount_agg("total_amount"),
             paid_amount=amount_agg("paid_amount"),
             remaining_amount=amount_agg("remaining_amount"),
-            unpaid_count=Count("id", filter=Q(status=InvoiceStatus.UNPAID)),
+            unpaid_count=Count("id", filter=Q(status__in=[InvoiceStatus.UNPAID, InvoiceStatus.ISSUED])),
             partially_paid_count=Count("id", filter=Q(status=InvoiceStatus.PARTIALLY_PAID)),
             paid_count=Count("id", filter=Q(status=InvoiceStatus.PAID)),
             overdue_count=Count("id", filter=Q(status=InvoiceStatus.OVERDUE)),
