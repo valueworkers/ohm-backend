@@ -1111,6 +1111,7 @@ class InvoiceSummarySerializer(serializers.Serializer):
     unpaid_count          = serializers.IntegerField()
     partially_paid_count  = serializers.IntegerField()
     paid_count            = serializers.IntegerField()
+    overdue_count         = serializers.IntegerField()
 
 
 class ResourceInvoiceSerializer(serializers.ModelSerializer):

@@ -1371,20 +1371,30 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         serializer = PaymentSerializer(payment)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
+    @staticmethod
+    def _aggregate_summary(queryset, *, coalesce_amounts: bool = False) -> dict:
+        """Aggregate invoice totals and per-status counts for summary endpoints."""
+        amount_agg = (
+            (lambda field: Coalesce(Sum(field), Decimal("0.00")))
+            if coalesce_amounts
+            else Sum
+        )
+        return queryset.aggregate(
+            generated_invoices=Count("id"),
+            total_amount=amount_agg("total_amount"),
+            paid_amount=amount_agg("paid_amount"),
+            remaining_amount=amount_agg("remaining_amount"),
+            unpaid_count=Count("id", filter=Q(status=InvoiceStatus.UNPAID)),
+            partially_paid_count=Count("id", filter=Q(status=InvoiceStatus.PARTIALLY_PAID)),
+            paid_count=Count("id", filter=Q(status=InvoiceStatus.PAID)),
+            overdue_count=Count("id", filter=Q(status=InvoiceStatus.OVERDUE)),
+        )
+
     @action(detail=False, methods=['get'])
     def summary(self, request):
         """Get invoice summary statistics for the current user."""
         queryset = self.filter_queryset(self.get_queryset())
-        total_stats = queryset.aggregate(
-            generated_invoices=Count('id'),
-            total_amount=Sum('total_amount'),
-            paid_amount=Sum('paid_amount'),
-            remaining_amount=Sum('remaining_amount'),
-            unpaid_count=Count('id', filter=Q(status=InvoiceStatus.UNPAID)),
-            partially_paid_count=Count('id', filter=Q(status=InvoiceStatus.PARTIALLY_PAID)),
-            paid_count=Count('id', filter=Q(status=InvoiceStatus.PAID))
-        )
-        
+        total_stats = self._aggregate_summary(queryset)
         serializer = InvoiceSummarySerializer(total_stats)
         return Response(serializer.data)
     
@@ -1510,15 +1520,7 @@ class ResourceInvoiceViewSet(viewsets.ModelViewSet):
     def summary(self, request):
         """Aggregate summary statistics for resource-based invoices only."""
         queryset = self.filter_queryset(self.get_queryset())
-        stats = queryset.aggregate(
-            generated_invoices=Count("id"),
-            total_amount=Coalesce(Sum("total_amount"), Decimal("0.00")),
-            paid_amount=Coalesce(Sum("paid_amount"), Decimal("0.00")),
-            remaining_amount=Coalesce(Sum("remaining_amount"), Decimal("0.00")),
-            unpaid_count=Count("id", filter=Q(status=InvoiceStatus.UNPAID)),
-            partially_paid_count=Count("id", filter=Q(status=InvoiceStatus.PARTIALLY_PAID)),
-            paid_count=Count("id", filter=Q(status=InvoiceStatus.PAID)),
-        )
+        stats = InvoiceViewSet._aggregate_summary(queryset, coalesce_amounts=True)
         return Response(InvoiceSummarySerializer(stats).data)
 
 

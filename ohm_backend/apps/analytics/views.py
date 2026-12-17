@@ -867,10 +867,9 @@ class PaymentMasterViewSet(viewsets.ViewSet):
             **_extract_location_params(getattr(self, "request", None)),
         )
 
-    def _fetch_invoice_data_cy(self, year, month):
-        qs = self._filtered_invoice_qs().filter(issue_date__year=year)
-        if month:
-            qs = qs.filter(issue_date__month=month)
+    @staticmethod
+    def _invoice_monthly_aggregates(qs):
+        """Annotate monthly invoice value and status counts on a filtered Invoice queryset."""
         return (
             qs.annotate(month=TruncMonth("issue_date"))
             .values("month")
@@ -880,12 +879,19 @@ class PaymentMasterViewSet(viewsets.ViewSet):
                     "id",
                     filter=Q(status__in=[InvoiceStatus.UNPAID, InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE]),
                 ),
-                paid_invoices=Count("id", filter=Q(status="PAID")),
-                partially_paid_invoices=Count("id", filter=Q(status="PARTIALLY_PAID")),
+                paid_invoices=Count("id", filter=Q(status=InvoiceStatus.PAID)),
+                partially_paid_invoices=Count("id", filter=Q(status=InvoiceStatus.PARTIALLY_PAID)),
+                overdue_invoices=Count("id", filter=Q(status=InvoiceStatus.OVERDUE)),
                 generated_invoices=Count("id"),
             )
             .order_by("month")
         )
+
+    def _fetch_invoice_data_cy(self, year, month):
+        qs = self._filtered_invoice_qs().filter(issue_date__year=year)
+        if month:
+            qs = qs.filter(issue_date__month=month)
+        return self._invoice_monthly_aggregates(qs)
 
     def _fetch_invoice_data_fy(self, fy_year, month):
         start_year, start_month, end_year, end_month = self._get_fy_range(fy_year)
@@ -907,21 +913,7 @@ class PaymentMasterViewSet(viewsets.ViewSet):
                 | Q(issue_date__year=end_year, issue_date__month__lte=end_month)
             )
 
-        return (
-            qs.annotate(month=TruncMonth("issue_date"))
-            .values("month")
-            .annotate(
-                invoice_value=Sum("total_amount", default=ZERO),
-                unpaid_invoices=Count(
-                    "id",
-                    filter=Q(status__in=[InvoiceStatus.UNPAID, InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE]),
-                ),
-                paid_invoices=Count("id", filter=Q(status="PAID")),
-                partially_paid_invoices=Count("id", filter=Q(status="PARTIALLY_PAID")),
-                generated_invoices=Count("id"),
-            )
-            .order_by("month")
-        )
+        return self._invoice_monthly_aggregates(qs)
 
     def _fetch_order_bookings(self, model, year, month, year_type="CY"):
         if year_type == "FY":
@@ -1024,6 +1016,7 @@ class PaymentMasterViewSet(viewsets.ViewSet):
             "unpaid_invoices": 0,
             "paid_invoices": 0,
             "partially_paid_invoices": 0,
+            "overdue_invoices": 0,
             "generated_invoices": 0,
             "unmapped_count": 0,
             "unmapped_amount": 0,
@@ -1035,6 +1028,7 @@ class PaymentMasterViewSet(viewsets.ViewSet):
                 "unpaid_invoices": row["unpaid_invoices"],
                 "paid_invoices": row["paid_invoices"],
                 "partially_paid_invoices": row["partially_paid_invoices"],
+                "overdue_invoices": row["overdue_invoices"],
                 "generated_invoices": row["generated_invoices"],
             })
 
@@ -1114,6 +1108,7 @@ class PaymentMasterViewSet(viewsets.ViewSet):
             "unpaid_invoices": data["unpaid_invoices"],
             "paid_invoices": data["paid_invoices"],
             "partially_paid_invoices": data["partially_paid_invoices"],
+            "overdue_invoices": data["overdue_invoices"],
             "generated_invoices": str(generated_invoices),
             "unmapped_count": data["unmapped_count"],
             "unmapped_amount": data["unmapped_amount"],
@@ -1137,6 +1132,7 @@ class PaymentMasterViewSet(viewsets.ViewSet):
                 "total_unpaid_invoices": 0,
                 "total_paid_invoices": 0,
                 "total_partially_paid_invoices": 0,
+                "total_overdue_invoices": 0,
                 "total_unmapped_count": 0,
                 "total_unmapped_amount": 0,
                 "total_generated_invoices": 0,
@@ -1155,6 +1151,7 @@ class PaymentMasterViewSet(viewsets.ViewSet):
             "total_unpaid_invoices": sum(int(r["unpaid_invoices"]) for r in rows),
             "total_paid_invoices": sum(int(r["paid_invoices"]) for r in rows),
             "total_partially_paid_invoices": sum(int(r["partially_paid_invoices"]) for r in rows),
+            "total_overdue_invoices": sum(int(r["overdue_invoices"]) for r in rows),
             "total_generated_invoices": sum(int(r["generated_invoices"]) for r in rows),
             "total_unmapped_count": sum(int(r["unmapped_count"]) for r in rows),
             "total_unmapped_amount": sum(float(r["unmapped_amount"]) for r in rows),

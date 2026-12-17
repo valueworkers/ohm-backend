@@ -228,13 +228,18 @@ class AnalyticsSmokeTests(TenantTestCase):
             {inv_overdue.pk, inv_issued.pk, inv_partial.pk, inv_unpaid.pk},
         )
 
-        # Payment master CY and FY unpaid counts match
+        # Payment master CY and FY unpaid and overdue counts match
         cy_res = self.client.get(
             "/api/analytics/payment-master/month-wise-performance/?year=2026&year_type=CY",
             **self.headers,
         )
         self.assertEqual(cy_res.status_code, 200, cy_res.data)
         self.assertEqual(cy_res.data["summary"]["total_unpaid_invoices"], 3)
+        self.assertEqual(cy_res.data["summary"]["total_overdue_invoices"], 1)
+        dec_row = next(r for r in cy_res.data["rows"] if r["month"] == "Dec'2026")
+        self.assertEqual(dec_row["overdue_invoices"], 1)
+        may_row = next(r for r in cy_res.data["rows"] if r["month"] == "May'2026")
+        self.assertEqual(may_row["overdue_invoices"], 0)
 
         fy_res = self.client.get(
             "/api/analytics/payment-master/month-wise-performance/?year=2027&year_type=FY",
@@ -242,3 +247,11 @@ class AnalyticsSmokeTests(TenantTestCase):
         )
         self.assertEqual(fy_res.status_code, 200, fy_res.data)
         self.assertEqual(fy_res.data["summary"]["total_unpaid_invoices"], 3)
+        self.assertEqual(fy_res.data["summary"]["total_overdue_invoices"], 1)
+
+        empty_res = self.client.get(
+            "/api/analytics/payment-master/month-wise-performance/?year=2020&year_type=CY",
+            **self.headers,
+        )
+        self.assertEqual(empty_res.status_code, 200, empty_res.data)
+        self.assertEqual(empty_res.data["summary"]["total_overdue_invoices"], 0)

@@ -1558,3 +1558,44 @@ class PatientResourceMappingAndMonthEndInvoiceTests(TenantTestCase):
             **self.headers,
         )
         self.assertEqual(write_denied.status_code, 403)
+
+    def test_invoice_summary_endpoints_include_overdue_count(self):
+        for status_val in (
+            InvoiceStatus.UNPAID,
+            InvoiceStatus.PARTIALLY_PAID,
+            InvoiceStatus.PAID,
+            InvoiceStatus.OVERDUE,
+        ):
+            Invoice.objects.create(
+                user=self.admin,
+                patient=self.patient1,
+                invoice_type_tag=InvoiceType.STANDARD,
+                subtotal=Decimal("1000.00"),
+                total_amount=Decimal("1000.00"),
+                remaining_amount=Decimal("1000.00") if status_val != InvoiceStatus.PAID else Decimal("0.00"),
+                paid_amount=Decimal("1000.00") if status_val == InvoiceStatus.PAID else Decimal("0.00"),
+                status=status_val,
+            )
+            Invoice.objects.create(
+                user=self.admin,
+                patient=self.patient1,
+                invoice_type_tag=InvoiceType.RESOURCE,
+                booking_entity=BookingEntity.RESOURCE,
+                subtotal=Decimal("500.00"),
+                total_amount=Decimal("500.00"),
+                remaining_amount=Decimal("500.00") if status_val != InvoiceStatus.PAID else Decimal("0.00"),
+                paid_amount=Decimal("500.00") if status_val == InvoiceStatus.PAID else Decimal("0.00"),
+                status=status_val,
+            )
+
+        for url in (
+            "/api/billing/invoices/summary/",
+            "/api/billing/resource-invoices/summary/",
+        ):
+            res = self.client.get(url, **self.headers)
+            self.assertEqual(res.status_code, 200, res.data)
+            self.assertEqual(res.data["generated_invoices"], 4)
+            self.assertEqual(res.data["unpaid_count"], 1)
+            self.assertEqual(res.data["partially_paid_count"], 1)
+            self.assertEqual(res.data["paid_count"], 1)
+            self.assertEqual(res.data["overdue_count"], 1)
