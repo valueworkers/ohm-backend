@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import DenyCustomerAccess, DynamicModelPermissions
 
-from apps.billing.constants import BookingStatus, PaymentMethod
+from apps.billing.constants import BookingStatus, InvoiceStatus, PaymentMethod
 from apps.billing.models import (
     Invoice,
     Payment,
@@ -41,7 +41,7 @@ from apps.payroll.models import (
 
 from .filters import (
     ALLOWED_EMPLOYEE_SORT_FIELDS,
-    TotalInvoiceFilter,
+    InvoiceFilter,
     build_employee_filters,
     build_period_filters,
     build_sort,
@@ -876,7 +876,10 @@ class PaymentMasterViewSet(viewsets.ViewSet):
             .values("month")
             .annotate(
                 invoice_value=Sum("total_amount", default=ZERO),
-                unpaid_invoices=Count("id", filter=~Q(status__in=["PAID", "PARTIALLY_PAID"])),
+                unpaid_invoices=Count(
+                    "id",
+                    filter=Q(status__in=[InvoiceStatus.UNPAID, InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE]),
+                ),
                 paid_invoices=Count("id", filter=Q(status="PAID")),
                 partially_paid_invoices=Count("id", filter=Q(status="PARTIALLY_PAID")),
                 generated_invoices=Count("id"),
@@ -909,7 +912,10 @@ class PaymentMasterViewSet(viewsets.ViewSet):
             .values("month")
             .annotate(
                 invoice_value=Sum("total_amount", default=ZERO),
-                unpaid_invoices=Count("id", filter=Q(status="UNPAID")),
+                unpaid_invoices=Count(
+                    "id",
+                    filter=Q(status__in=[InvoiceStatus.UNPAID, InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE]),
+                ),
                 paid_invoices=Count("id", filter=Q(status="PAID")),
                 partially_paid_invoices=Count("id", filter=Q(status="PARTIALLY_PAID")),
                 generated_invoices=Count("id"),
@@ -1301,7 +1307,7 @@ class InvoiceListViewSet(viewsets.ReadOnlyModelViewSet):
         "ternary_order__venue__location__locality",
         "venue__location__locality",
     ]
-    filterset_class = TotalInvoiceFilter
+    filterset_class = InvoiceFilter
     ordering_fields = [
         "issue_date",
         "due_date",
@@ -1361,22 +1367,22 @@ class InvoiceListViewSet(viewsets.ReadOnlyModelViewSet):
             start_year, start_month, end_year, end_month = self._get_fy_range(year)
             if month == 0:
                 queryset = queryset.filter(
-                    period_end__gte=date(start_year, start_month, 1),
-                    period_end__lte=date(end_year, end_month, calendar.monthrange(end_year, end_month)[1]),
+                    issue_date__gte=date(start_year, start_month, 1),
+                    issue_date__lte=date(end_year, end_month, calendar.monthrange(end_year, end_month)[1]),
                 )
             else:
                 cy_year = start_year if month >= self.FY_START_MONTH else end_year
                 queryset = queryset.filter(
-                    period_end__year=cy_year,
-                    period_end__month=month,
+                    issue_date__year=cy_year,
+                    issue_date__month=month,
                 )
         else:
             if month == 0:
-                queryset = queryset.filter(period_end__year=year)
+                queryset = queryset.filter(issue_date__year=year)
             else:
                 queryset = queryset.filter(
-                    period_end__year=year,
-                    period_end__month=month,
+                    issue_date__year=year,
+                    issue_date__month=month,
                 )
 
         return queryset

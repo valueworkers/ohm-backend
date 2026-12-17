@@ -164,10 +164,20 @@ def build_sort(params: dict) -> tuple[list[str], list[str]]:
     return order_by, errors
 
 
-class TotalInvoiceFilter(_LocationFilterMixin, django_filters.FilterSet):
+UNPAID_INVOICE_STATUSES = (
+    InvoiceStatus.UNPAID,
+    InvoiceStatus.ISSUED,
+    InvoiceStatus.OVERDUE,
+)
+
+
+class InvoiceFilter(_LocationFilterMixin, django_filters.FilterSet):
     location_paths = INVOICE_LOCATION_PATHS
 
-    status = django_filters.MultipleChoiceFilter(choices=InvoiceStatus.choices)
+    status = django_filters.MultipleChoiceFilter(
+        choices=InvoiceStatus.choices,
+        method="filter_status",
+    )
     invoice_type = django_filters.CharFilter(method="filter_invoice_type")
 
     patient = django_filters.NumberFilter(field_name="patient__id")
@@ -209,6 +219,17 @@ class TotalInvoiceFilter(_LocationFilterMixin, django_filters.FilterSet):
     class Meta:
         model = Invoice
         fields = []
+
+    def filter_status(self, queryset, name, value):
+        if not value:
+            return queryset
+        statuses = set()
+        for item in value:
+            if item == InvoiceStatus.UNPAID:
+                statuses.update(UNPAID_INVOICE_STATUSES)
+            else:
+                statuses.add(item)
+        return queryset.filter(status__in=statuses)
 
     def filter_invoice_type(self, queryset, name, value):
         val = value.upper()

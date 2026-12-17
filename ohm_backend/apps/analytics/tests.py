@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 
 from django.utils import timezone
@@ -137,3 +137,108 @@ class AnalyticsSmokeTests(TenantTestCase):
         )
         self.assertEqual(pm_res.status_code, 200, pm_res.data)
         self.assertEqual(Decimal(str(pm_res.data["summary"]["total_amt_collected"])), Decimal("5000.00"))
+
+    def test_analytics_invoices_unpaid_status_and_issue_date_year_filtering(self):
+        inv_issued = Invoice.objects.create(
+            user=self.admin,
+            patient=self.patient,
+            issue_date=date(2026, 12, 10),
+            period_end=None,
+            subtotal=Decimal("2000.00"),
+            total_amount=Decimal("2000.00"),
+            remaining_amount=Decimal("2000.00"),
+            status=InvoiceStatus.ISSUED,
+        )
+        inv_overdue = Invoice.objects.create(
+            user=self.admin,
+            patient=self.patient,
+            issue_date=date(2026, 12, 15),
+            period_start=datetime(2026, 12, 15, tzinfo=dt_timezone.utc),
+            period_end=datetime(2027, 1, 14, tzinfo=dt_timezone.utc),
+            subtotal=Decimal("3000.00"),
+            total_amount=Decimal("3000.00"),
+            remaining_amount=Decimal("3000.00"),
+            status=InvoiceStatus.OVERDUE,
+        )
+        inv_unpaid = Invoice.objects.create(
+            user=self.admin,
+            patient=self.patient,
+            issue_date=date(2026, 5, 1),
+            subtotal=Decimal("1500.00"),
+            total_amount=Decimal("1500.00"),
+            remaining_amount=Decimal("1500.00"),
+            status=InvoiceStatus.UNPAID,
+        )
+        inv_partial = Invoice.objects.create(
+            user=self.admin,
+            patient=self.patient,
+            issue_date=date(2026, 6, 1),
+            subtotal=Decimal("2500.00"),
+            total_amount=Decimal("2500.00"),
+            paid_amount=Decimal("500.00"),
+            remaining_amount=Decimal("2000.00"),
+            status=InvoiceStatus.PARTIALLY_PAID,
+        )
+        Invoice.objects.create(
+            user=self.admin,
+            patient=self.patient,
+            issue_date=date(2026, 6, 2),
+            subtotal=Decimal("500.00"),
+            total_amount=Decimal("500.00"),
+            remaining_amount=Decimal("500.00"),
+            status=InvoiceStatus.DRAFT,
+        )
+        Invoice.objects.create(
+            user=self.admin,
+            patient=self.patient,
+            issue_date=date(2025, 12, 20),
+            subtotal=Decimal("800.00"),
+            total_amount=Decimal("800.00"),
+            remaining_amount=Decimal("800.00"),
+            status=InvoiceStatus.OVERDUE,
+        )
+
+        res = self.client.get(
+            "/api/analytics/invoices/?status=UNPAID&page=1&page_size=20&ordering=-issue_date&year=2026&year_type=CY",
+            **self.headers,
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["count"], 3)
+        self.assertEqual(
+            [r["id"] for r in self._results(res)],
+            [inv_overdue.pk, inv_issued.pk, inv_unpaid.pk],
+        )
+
+        # Explicit OVERDUE filter remains narrow
+        overdue_res = self.client.get(
+            "/api/analytics/invoices/?status=OVERDUE&year=2026&year_type=CY",
+            **self.headers,
+        )
+        self.assertEqual(overdue_res.status_code, 200, overdue_res.data)
+        self.assertEqual([r["id"] for r in self._results(overdue_res)], [inv_overdue.pk])
+
+        # Multiple status values combine UNPAID expansion with PARTIALLY_PAID
+        multi_res = self.client.get(
+            "/api/analytics/invoices/?status=UNPAID&status=PARTIALLY_PAID&ordering=-issue_date&year=2026&year_type=CY",
+            **self.headers,
+        )
+        self.assertEqual(multi_res.status_code, 200, multi_res.data)
+        self.assertEqual(
+            {r["id"] for r in self._results(multi_res)},
+            {inv_overdue.pk, inv_issued.pk, inv_partial.pk, inv_unpaid.pk},
+        )
+
+        # Payment master CY and FY unpaid counts match
+        cy_res = self.client.get(
+            "/api/analytics/payment-master/month-wise-performance/?year=2026&year_type=CY",
+            **self.headers,
+        )
+        self.assertEqual(cy_res.status_code, 200, cy_res.data)
+        self.assertEqual(cy_res.data["summary"]["total_unpaid_invoices"], 3)
+
+        fy_res = self.client.get(
+            "/api/analytics/payment-master/month-wise-performance/?year=2027&year_type=FY",
+            **self.headers,
+        )
+        self.assertEqual(fy_res.status_code, 200, fy_res.data)
+        self.assertEqual(fy_res.data["summary"]["total_unpaid_invoices"], 3)
