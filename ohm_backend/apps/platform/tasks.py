@@ -15,13 +15,29 @@ class TenantTask(Task):
     """Base for tenant-scoped tasks: call with kwargs={'schema_name': ...}; runs inside that schema."""
 
     abstract = True
+    typing = False
+
+    def apply_async(self, args=None, kwargs=None, *vargs, **options):
+        # Task.typing is disabled so Celery's default __header__ check does not
+        # reject the wrapper's schema_name kwarg; still validate the remaining
+        # task arguments against __header__ when strict_typing is enabled.
+        if self.app.strict_typing and hasattr(self, "__header__"):
+            check_kwargs = {k: v for k, v in (kwargs or {}).items() if k != "schema_name"}
+            self.__header__(*(args or ()), **check_kwargs)
+        return super().apply_async(args, kwargs, *vargs, **options)
 
     def __call__(self, *args, **kwargs):
-        schema = kwargs.pop("schema_name", None)
+        remaining_kwargs = dict(kwargs)
+        schema = remaining_kwargs.pop("schema_name", None)
         if not schema:
             raise ValueError("Tenant tasks require a schema_name kwarg")
         with schema_context(schema):
-            return super().__call__(*args, **kwargs)
+            # When invoked by Celery's tracer, request_stack already holds the
+            # task request (with schema_name intact for retries); calling
+            # super().__call__ would push a new Context without schema_name.
+            if not self.request.called_directly:
+                return self.run(*args, **remaining_kwargs)
+            return super().__call__(*args, **remaining_kwargs)
 
 
 @shared_task

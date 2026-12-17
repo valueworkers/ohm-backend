@@ -72,15 +72,20 @@ def queue_salary_report_refresh(user_id, countdown=5):
     Debounced enqueue. If a refresh for this user is already scheduled within
     the debounce window, this is a no-op.
     """
-    lock_key = f"payroll:refresh-scheduled:{user_id}"
+    from django.db import connection
+
+    schema_name = getattr(connection, "schema_name", "public")
+    lock_key = f"payroll:refresh-scheduled:{schema_name}:{user_id}"
     if cache.add(lock_key, "1", timeout=countdown + 1):
-        from django.db import connection
-        schema_name = getattr(connection, "schema_name", "public")
-        refresh_salary_reports_task.apply_async(
-            args=[user_id],
-            kwargs={"schema_name": schema_name},
-            countdown=countdown,
-        )
+        try:
+            refresh_salary_reports_task.apply_async(
+                args=[user_id],
+                kwargs={"schema_name": schema_name},
+                countdown=countdown,
+            )
+        except Exception:
+            cache.delete(lock_key)
+            raise
 
 
 @shared_task(base=TenantTask)
