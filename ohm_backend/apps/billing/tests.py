@@ -926,6 +926,75 @@ class BookingLobbyAndAcceptanceTests(TenantTestCase):
         )
         self.assertEqual(ternary_orm.status, BookingStatus.LOBBY)
 
+    def test_patch_auto_continue_without_dates(self):
+        now = timezone.now()
+        create_res = self.client.post(
+            "/api/billing/bookings/",
+            {
+                "patient": self.patient.pk,
+                "package": self.monthly_pkg.pk,
+                "venue": self.venue.pk,
+                "start_datetime": (now + timedelta(days=1)).isoformat(),
+                "end_datetime": (now + timedelta(days=30)).isoformat(),
+                "auto_continue": False,
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(create_res.status_code, 201, create_res.data)
+        order_id = create_res.data["id"]
+        secondary_ids_before = list(
+            SecondaryOrder.objects.filter(primary_order_id=order_id).order_by("id").values_list("id", flat=True)
+        )
+
+        patch_res = self.client.patch(
+            f"/api/billing/bookings/{order_id}/",
+            {"auto_continue": True},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(patch_res.status_code, 200, patch_res.data)
+        self.assertTrue(patch_res.data["auto_continue"])
+
+        order = PrimaryOrder.objects.get(pk=order_id)
+        self.assertTrue(order.auto_continue)
+        self.assertEqual(
+            list(SecondaryOrder.objects.filter(primary_order_id=order_id).order_by("id").values_list("id", flat=True)),
+            secondary_ids_before,
+        )
+
+        # Updating only raw_dates-backed booking's auto_continue also succeeds
+        past_date = (timezone.localdate() + timedelta(days=5)).isoformat()
+        raw_res = self.client.post(
+            "/api/billing/bookings/",
+            {
+                "patient": self.patient.pk,
+                "package": self.daily_pkg.pk,
+                "venue": self.venue.pk,
+                "raw_dates": [past_date],
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(raw_res.status_code, 201, raw_res.data)
+        raw_patch = self.client.patch(
+            f"/api/billing/bookings/{raw_res.data['id']}/",
+            {"auto_continue": True},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(raw_patch.status_code, 200, raw_patch.data)
+        self.assertTrue(raw_patch.data["auto_continue"])
+
+        # Clearing dates explicitly on a non-raw_dates booking still fails validation
+        clear_res = self.client.patch(
+            f"/api/billing/bookings/{order_id}/",
+            {"start_datetime": None, "end_datetime": None},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(clear_res.status_code, 400)
+
     def test_acceptance_api_updates_statuses_accordingly(self):
         from apps.billing.models import bulk_update_status
 

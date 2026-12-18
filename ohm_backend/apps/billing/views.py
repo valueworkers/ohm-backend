@@ -605,6 +605,20 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
             _assert_customer_owns_patient(request.user, data.get("patient", order.patient))
             data.pop("discount_amount", None)
             data.pop("premium_amount", None)
+        needs_secondary_sync = bool(
+            data.keys()
+            & {
+                "package",
+                "venue",
+                "service",
+                "client_address",
+                "start_datetime",
+                "end_datetime",
+                "raw_dates",
+                "discount_amount",
+                "premium_amount",
+            }
+        )
         package = data.pop("package", None)
         venue = data.pop("venue", None)
         service = data.pop("service", None)
@@ -612,7 +626,7 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
         raw_dates = data.get("raw_dates", order.raw_dates)
         latest = order.secondary_orders.filter(is_registration_fee=False).select_related("package", "venue", "service").order_by("-end_datetime").first()
         package = package or (latest.package if latest else None)
-        if package and raw_dates:
+        if needs_secondary_sync and package and raw_dates:
             try:
                 parsed = DateParser.parse_dates(package.period, raw_dates)
                 data["start_datetime"], data["end_datetime"] = DateParser.extract_datetime_bounds(package.period, parsed)
@@ -623,7 +637,7 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
         if order.start_datetime and order.end_datetime and order.start_datetime >= order.end_datetime:
             raise serializers.ValidationError({"end_datetime": "End datetime must be after start datetime."})
         order.save()
-        if package:
+        if needs_secondary_sync and package:
             venue = venue if venue is not None else (latest.venue if latest else None)
             service = service if service is not None else (latest.service if latest else None)
             client_address = client_address if client_address is not None else (latest.client_address if latest else None)
@@ -635,9 +649,10 @@ class PrimaryOrderViewSet(viewsets.ModelViewSet):
                 order.generate_secondary_from_random_dates(parsed, package=package, service=service, venue=venue, client_address=client_address, booking_type=package.package_type, prune=True)
             else:
                 order.generate_secondary_full_range_dates(package=package, service=service, venue=venue, client_address=client_address, booking_type=package.package_type, prune=True)
-            order.refresh_from_secondaries()
+        order.refresh_from_secondaries()
         order = self._base_queryset().get(pk=order.pk)
-        self._sync_booking_invoices(order)
+        if needs_secondary_sync:
+            self._sync_booking_invoices(order)
         return Response(PrimaryOrderSerializer(order, context=self.get_serializer_context()).data)
 
     @action(detail=False, methods=("get",))

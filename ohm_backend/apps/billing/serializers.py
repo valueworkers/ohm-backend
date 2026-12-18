@@ -412,9 +412,16 @@ class PrimaryOrderCreateSerializer(serializers.ModelSerializer):
                         "raw_dates": {"required": False, "allow_null": True}}
 
     def validate(self, attrs):
-        start = attrs.get("start_datetime")
-        end = attrs.get("end_datetime")
-        if not attrs.get("raw_dates") and (not start or not end):
+        date_fields = {"start_datetime", "end_datetime", "raw_dates"}
+        if self.instance:
+            start = attrs.get("start_datetime", self.instance.start_datetime)
+            end = attrs.get("end_datetime", self.instance.end_datetime)
+            raw_dates = attrs.get("raw_dates", self.instance.raw_dates)
+        else:
+            start = attrs.get("start_datetime")
+            end = attrs.get("end_datetime")
+            raw_dates = attrs.get("raw_dates")
+        if (not self.instance or (date_fields & attrs.keys())) and not raw_dates and (not start or not end):
             raise serializers.ValidationError("Provide raw_dates or both start_datetime and end_datetime.")
         if start and end and start >= end:
             raise serializers.ValidationError({"end_datetime": "End datetime must be after start datetime."})
@@ -438,7 +445,13 @@ class PrimaryOrderCreateSerializer(serializers.ModelSerializer):
 
 class PrimaryOrderUpdateSerializer(PrimaryOrderCreateSerializer):
     class Meta(PrimaryOrderCreateSerializer.Meta):
-        extra_kwargs = {field: {"required": False} for field in PrimaryOrderCreateSerializer.Meta.fields if field in {"patient", "notes", "start_datetime", "end_datetime", "raw_dates", "discount_amount", "premium_amount", "booking_type", "auto_continue"}}
+        extra_kwargs = {
+            field: {"required": False, "allow_null": True}
+            if field in {"start_datetime", "end_datetime", "raw_dates"}
+            else {"required": False}
+            for field in PrimaryOrderCreateSerializer.Meta.fields
+            if field in {"patient", "notes", "start_datetime", "end_datetime", "raw_dates", "discount_amount", "premium_amount", "booking_type", "auto_continue"}
+        }
 
     package = serializers.PrimaryKeyRelatedField(queryset=Package.objects.all(), write_only=True, required=False)
 
