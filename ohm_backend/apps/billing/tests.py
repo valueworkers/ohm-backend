@@ -1669,3 +1669,36 @@ class PatientResourceMappingAndMonthEndInvoiceTests(TenantTestCase):
             self.assertEqual(res.data["partially_paid_count"], 1)
             self.assertEqual(res.data["paid_count"], 1)
             self.assertEqual(res.data["overdue_count"], 1)
+
+    def test_update_invoices_of_all_statuses(self):
+        for status_val, _ in InvoiceStatus.choices:
+            invoice = Invoice.objects.create(
+                user=self.admin,
+                patient=self.patient1,
+                invoice_type_tag=InvoiceType.STANDARD,
+                subtotal=Decimal("1000.00"),
+                total_amount=Decimal("1000.00"),
+                remaining_amount=Decimal("1000.00"),
+                status=status_val,
+            )
+            res = self.client.patch(
+                f"/api/billing/invoices/{invoice.pk}/",
+                {
+                    "notes": f"Updated {status_val}",
+                    "items": [
+                        {
+                            "description": "Updated Item",
+                            "quantity": "2.00",
+                            "unit_price": "500.00",
+                            "discount_percent": "0.00",
+                            "gst_rate": "0.00",
+                        }
+                    ],
+                },
+                format="json",
+                **self.headers,
+            )
+            self.assertEqual(res.status_code, 200, res.data)
+            invoice.refresh_from_db()
+            self.assertEqual(invoice.notes, f"Updated {status_val}")
+            self.assertEqual(invoice.total_amount, Decimal("1000.00"))

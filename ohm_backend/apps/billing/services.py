@@ -452,9 +452,6 @@ def _compute_line_amounts(
 @transaction.atomic
 def save_invoice(invoice: Invoice, items_data: list[dict] | None = None, *, raise_now: bool = False) -> Invoice:
     """Save an invoice and calculate its itemized GST amounts."""
-    if invoice.pk and invoice.status not in {InvoiceStatus.DRAFT, InvoiceStatus.ISSUED}:
-        raise BillingError("Only draft or newly issued invoices can be updated.")
-
     if not invoice.issuer:
         invoice.issuer = default_issuer()
 
