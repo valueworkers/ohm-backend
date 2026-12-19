@@ -1234,8 +1234,9 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         Manually recalculate invoice totals based on current bookings and payments.
         """
         invoice = self.get_object()
+        invoice.recalculate_totals()
         invoice.recalculate_payments()
-        
+
         serializer = InvoiceSerializer(invoice)
         return Response(serializer.data)
     
@@ -1854,16 +1855,8 @@ class PaymentViewSet(viewsets.ModelViewSet):
 
             if not created:
                 invoice.subtotal         = subtotal
-                invoice.total_amount     = (
-                    invoice.subtotal +
-                    invoice.premium_amount +
-                    invoice.tax_amount -
-                    invoice.discount_amount
-                )
-                invoice.remaining_amount = max(
-                    invoice.total_amount - (invoice.paid_amount or Decimal("0.00")),
-                    Decimal("0.00"),
-                )
+                invoice.total_amount     = invoice._compute_non_itemized_total()
+                invoice.remaining_amount = invoice.balance_due
                 invoice.save(
                     update_fields=["subtotal", "total_amount", "remaining_amount"]
                 )

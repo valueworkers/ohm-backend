@@ -35540,6 +35540,224 @@
                                 "strictSSL": false,
                                 "followRedirects": true
                             }
+                        },
+                        {
+                            "name": "Bulk import resources (Excel)",
+                            "description": "Bulk import catalog resources, default variants, inventory, and optional daily patient consumption rows from a multi-sheet .xlsx/.xlsm workbook (Invoicable consumable master, Inventory, Customer Master, Invoice Raw Data).",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "file",
+                                            "type": "file",
+                                            "src": [],
+                                            "description": "Excel workbook (.xlsx or .xlsm, max 10 MB)",
+                                            "disabled": false
+                                        },
+                                        {
+                                            "key": "venue",
+                                            "value": "{{venueId}}",
+                                            "type": "text",
+                                            "description": "Optional Venue ID to attach newly created resources",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "service",
+                                            "value": "{{serviceId}}",
+                                            "type": "text",
+                                            "description": "Optional Service ID to attach newly created resources",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "category",
+                                            "value": "Consumables",
+                                            "type": "text",
+                                            "description": "Default category for newly created resources",
+                                            "disabled": true
+                                        },
+                                        {
+                                            "key": "import_usage",
+                                            "value": "true",
+                                            "type": "text",
+                                            "description": "Whether to import Invoice Raw Data sheet into monthly patient Resource Invoices (requires billing.add_invoiceitem)",
+                                            "disabled": false
+                                        },
+                                        {
+                                            "key": "dry_run",
+                                            "value": "false",
+                                            "type": "text",
+                                            "description": "Validate and preview import counts without committing database changes",
+                                            "disabled": false
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resources/bulk-import/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resources",
+                                        "bulk-import"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [
+                                {
+                                    "name": "Success (200 OK)",
+                                    "originalRequest": {
+                                        "method": "POST",
+                                        "header": [
+                                            {
+                                                "key": "Accept",
+                                                "value": "application/json",
+                                                "disabled": false
+                                            },
+                                            {
+                                                "key": "X-Tenant",
+                                                "value": "{{tenantSlug}}",
+                                                "disabled": false
+                                            }
+                                        ],
+                                        "url": {
+                                            "raw": "{{baseUrl}}/api/catalog/resources/bulk-import/",
+                                            "path": [
+                                                "api",
+                                                "catalog",
+                                                "resources",
+                                                "bulk-import"
+                                            ],
+                                            "host": [
+                                                "{{baseUrl}}"
+                                            ],
+                                            "query": [],
+                                            "variable": []
+                                        },
+                                        "body": {
+                                            "mode": "formdata",
+                                            "formdata": [
+                                                {
+                                                    "key": "file",
+                                                    "type": "file",
+                                                    "src": [],
+                                                    "disabled": false
+                                                },
+                                                {
+                                                    "key": "import_usage",
+                                                    "value": "true",
+                                                    "type": "text",
+                                                    "disabled": false
+                                                },
+                                                {
+                                                    "key": "dry_run",
+                                                    "value": "false",
+                                                    "type": "text",
+                                                    "disabled": false
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "status": "OK",
+                                    "code": 200,
+                                    "header": [
+                                        {
+                                            "key": "Content-Type",
+                                            "value": "application/json"
+                                        }
+                                    ],
+                                    "body": "{\n  \"dry_run\": false,\n  \"resources\": {\n    \"created\": [\n      {\n        \"row\": 2,\n        \"sheet\": \"Invoicable consumable master\",\n        \"id\": 1,\n        \"name\": \"Diaper Svaach Basic Sticker L\",\n        \"uom\": \"PCS\",\n        \"price\": \"52.38\",\n        \"compare_at_price\": \"55.00\",\n        \"tax_percent\": \"5.00\",\n        \"total_quantity\": 350,\n        \"available_quantity\": 350\n      }\n    ],\n    \"updated\": [],\n    \"failed\": [],\n    \"summary\": {\n      \"created\": 1,\n      \"updated\": 0,\n      \"failed\": 0\n    }\n  },\n  \"usage\": {\n    \"created_count\": 2,\n    \"skipped_count\": 1,\n    \"failed_count\": 0,\n    \"skipped\": [\n      {\n        \"sheet\": \"Invoice Raw Data\",\n        \"row\": 15,\n        \"patient_id\": \"00027\",\n        \"consumable\": \"Diaper Svaach Basic Sticker L\",\n        \"reason\": \"zero quantity\"\n      }\n    ],\n    \"failed\": [],\n    \"invoices_affected\": [\n      {\n        \"id\": 12,\n        \"invoice_number\": \"INV-2026-00012\",\n        \"patient\": 43,\n        \"patient_id\": \"00043\",\n        \"patient_name\": \"Shanthamma\",\n        \"period_start\": \"2026-11-01\",\n        \"period_end\": \"2026-11-30\",\n        \"total_amount\": \"110.00\"\n      }\n    ]\n  },\n  \"summary\": {\n    \"resources_created\": 1,\n    \"resources_updated\": 0,\n    \"resources_failed\": 0,\n    \"usage_created\": 2,\n    \"usage_skipped\": 1,\n    \"usage_failed\": 0,\n    \"invoices_affected\": 1\n  }\n}",
+                                    "_postman_previewlanguage": "json"
+                                }
+                            ],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Download resource bulk import template",
+                            "description": "Download a starter .xlsx template containing Invoicable consumable master, Inventory, Customer Master, and Invoice Raw Data sheets.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resources/bulk-import-template/",
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resources",
+                                        "bulk-import-template"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
                         }
                     ],
                     "event": [

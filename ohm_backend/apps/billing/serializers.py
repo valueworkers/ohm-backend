@@ -1041,14 +1041,24 @@ class InvoiceSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         items_data = validated_data.pop("items", None)
+        discount_amount_updated = "discount_amount" in validated_data
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         from .services import save_invoice
-        return save_invoice(instance, items_data)
+        return save_invoice(
+            instance,
+            items_data,
+            discount_amount_updated=discount_amount_updated,
+        )
 
     def validate_discount_amount(self, value):
         if value < 0:
             raise serializers.ValidationError("Discount amount cannot be negative.")
+        return value
+
+    def validate_premium_amount(self, value):
+        if value < 0:
+            raise serializers.ValidationError("Premium amount cannot be negative.")
         return value
 
     def validate_tax_amount(self, value):

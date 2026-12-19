@@ -450,7 +450,13 @@ def _compute_line_amounts(
 
 
 @transaction.atomic
-def save_invoice(invoice: Invoice, items_data: list[dict] | None = None, *, raise_now: bool = False) -> Invoice:
+def save_invoice(
+    invoice: Invoice,
+    items_data: list[dict] | None = None,
+    *,
+    raise_now: bool = False,
+    discount_amount_updated: bool = False,
+) -> Invoice:
     """Save an invoice and calculate its itemized GST amounts."""
     if not invoice.issuer:
         invoice.issuer = default_issuer()
@@ -462,9 +468,21 @@ def save_invoice(invoice: Invoice, items_data: list[dict] | None = None, *, rais
     invoice.due_days = invoice.due_days or default_due_days()
     invoice.due_date = invoice.issue_date + timedelta(days=invoice.due_days)
 
+    old_items_discount = ZERO
+    if invoice.pk and items_data is not None and not discount_amount_updated:
+        old_items_discount = sum(
+            (i.discount_amount for i in invoice.items.all()),
+            ZERO,
+        )
+
     invoice.save()
 
     if items_data is not None:
+        if not discount_amount_updated:
+            invoice.discount_amount = max(
+                (invoice.discount_amount or ZERO) - old_items_discount,
+                ZERO,
+            )
         invoice.items.all().delete()
         new_items = []
         for idx, item in enumerate(items_data, start=1):
@@ -500,8 +518,13 @@ def save_invoice(invoice: Invoice, items_data: list[dict] | None = None, *, rais
                     **computed,
                 )
             )
-        InvoiceItem.objects.bulk_create(new_items)
-        invoice.recalculate_from_items()
+        if new_items:
+            InvoiceItem.objects.bulk_create(new_items)
+
+    invoice.recalculate_totals()
+
+    if invoice.paid_amount > ZERO:
+        invoice.refresh_payment_status()
 
     if raise_now:
         invoice = issue_invoice(invoice)
@@ -796,7 +819,7 @@ def _build_resource_item_specification(resource_variant, specification: str = ""
 def recalculate_resource_invoice(invoice: Invoice) -> Invoice:
     """Recalculate invoice totals from items, zeroing totals when all items are removed."""
     if invoice.items.exists():
-        invoice.recalculate_from_items()
+        invoice.recalculate_from_items(preserve_invoice_discount=False)
         Invoice.objects.filter(pk=invoice.pk).update(taxable_amount=invoice.subtotal)
         invoice.taxable_amount = invoice.subtotal
         return invoice

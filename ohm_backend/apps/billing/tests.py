@@ -1702,3 +1702,145 @@ class PatientResourceMappingAndMonthEndInvoiceTests(TenantTestCase):
             invoice.refresh_from_db()
             self.assertEqual(invoice.notes, f"Updated {status_val}")
             self.assertEqual(invoice.total_amount, Decimal("1000.00"))
+
+    def test_invoice_premium_and_discount_update_total_amount_non_itemized(self):
+        invoice = Invoice.objects.create(
+            user=self.admin,
+            patient=self.patient1,
+            invoice_type_tag=InvoiceType.STANDARD,
+            subtotal=Decimal("1000.00"),
+            total_amount=Decimal("1000.00"),
+            paid_amount=Decimal("1000.00"),
+            remaining_amount=Decimal("0.00"),
+            status=InvoiceStatus.PAID,
+        )
+
+        # Adding premium increases total_amount and remaining_amount and updates status
+        res = self.client.patch(
+            f"/api/billing/invoices/{invoice.pk}/",
+            {"premium_amount": "250.00"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.total_amount, Decimal("1250.00"))
+        self.assertEqual(invoice.remaining_amount, Decimal("250.00"))
+        self.assertEqual(invoice.status, InvoiceStatus.PARTIALLY_PAID)
+
+        # Adding discount decreases total_amount and remaining_amount and restores PAID status
+        res = self.client.patch(
+            f"/api/billing/invoices/{invoice.pk}/",
+            {"discount_amount": "250.00"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.total_amount, Decimal("1000.00"))
+        self.assertEqual(invoice.remaining_amount, Decimal("0.00"))
+        self.assertEqual(invoice.status, InvoiceStatus.PAID)
+
+        # Removing premium & updating discount directly via save() also updates total_amount
+        invoice.premium_amount = Decimal("100.00")
+        invoice.discount_amount = Decimal("50.00")
+        invoice.save()
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.total_amount, Decimal("1050.00"))
+        self.assertEqual(invoice.remaining_amount, Decimal("50.00"))
+
+        # Creating a non-itemized invoice via API with premium and discount computes total_amount
+        create_res = self.client.post(
+            "/api/billing/invoices/",
+            {
+                "patient": self.patient1.pk,
+                "invoice_type_tag": InvoiceType.STANDARD,
+                "subtotal": "2000.00",
+                "premium_amount": "300.00",
+                "discount_amount": "100.00",
+                "tax_amount": "50.00",
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(create_res.status_code, 201, create_res.data)
+        self.assertEqual(Decimal(create_res.data["total_amount"]), Decimal("2250.00"))
+        self.assertEqual(Decimal(create_res.data["remaining_amount"]), Decimal("2250.00"))
+
+    def test_invoice_premium_and_discount_update_total_amount_itemized(self):
+        create_res = self.client.post(
+            "/api/billing/invoices/",
+            {
+                "patient": self.patient1.pk,
+                "invoice_type_tag": InvoiceType.STANDARD,
+                "premium_amount": "200.00",
+                "discount_amount": "50.00",
+                "items": [
+                    {
+                        "description": "Service",
+                        "quantity": "1.00",
+                        "unit_price": "1000.00",
+                        "discount_percent": "0.00",
+                        "gst_rate": "0.00",
+                    }
+                ],
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(create_res.status_code, 201, create_res.data)
+        inv_id = create_res.data["id"]
+        self.assertEqual(Decimal(create_res.data["total_amount"]), Decimal("1150.00"))
+        self.assertEqual(Decimal(create_res.data["discount_amount"]), Decimal("50.00"))
+
+        # Patch only premium_amount and discount_amount without resending items
+        patch_res = self.client.patch(
+            f"/api/billing/invoices/{inv_id}/",
+            {"premium_amount": "300.00", "discount_amount": "100.00"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(patch_res.status_code, 200, patch_res.data)
+        self.assertEqual(Decimal(patch_res.data["total_amount"]), Decimal("1200.00"))
+        self.assertEqual(Decimal(patch_res.data["remaining_amount"]), Decimal("1200.00"))
+
+        # Line-item discount_percent should not be double-subtracted when adding premium_amount
+        line_disc_res = self.client.patch(
+            f"/api/billing/invoices/{inv_id}/",
+            {
+                "premium_amount": "100.00",
+                "discount_amount": "0.00",
+                "items": [
+                    {
+                        "description": "Discounted Service",
+                        "quantity": "1.00",
+                        "unit_price": "1000.00",
+                        "discount_percent": "10.00",
+                        "gst_rate": "0.00",
+                    }
+                ],
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(line_disc_res.status_code, 200, line_disc_res.data)
+        self.assertEqual(Decimal(line_disc_res.data["discount_amount"]), Decimal("100.00"))
+        self.assertEqual(Decimal(line_disc_res.data["total_amount"]), Decimal("1000.00"))
+
+        # Updating only premium_amount on an invoice with line-item discounts preserves line discount
+        patch_prem_res = self.client.patch(
+            f"/api/billing/invoices/{inv_id}/",
+            {"premium_amount": "250.00"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(patch_prem_res.status_code, 200, patch_prem_res.data)
+        self.assertEqual(Decimal(patch_prem_res.data["discount_amount"]), Decimal("100.00"))
+        self.assertEqual(Decimal(patch_prem_res.data["total_amount"]), Decimal("1150.00"))
+
+        # Recalculate endpoint also updates total_amount
+        Invoice.objects.filter(pk=inv_id).update(total_amount=Decimal("0.00"), remaining_amount=Decimal("0.00"))
+        recalc_res = self.client.get(f"/api/billing/invoices/{inv_id}/recalculate/", **self.headers)
+        self.assertEqual(recalc_res.status_code, 200, recalc_res.data)
+        self.assertEqual(Decimal(recalc_res.data["total_amount"]), Decimal("1150.00"))
+        self.assertEqual(Decimal(recalc_res.data["remaining_amount"]), Decimal("1150.00"))

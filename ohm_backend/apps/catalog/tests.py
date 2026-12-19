@@ -1,13 +1,18 @@
+from datetime import date
 from decimal import Decimal
+from io import BytesIO
 import json
 
 from django.contrib.auth.models import Group, Permission
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django_tenants.test.cases import TenantTestCase
+from openpyxl import Workbook, load_workbook
 from rest_framework.test import APIClient
 
+from apps.accounts.constants import ROLE_CUSTOMER
 from apps.accounts.models import User
-from apps.billing.constants import BookingType
-from apps.billing.models import Location
+from apps.billing.constants import BookingType, Uom
+from apps.billing.models import Invoice, InvoiceItem, Location, Patient
 from apps.catalog.models import Resource, ResourceVariant, Service, Venue
 
 
@@ -379,3 +384,268 @@ class ResourceAndVariantCRUDTests(TenantTestCase):
 
         res_allowed = self.client.get(f"/api/catalog/resources/{resource.pk}/variants/", **self.headers)
         self.assertEqual(res_allowed.status_code, 200)
+
+
+class ResourceBulkImportTests(TenantTestCase):
+    """Verify Excel bulk import for catalog resources, inventory, and patient usage."""
+
+    @classmethod
+    def setup_tenant(cls, tenant):
+        tenant.name = "Bulk Import Clinic"
+        tenant.status = "active"
+
+    def setUp(self):
+        super().setUp()
+        self.client = APIClient()
+        self.headers = {"HTTP_X_TENANT": self.tenant.schema_name}
+        self.admin = User.objects.create_superuser(
+            email="bulk-admin@example.com",
+            password="Password123!",
+        )
+        self.client.force_authenticate(user=self.admin)
+
+        self.venue = Venue.objects.create(owner=self.admin, name="VMC Main")
+        self.p1 = Patient.objects.create(
+            patient_id="00855",
+            first_name="Ramappa",
+            last_name="P",
+            phone="9000010001",
+            address="Bengaluru",
+            emergency_contact="Kin",
+            emergency_phone="9000010002",
+            gender="male",
+        )
+        self.p2 = Patient.objects.create(
+            patient_id="00879",
+            first_name="Eramma",
+            last_name="-",
+            phone="9000010003",
+            address="Bengaluru",
+            emergency_contact="Kin",
+            emergency_phone="9000010004",
+            gender="female",
+        )
+        self.p3 = Patient.objects.create(
+            patient_id="00910",
+            first_name="Arvind",
+            last_name="Sharma",
+            phone="9000010005",
+            address="Bengaluru",
+            emergency_contact="Kin",
+            emergency_phone="9000010006",
+            gender="male",
+        )
+
+    def _make_workbook_file(self, *, include_usage=True, unknown_patient=False, extra_price="54.76") -> SimpleUploadedFile:
+        wb = Workbook()
+
+        # Sheet 1: Invoicable consumable master (leading empty Col A matching template)
+        ws_m = wb.active
+        ws_m.title = "Invoicable consumable master"
+        ws_m.append([
+            None, "List of Consumables", "Invoice / Non invoicable", "Quantity", "UOM",
+            "Markup", "Invoice base value", "Tax", "Invoice total value", "MRP",
+            "Cost of Goods", "Tax Input", "Total cost of goods",
+        ])
+        ws_m.append([
+            None, "Diaper Svaach Basic Sticker XL", "Invoice", 1, "PCS",
+            1.28, float(extra_price), 0.05, 57.5, 57.5, 24, 0.05, 25.2,
+        ])
+        ws_m.append([
+            None, "Mask 3 PLY Mask Ear Loops", "Invoice", 1, "PCS",
+            0.1, 1.74, 0.05, 1.83, "-", 1.58, 0.05, 1.66,
+        ])
+        ws_m.append([
+            None, "Oxygen Usage", "Invoice", 1, "Hour",
+            0.1, 150, 0.05, 157.5, None, None, None, None,
+        ])
+
+        # Sheet 2: Inventory (headers on row 2, trailing spaces, negative Net Inventory)
+        ws_inv = wb.create_sheet("Inventory")
+        ws_inv.append([None, None, None, None, None, None])
+        ws_inv.append([
+            None, "List of Consumables", "Inventory as of ",
+            "Incoming Inventory", "Consumption ", "Net Inventory",
+        ])
+        ws_inv.append([None, "Diaper Svaach Basic Sticker XL", None, 200, 775, -575])
+        ws_inv.append([None, "Mask 3 PLY Mask Ear Loops", None, 300, 13, 287])
+        ws_inv.append([None, "Oxygen Usage", None, 10, 2, 8])
+
+        # Sheet 3: Customer Master
+        ws_cm = wb.create_sheet("Customer Master")
+        ws_cm.append([None, "Patient ID", "Patient Name"])
+        ws_cm.append([None, "00855", "Ramappa P"])
+
+        # Sheet 4: Invoice Raw Data
+        if include_usage:
+            ws_raw = wb.create_sheet("Invoice Raw Data")
+            ws_raw.append([
+                None, "Date", "Patient ID", "Patient Name", "Consumable",
+                "Quantity", "UOM", "MRP", "Base Price", "Tax", "Invoice Value",
+            ])
+            # Valid row for 00855
+            ws_raw.append([
+                None, date(2026, 11, 20), "00855", "Ramappa P",
+                "Diaper Svaach Basic Sticker XL", 2, "PCS", 57.5, 54.76, 0.05, 57.5,
+            ])
+            # Second entry same date (e.g. evening shift) for 00855
+            ws_raw.append([
+                None, date(2026, 11, 20), "00855", "Ramappa P",
+                "Diaper Svaach Basic Sticker XL", 3, "PCS", 57.5, 54.76, 0.05, 57.5,
+            ])
+            # Unpadded numeric Patient ID '879' matches '00879'
+            ws_raw.append([
+                None, date(2026, 11, 21), "879", "Eramma",
+                "Mask 3 PLY Mask Ear Loops", 4, "PCS", "-", 1.74, 0.05, 1.83,
+            ])
+            # Blank Patient ID resolved cleanly by unambiguous Patient Name
+            ws_raw.append([
+                None, date(2026, 11, 22), None, "Arvind Sharma",
+                "Oxygen Usage", 2, "Hour", None, 150, 0.05, 157.5,
+            ])
+            # Zero quantity -> skipped cleanly
+            ws_raw.append([
+                None, date(2026, 11, 24), "00855", "Ramappa P",
+                "Mask 3 PLY Mask Ear Loops", 0, "PCS", "-", 1.74, 0.05, 1.83,
+            ])
+            # Blank template row with #N/A formulas -> ignored cleanly
+            ws_raw.append([
+                None, date(2026, 11, 25), None, None, None, None,
+                "#N/A", "#N/A", "#N/A", "#N/A", 0,
+            ])
+            if unknown_patient:
+                ws_raw.append([
+                    None, date(2026, 11, 26), "99999", "Ghost Patient",
+                    "Mask 3 PLY Mask Ear Loops", 1, "PCS", "-", 1.74, 0.05, 1.83,
+                ])
+
+        buf = BytesIO()
+        wb.save(buf)
+        wb.close()
+        return SimpleUploadedFile(
+            "vmc_import.xlsx",
+            buf.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+
+    def test_full_workbook_import_and_idempotent_reupload(self):
+        upload1 = self._make_workbook_file()
+        res1 = self.client.post(
+            "/api/catalog/resources/bulk-import/",
+            {"file": upload1, "venue": self.venue.pk},
+            format="multipart",
+            **self.headers,
+        )
+        self.assertEqual(res1.status_code, 200, res1.data)
+        self.assertEqual(res1.data["summary"]["resources_created"], 3)
+        self.assertEqual(res1.data["summary"]["resources_updated"], 0)
+        self.assertEqual(res1.data["summary"]["usage_created"], 4)
+        self.assertEqual(res1.data["summary"]["usage_skipped"], 1)  # zero qty row
+        self.assertEqual(res1.data["summary"]["usage_failed"], 0)
+        self.assertEqual(res1.data["summary"]["invoices_affected"], 3)
+
+        # Verify Resource & default ResourceVariant + negative net inventory clamping
+        diaper = Resource.objects.get(name="Diaper Svaach Basic Sticker XL")
+        self.assertEqual(diaper.total_quantity, 200)
+        self.assertEqual(diaper.available_quantity, 0)
+        self.assertEqual(diaper.venue_id, self.venue.pk)
+        diaper_v = diaper.variants.get(option_values={})
+        self.assertEqual(diaper_v.price, Decimal("54.76"))
+        self.assertEqual(diaper_v.compare_at_price, Decimal("57.50"))
+
+        mask = Resource.objects.get(name="Mask 3 PLY Mask Ear Loops")
+        mask_v = mask.variants.get(option_values={})
+        self.assertIsNone(mask_v.compare_at_price)
+        self.assertEqual(mask.available_quantity, 287)
+
+        oxygen_item = InvoiceItem.objects.get(invoice__patient=self.p3)
+        self.assertEqual(oxygen_item.uom, Uom.HRS)
+        self.assertEqual(oxygen_item.gst_rate, Decimal("5.00"))
+        self.assertEqual(oxygen_item.quantity, Decimal("2.00"))
+        self.assertEqual(oxygen_item.amount, Decimal("315.00"))
+
+        inv_p1 = Invoice.objects.get(patient=self.p1)
+        self.assertEqual(inv_p1.items.count(), 2)
+
+        # Re-upload with updated price: should update resource & skip all 4 existing usage rows
+        upload2 = self._make_workbook_file(extra_price="56.00")
+        res2 = self.client.post(
+            "/api/catalog/resources/bulk-import/",
+            {"file": upload2},
+            format="multipart",
+            **self.headers,
+        )
+        self.assertEqual(res2.status_code, 200, res2.data)
+        self.assertEqual(res2.data["summary"]["resources_created"], 0)
+        self.assertEqual(res2.data["summary"]["resources_updated"], 3)
+        self.assertEqual(res2.data["summary"]["usage_created"], 0)
+        self.assertEqual(res2.data["summary"]["usage_skipped"], 5)  # 4 duplicates + 1 zero qty
+        self.assertEqual(inv_p1.items.count(), 2)
+
+        diaper_v.refresh_from_db()
+        self.assertEqual(diaper_v.price, Decimal("56.00"))
+
+    def test_partial_failure_unknown_patient_and_dry_run(self):
+        # dry_run should not persist anything
+        dry_file = self._make_workbook_file(unknown_patient=True)
+        dry_res = self.client.post(
+            "/api/catalog/resources/bulk-import/",
+            {"file": dry_file, "dry_run": "true"},
+            format="multipart",
+            **self.headers,
+        )
+        self.assertEqual(dry_res.status_code, 207, dry_res.data)
+        self.assertTrue(dry_res.data["dry_run"])
+        self.assertEqual(dry_res.data["summary"]["resources_created"], 3)
+        self.assertEqual(dry_res.data["summary"]["usage_created"], 4)
+        self.assertEqual(dry_res.data["summary"]["usage_failed"], 1)
+        self.assertIn("99999", dry_res.data["usage"]["failed"][0]["error"])
+        self.assertEqual(Resource.objects.count(), 0)
+        self.assertEqual(InvoiceItem.objects.count(), 0)
+
+    def test_permissions_and_template_roundtrip(self):
+        # Template download works and can be imported directly
+        tpl_res = self.client.get("/api/catalog/resources/bulk-import-template/", **self.headers)
+        self.assertEqual(tpl_res.status_code, 200)
+        wb = load_workbook(BytesIO(tpl_res.content), data_only=True)
+        self.assertIn("Invoicable consumable master", wb.sheetnames)
+        self.assertIn("Invoice Raw Data", wb.sheetnames)
+        wb.close()
+
+        # Customer denied
+        cust = User.objects.create_user(email="cust-bulk@example.com", password="Password123!")
+        cust.groups.add(Group.objects.get(name=ROLE_CUSTOMER))
+        self.client.force_authenticate(user=cust)
+        cust_res = self.client.post(
+            "/api/catalog/resources/bulk-import/",
+            {"file": self._make_workbook_file(include_usage=False)},
+            format="multipart",
+            **self.headers,
+        )
+        self.assertEqual(cust_res.status_code, 403)
+
+        # User with catalog.add_resource only: catalog-only import succeeds, usage import denied
+        res_op = User.objects.create_user(email="res-op@example.com", password="Password123!")
+        res_group = Group.objects.create(name="Res Bulk Importer")
+        res_group.permissions.add(
+            Permission.objects.get(content_type__app_label="catalog", codename="add_resource")
+        )
+        res_op.groups.add(res_group)
+        self.client.force_authenticate(user=res_op)
+
+        denied_usage = self.client.post(
+            "/api/catalog/resources/bulk-import/",
+            {"file": self._make_workbook_file(include_usage=True)},
+            format="multipart",
+            **self.headers,
+        )
+        self.assertEqual(denied_usage.status_code, 403)
+
+        allowed_catalog = self.client.post(
+            "/api/catalog/resources/bulk-import/",
+            {"file": self._make_workbook_file(include_usage=False)},
+            format="multipart",
+            **self.headers,
+        )
+        self.assertEqual(allowed_catalog.status_code, 200, allowed_catalog.data)
+        self.assertEqual(allowed_catalog.data["summary"]["resources_created"], 3)

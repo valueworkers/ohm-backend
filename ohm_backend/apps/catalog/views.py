@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, status, views, viewsets
@@ -8,12 +9,20 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from apps.accounts.permissions import (
+    DenyCustomerAccess,
+    DynamicModelPermissions,
+    IsTenantSchema,
+)
+
+from .bulk_import import build_resource_import_template, import_resource_workbook
 from .filters import ResourceFilter, ResourceVariantFilter, ServiceFilter, VenueFilter
 from .models import Photos, Resource, ResourceVariant, Service, Venue
 from .serializers import (
     EntityAssignUsersSerializer,
     PhotoUploadSerializer,
     PhotosSerializer,
+    ResourceBulkImportSerializer,
     ResourceDropdownSerializer,
     ResourceSerializer,
     ResourceVariantSerializer,
@@ -159,6 +168,49 @@ class ResourceViewSet(viewsets.ModelViewSet):
         queryset = self.filter_queryset(self.get_queryset())
         serializer = ResourceDropdownSerializer(queryset, many=True)
         return Response(serializer.data)
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="bulk-import",
+        parser_classes=[MultiPartParser, FormParser],
+        permission_classes=[DynamicModelPermissions, IsTenantSchema, DenyCustomerAccess],
+    )
+    def bulk_import(self, request):
+        """Import resources, inventory, and patient daily usage from an Excel workbook."""
+        serializer = ResourceBulkImportSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        result = import_resource_workbook(
+            data["file"],
+            user=request.user,
+            default_category=data.get("category", "Consumables"),
+            venue=data.get("venue"),
+            service=data.get("service"),
+            import_usage=data.get("import_usage", True),
+            dry_run=data.get("dry_run", False),
+        )
+        has_failures = bool(result["resources"]["failed"] or result["usage"]["failed"])
+        return Response(
+            result,
+            status=status.HTTP_207_MULTI_STATUS if has_failures else status.HTTP_200_OK,
+        )
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="bulk-import-template",
+        permission_classes=[DynamicModelPermissions, IsTenantSchema, DenyCustomerAccess],
+    )
+    def bulk_import_template(self, request):
+        """Download a starter .xlsx template matching the consumable & usage import format."""
+        content = build_resource_import_template()
+        response = HttpResponse(
+            content,
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response["Content-Disposition"] = 'attachment; filename="resource_bulk_import_template.xlsx"'
+        return response
 
 
 class ResourceVariantViewSet(viewsets.ModelViewSet):

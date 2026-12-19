@@ -349,11 +349,16 @@ class InvoiceAdmin(TenantModelAdmin):
         if count:
             self.message_user(request, f"{count} invoice(s) marked as VOID.", messages.SUCCESS)
 
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        form.instance.recalculate_totals()
+        form.instance.recalculate_payments()
+
     @admin.action(description="Recalculate line items and payments for selected invoices")
     def recalculate_selected_invoices(self, request, queryset):
         count = 0
         for inv in queryset:
-            inv.recalculate_from_items()
+            inv.recalculate_totals()
             inv.recalculate_payments()
             count += 1
         self.message_user(request, f"{count} invoice(s) recalculated successfully.", messages.SUCCESS)

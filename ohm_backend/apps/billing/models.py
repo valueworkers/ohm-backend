@@ -1669,6 +1669,23 @@ class Invoice(models.Model):
             self.due_date = self.issue_date + timedelta(days=self.due_days)
 
         is_new = self.pk is None
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None:
+            if is_new:
+                if (
+                    self.total_amount == Decimal("0.00")
+                    and (self.subtotal or self.premium_amount or self.tax_amount)
+                ):
+                    self.total_amount = self._compute_non_itemized_total()
+                    self.remaining_amount = self.balance_due
+            else:
+                items = list(self.items.all())
+                if items:
+                    self._apply_item_totals(items, preserve_invoice_discount=True)
+                else:
+                    self.total_amount = self._compute_non_itemized_total()
+                    self.remaining_amount = self.balance_due
+
         super().save(*args, **kwargs)
 
         if is_new and not self.invoice_number:
@@ -1734,18 +1751,36 @@ class Invoice(models.Model):
         self.refresh_payment_status()
         super().save(update_fields=["paid_amount", "remaining_amount", "status"])
 
-    def recalculate_from_items(self) -> None:
+    def _compute_non_itemized_total(self) -> Decimal:
+        subtotal = Decimal(str(self.subtotal or 0))
+        premium = Decimal(str(self.premium_amount or 0))
+        tax = Decimal(str(self.tax_amount or 0))
+        discount = Decimal(str(self.discount_amount or 0))
+        return max(subtotal + premium + tax - discount, Decimal("0.00"))
+
+    def _apply_item_totals(self, items: list, *, preserve_invoice_discount: bool = True) -> None:
+        items_discount = sum((i.discount_amount for i in items), Decimal("0.00"))
+        extra_discount = (
+            max(Decimal(str(self.discount_amount or 0)) - items_discount, Decimal("0.00"))
+            if preserve_invoice_discount
+            else Decimal("0.00")
+        )
+        premium = Decimal(str(self.premium_amount or 0))
+        self.subtotal = sum((i.taxable_value for i in items), Decimal("0.00"))
+        self.discount_amount = items_discount + extra_discount
+        self.cgst_amount = sum((i.cgst_amount for i in items), Decimal("0.00"))
+        self.sgst_amount = sum((i.sgst_amount for i in items), Decimal("0.00"))
+        self.igst_amount = sum((i.igst_amount for i in items), Decimal("0.00"))
+        self.tax_amount = self.cgst_amount + self.sgst_amount + self.igst_amount
+        items_total = sum((i.amount for i in items), Decimal("0.00"))
+        self.total_amount = max(items_total + premium - extra_discount, Decimal("0.00"))
+        self.remaining_amount = self.balance_due
+
+    def recalculate_from_items(self, *, preserve_invoice_discount: bool = True) -> None:
         """Recalculate invoice totals based on its line items."""
         items = list(self.items.all())
         if items:
-            self.subtotal = sum((i.taxable_value for i in items), Decimal("0.00"))
-            self.discount_amount = sum((i.discount_amount for i in items), Decimal("0.00"))
-            self.cgst_amount = sum((i.cgst_amount for i in items), Decimal("0.00"))
-            self.sgst_amount = sum((i.sgst_amount for i in items), Decimal("0.00"))
-            self.igst_amount = sum((i.igst_amount for i in items), Decimal("0.00"))
-            self.tax_amount = self.cgst_amount + self.sgst_amount + self.igst_amount
-            self.total_amount = sum((i.amount for i in items), Decimal("0.00"))
-            self.remaining_amount = self.balance_due
+            self._apply_item_totals(items, preserve_invoice_discount=preserve_invoice_discount)
             super().save(
                 update_fields=[
                     "subtotal", "discount_amount", "cgst_amount",
@@ -1753,6 +1788,16 @@ class Invoice(models.Model):
                     "total_amount", "remaining_amount"
                 ]
             )
+
+    def recalculate_totals(self, *, preserve_invoice_discount: bool = True) -> None:
+        """Recalculate invoice total_amount and remaining_amount from items or header amounts."""
+        if self.pk and self.items.exists():
+            self.recalculate_from_items(preserve_invoice_discount=preserve_invoice_discount)
+            return
+        self.total_amount = self._compute_non_itemized_total()
+        self.remaining_amount = self.balance_due
+        if self.pk:
+            super().save(update_fields=["total_amount", "remaining_amount"])
 
     # ── Mail Sending ───────────────────────────────────────────────────────
 
@@ -1793,12 +1838,7 @@ class Invoice(models.Model):
             )
             if not created:
                 invoice.subtotal = secondary.subtotal
-                invoice.total_amount = (
-                    invoice.subtotal
-                    + invoice.premium_amount
-                    + invoice.tax_amount
-                    - invoice.discount_amount
-                )
+                invoice.total_amount = invoice._compute_non_itemized_total()
                 invoice.remaining_amount = invoice.balance_due
                 super(Invoice, invoice).save(
                     update_fields=["subtotal", "total_amount", "remaining_amount"]
@@ -1836,12 +1876,7 @@ class Invoice(models.Model):
             )
             if not created:
                 invoice.subtotal = ternary.subtotal
-                invoice.total_amount = (
-                    invoice.subtotal
-                    + invoice.premium_amount
-                    + invoice.tax_amount
-                    - invoice.discount_amount
-                )
+                invoice.total_amount = invoice._compute_non_itemized_total()
                 invoice.remaining_amount = invoice.balance_due
                 if parent_invoice and not invoice.parent_invoice_id:
                     invoice.parent_invoice = parent_invoice
