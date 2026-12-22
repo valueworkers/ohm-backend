@@ -252,6 +252,8 @@ OHM_SMS_OTP_BACKEND = env(
 )
 FAST2SMS_AUTH_KEY = env("FAST2SMS_AUTH_KEY", "")
 FAST2SMS_OTP_ID = env("FAST2SMS_OTP_ID", "")
+FAST2SMS_INVOICE_MESSAGE_ID = env("FAST2SMS_INVOICE_MESSAGE_ID", "")
+FAST2SMS_WHATSAPP_PHONE_NUMBER_ID = env("FAST2SMS_WHATSAPP_PHONE_NUMBER_ID", "")
 
 # --- Cache ------------------------------------------------------------------
 CACHES = {

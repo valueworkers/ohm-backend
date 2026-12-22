@@ -8,18 +8,21 @@ from __future__ import annotations
 
 import calendar
 import logging
+import re
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from secrets import token_urlsafe
 
+import requests
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.mail import EmailMultiAlternatives
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Max
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.html import format_html_join
+from django_tenants.utils import get_public_schema_name
 
 from apps.platform import gst
 from .constants import (
@@ -767,6 +770,180 @@ def send_invoice_email(invoice: Invoice, user=None, *, test_recipients=None) -> 
         invoice.save(update_fields=["sent_at"])
 
     return invoice
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp Delivery (Fast2SMS)
+# ---------------------------------------------------------------------------
+
+FAST2SMS_WHATSAPP_URL = "https://www.fast2sms.com/dev/whatsapp"
+
+
+def _normalize_indian_mobile(phone: str) -> str:
+    digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    if len(digits) != 10:
+        raise BillingError("Fast2SMS requires a valid 10-digit Indian mobile number.")
+    return digits
+
+
+def _sanitize_whatsapp_variable(value: object) -> str:
+    text = str(value if value is not None else "").replace("|", " ")
+    return " ".join(text.split())
+
+
+def _resolve_tenant_name(invoice: Invoice) -> str:
+    tenant = getattr(connection, "tenant", None)
+    if tenant is not None and getattr(connection, "schema_name", None) != get_public_schema_name():
+        name = (getattr(tenant, "name", "") or "").strip()
+        if name:
+            return name
+    issuer = invoice.issuer or default_issuer()
+    return (issuer.get("company_name") or "O-hm Care").strip()
+
+
+def _resolve_invoice_pdf_url(invoice: Invoice, media_url: str | None = None) -> str:
+    if media_url and media_url.strip():
+        url = media_url.strip()
+        if not url.startswith(("http://", "https://")):
+            raise BillingError("media_url must be a publicly accessible http/https URL.")
+        return url
+
+    if invoice.pdf:
+        try:
+            url = (invoice.pdf.url or "").strip()
+        except Exception:
+            url = ""
+        if url.startswith(("http://", "https://")):
+            return url
+        if url:
+            raise BillingError(
+                "Invoice PDF URL must be publicly accessible (http/https). "
+                "Configure cloud storage or provide media_url."
+            )
+
+    raise BillingError(
+        "Cannot send invoice via WhatsApp: No PDF is attached to this invoice. "
+        "Upload the invoice PDF or provide media_url."
+    )
+
+
+def _extract_fast2sms_error(result: object, fallback: str) -> str:
+    if isinstance(result, dict):
+        message = result.get("message")
+        if isinstance(message, list):
+            joined = "; ".join(str(m) for m in message if m)
+            if joined:
+                return joined
+        elif message:
+            return str(message)
+        errors = result.get("errors")
+        if isinstance(errors, dict) and errors:
+            parts = []
+            for key, val in errors.items():
+                if isinstance(val, list):
+                    parts.append(f"{key}: {', '.join(str(v) for v in val)}")
+                else:
+                    parts.append(f"{key}: {val}")
+            if parts:
+                return "; ".join(parts)
+    return fallback
+
+
+def send_invoice_whatsapp(
+    invoice: Invoice,
+    *,
+    phone: str,
+    media_url: str | None = None,
+) -> dict:
+    """
+    Send an Invoice PDF via Fast2SMS WhatsApp template (`send_invoice`).
+
+    Template variables (positional, pipe-separated):
+        full_name | invoice_number | amount | tenant_name
+    """
+    auth_key = getattr(settings, "FAST2SMS_AUTH_KEY", "").strip()
+    message_id = getattr(settings, "FAST2SMS_INVOICE_MESSAGE_ID", "").strip()
+    phone_number_id = getattr(settings, "FAST2SMS_WHATSAPP_PHONE_NUMBER_ID", "").strip()
+
+    if not auth_key or not message_id:
+        raise ImproperlyConfigured(
+            "Configure FAST2SMS_AUTH_KEY and FAST2SMS_INVOICE_MESSAGE_ID to send WhatsApp invoices."
+        )
+
+    mobile = _normalize_indian_mobile(phone)
+    pdf_url = _resolve_invoice_pdf_url(invoice, media_url=media_url)
+
+    full_name = _sanitize_whatsapp_variable(
+        invoice.customer_name
+        or (invoice.patient.get_full_name() if invoice.patient else "")
+        or "Customer"
+    )
+    invoice_number = _sanitize_whatsapp_variable(
+        invoice.invoice_number or f"DRAFT-{invoice.id}"
+    )
+    amount = _sanitize_whatsapp_variable(f"{_money(invoice.total_amount):,.2f}")
+    tenant_name = _sanitize_whatsapp_variable(_resolve_tenant_name(invoice))
+
+    safe_filename_num = re.sub(r"[^A-Za-z0-9._-]+", "-", invoice_number).strip("-") or str(invoice.id)
+    document_filename = f"Invoice-{safe_filename_num}.pdf"
+
+    payload: dict[str, object] = {
+        "message_id": message_id,
+        "numbers": mobile,
+        "variables_values": "|".join([full_name, invoice_number, amount, tenant_name]),
+        "media_url": pdf_url,
+        "document_filename": document_filename,
+    }
+    if phone_number_id:
+        payload["phone_number_id"] = phone_number_id
+
+    response = requests.post(
+        FAST2SMS_WHATSAPP_URL,
+        json=payload,
+        headers={"authorization": auth_key, "Content-Type": "application/json"},
+        timeout=15,
+    )
+
+    try:
+        result = response.json()
+    except ValueError as exc:
+        if response.status_code >= 400:
+            response.raise_for_status()
+        raise RuntimeError("Fast2SMS returned an invalid response.") from exc
+
+    if response.status_code >= 400:
+        if isinstance(result, dict) and (result.get("return") is False or result.get("errors")):
+            raise BillingError(
+                _extract_fast2sms_error(result, "Fast2SMS rejected the WhatsApp delivery request.")
+            )
+        response.raise_for_status()
+
+    if not isinstance(result, dict) or (result.get("return") is not True and result.get("status") is not True):
+        raise BillingError(
+            _extract_fast2sms_error(result, "Fast2SMS rejected the WhatsApp delivery request.")
+        )
+
+    invoice.sent_at = timezone.now()
+    invoice.save(update_fields=["sent_at"])
+
+    return {
+        "invoice_id": invoice.id,
+        "invoice_number": invoice.invoice_number or f"DRAFT-{invoice.id}",
+        "phone": mobile,
+        "request_id": result.get("request_id"),
+        "message": result.get("message"),
+        "media_url": pdf_url,
+        "document_filename": document_filename,
+        "variables": {
+            "full_name": full_name,
+            "invoice_number": invoice_number,
+            "amount": amount,
+            "tenant_name": tenant_name,
+        },
+        "sent_at": invoice.sent_at,
+    }
 
 
 # ---------------------------------------------------------------------------

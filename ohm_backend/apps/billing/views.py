@@ -7,7 +7,8 @@ import calendar
 from datetime import date
 from collections import Counter
 from decimal import Decimal
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+import requests
 from django.db import transaction
 from django.db.models import CharField, Count, DateTimeField, IntegerField, Max, Min, Prefetch, Q,F, Sum
 from django.db.models.functions import Cast, Coalesce
@@ -74,6 +75,7 @@ from .serializers import (
     QuoteTaxSettingsSerializer,
     ResourceInvoiceSerializer,
     SendEmailSerializer,
+    SendInvoiceWhatsAppSerializer,
     SecondaryOrderSerializer,
     TernaryOrderCreateSerializer,
     TernaryOrderSerializer,
@@ -99,6 +101,7 @@ from .services import (
     respond_to_quote,
     revise_quote,
     send_invoice_email,
+    send_invoice_whatsapp,
     send_quote,
     void_invoice,
 )
@@ -126,6 +129,24 @@ def _customer_invoice_q(user):
         | Q(secondary_order__primary_order__user=user)
         | Q(ternary_order__secondary_order__primary_order__user=user)
     )
+
+
+def _send_invoice_whatsapp_response(request, invoice):
+    serializer = SendInvoiceWhatsAppSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    try:
+        result = send_invoice_whatsapp(
+            invoice,
+            phone=serializer.validated_data["phone"],
+            media_url=serializer.validated_data.get("media_url"),
+        )
+    except ImproperlyConfigured as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    except BillingError as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    except (RuntimeError, requests.RequestException) as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+    return Response(result, status=status.HTTP_200_OK)
 
 
 def _customer_payment_q(user):
@@ -1240,6 +1261,12 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         serializer = InvoiceSerializer(invoice)
         return Response(serializer.data)
     
+    @action(detail=True, methods=['post'], url_path='send-whatsapp')
+    def send_whatsapp(self, request, pk=None):
+        """Send this invoice PDF to a phone number via Fast2SMS WhatsApp."""
+        invoice = self.get_object()
+        return _send_invoice_whatsapp_response(request, invoice)
+
     @action(detail=True, methods=['post'])
     def add_payment(self, request, pk=None):
         """
@@ -1491,6 +1518,12 @@ class ResourceInvoiceViewSet(viewsets.ModelViewSet):
     def month_end(self, request):
         """Retrieve (GET) or finalize/issue (POST) the month-end aggregate resource invoice for a patient."""
         return _build_month_end_resource_invoice_response(request)
+
+    @action(detail=True, methods=["post"], url_path="send-whatsapp")
+    def send_whatsapp(self, request, pk=None):
+        """Send this resource invoice PDF to a phone number via Fast2SMS WhatsApp."""
+        invoice = self.get_object()
+        return _send_invoice_whatsapp_response(request, invoice)
 
     @action(detail=True, methods=["post"])
     def issue(self, request, pk=None):

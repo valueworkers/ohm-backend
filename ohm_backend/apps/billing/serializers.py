@@ -665,6 +665,28 @@ class SendEmailSerializer(serializers.Serializer):
     )
 
 
+class SendInvoiceWhatsAppSerializer(serializers.Serializer):
+    phone = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        max_length=20,
+        help_text="Recipient mobile number (10-digit Indian mobile, optionally prefixed with 91 or +91).",
+    )
+    media_url = serializers.URLField(
+        required=False,
+        allow_blank=False,
+        help_text="Optional public PDF URL override; defaults to the invoice's attached PDF.",
+    )
+
+    def validate_phone(self, value):
+        digits = "".join(ch for ch in str(value) if ch.isdigit())
+        if len(digits) == 12 and digits.startswith("91"):
+            digits = digits[2:]
+        if len(digits) != 10:
+            raise serializers.ValidationError("Enter a valid 10-digit Indian mobile number.")
+        return digits
+
+
 # ---------------------------------------------------------------------------
 # Invoice & Payment Serializers
 # ---------------------------------------------------------------------------
