@@ -1,3 +1,5 @@
+import json
+
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -7,6 +9,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
+from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.response import Response
 
 from apps.accounts.permissions import (
@@ -32,6 +35,18 @@ from .serializers import (
     VenueSerializer,
 )
 from .services import EntityAssignmentService, PhotoService
+
+
+class XlsxRenderer(BaseRenderer):
+    media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    format = "xlsx"
+    charset = None
+    render_style = "binary"
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        if isinstance(data, (bytes, bytearray)):
+            return data
+        return json.dumps(data, default=str).encode("utf-8")
 
 
 class VenueViewSet(viewsets.ModelViewSet):
@@ -201,6 +216,7 @@ class ResourceViewSet(viewsets.ModelViewSet):
         methods=["get"],
         url_path="bulk-import-template",
         permission_classes=[DynamicModelPermissions, IsTenantSchema, DenyCustomerAccess],
+        renderer_classes=[XlsxRenderer, JSONRenderer],
     )
     def bulk_import_template(self, request):
         """Download a starter .xlsx template matching the consumable & usage import format."""

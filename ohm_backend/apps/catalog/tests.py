@@ -604,13 +604,25 @@ class ResourceBulkImportTests(TenantTestCase):
         self.assertEqual(InvoiceItem.objects.count(), 0)
 
     def test_permissions_and_template_roundtrip(self):
-        # Template download works and can be imported directly
-        tpl_res = self.client.get("/api/catalog/resources/bulk-import-template/", **self.headers)
+        # Template download works with explicit xlsx Accept header (as in Postman) and default Accept
+        xlsx_mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        tpl_res = self.client.get(
+            "/api/catalog/resources/bulk-import-template/",
+            HTTP_ACCEPT=xlsx_mime,
+            **self.headers,
+        )
         self.assertEqual(tpl_res.status_code, 200)
+        self.assertEqual(tpl_res["Content-Type"], xlsx_mime)
         wb = load_workbook(BytesIO(tpl_res.content), data_only=True)
         self.assertIn("Invoicable consumable master", wb.sheetnames)
         self.assertIn("Invoice Raw Data", wb.sheetnames)
         wb.close()
+
+        tpl_res_default = self.client.get(
+            "/api/catalog/resources/bulk-import-template/",
+            **self.headers,
+        )
+        self.assertEqual(tpl_res_default.status_code, 200)
 
         # Customer denied
         cust = User.objects.create_user(email="cust-bulk@example.com", password="Password123!")
