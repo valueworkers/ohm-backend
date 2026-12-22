@@ -666,16 +666,18 @@ class SendEmailSerializer(serializers.Serializer):
 
 
 class SendInvoiceWhatsAppSerializer(serializers.Serializer):
+    MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024  # 15 MB
+
     phone = serializers.CharField(
         required=True,
         allow_blank=False,
         max_length=20,
         help_text="Recipient mobile number (10-digit Indian mobile, optionally prefixed with 91 or +91).",
     )
-    media_url = serializers.URLField(
+    file = serializers.FileField(
         required=False,
-        allow_blank=False,
-        help_text="Optional public PDF URL override; defaults to the invoice's attached PDF.",
+        allow_empty_file=False,
+        help_text="Invoice PDF file uploaded via Fast2SMS WhatsApp media API. Falls back to invoice.pdf if omitted.",
     )
 
     def validate_phone(self, value):
@@ -685,6 +687,15 @@ class SendInvoiceWhatsAppSerializer(serializers.Serializer):
         if len(digits) != 10:
             raise serializers.ValidationError("Enter a valid 10-digit Indian mobile number.")
         return digits
+
+    def validate_file(self, value):
+        name = (getattr(value, "name", "") or "").lower()
+        content_type = (getattr(value, "content_type", "") or "").lower()
+        if not (name.endswith(".pdf") or content_type == "application/pdf"):
+            raise serializers.ValidationError("Only PDF files are supported for WhatsApp invoice delivery.")
+        if getattr(value, "size", 0) > self.MAX_FILE_SIZE_BYTES:
+            raise serializers.ValidationError("File size must not exceed 15 MB.")
+        return value
 
 
 # ---------------------------------------------------------------------------

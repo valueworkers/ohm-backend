@@ -138,7 +138,7 @@ def _send_invoice_whatsapp_response(request, invoice):
         result = send_invoice_whatsapp(
             invoice,
             phone=serializer.validated_data["phone"],
-            media_url=serializer.validated_data.get("media_url"),
+            media_file=serializer.validated_data.get("file"),
         )
     except ImproperlyConfigured as exc:
         return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)

@@ -30690,6 +30690,140 @@
                                 "strictSSL": false,
                                 "followRedirects": true
                             }
+                        },
+                        {
+                            "name": "Send invoice on WhatsApp",
+                            "description": "Upload an invoice PDF via Fast2SMS WhatsApp Media API and send it using the approved send_invoice template. Send multipart/form-data with required `phone` (10-digit Indian mobile, optionally prefixed with 91/+91) and optional `file` (PDF, max 15 MB; falls back to invoice.pdf if omitted).",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "phone",
+                                            "value": "+91 9876543210",
+                                            "type": "text",
+                                            "description": "Recipient 10-digit Indian mobile number (optionally prefixed with 91 or +91)."
+                                        },
+                                        {
+                                            "key": "file",
+                                            "src": [],
+                                            "type": "file",
+                                            "description": "Invoice PDF file to upload via Fast2SMS media API (max 15 MB). Falls back to invoice.pdf if omitted."
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/send-whatsapp/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "invoices",
+                                        "{{billingInvoiceId}}",
+                                        "send-whatsapp"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [
+                                {
+                                    "name": "Success",
+                                    "originalRequest": {
+                                        "method": "POST",
+                                        "header": [
+                                            {
+                                                "key": "Accept",
+                                                "value": "application/json",
+                                                "description": "",
+                                                "disabled": false
+                                            },
+                                            {
+                                                "key": "X-Tenant",
+                                                "value": "{{tenantSlug}}",
+                                                "description": "Tenant schema slug",
+                                                "disabled": false
+                                            }
+                                        ],
+                                        "url": {
+                                            "raw": "{{baseUrl}}/api/billing/invoices/{{billingInvoiceId}}/send-whatsapp/",
+                                            "path": [
+                                                "api",
+                                                "billing",
+                                                "invoices",
+                                                "{{billingInvoiceId}}",
+                                                "send-whatsapp"
+                                            ],
+                                            "host": [
+                                                "{{baseUrl}}"
+                                            ],
+                                            "query": [],
+                                            "variable": []
+                                        },
+                                        "body": {
+                                            "mode": "formdata",
+                                            "formdata": [
+                                                {
+                                                    "key": "phone",
+                                                    "value": "+91 9876543210",
+                                                    "type": "text",
+                                                    "description": "Recipient 10-digit Indian mobile number (optionally prefixed with 91 or +91)."
+                                                },
+                                                {
+                                                    "key": "file",
+                                                    "src": [],
+                                                    "type": "file",
+                                                    "description": "Invoice PDF file to upload via Fast2SMS media API (max 15 MB). Falls back to invoice.pdf if omitted."
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "status": "OK",
+                                    "code": 200,
+                                    "_postman_previewlanguage": "json",
+                                    "header": [
+                                        {
+                                            "key": "Content-Type",
+                                            "value": "application/json"
+                                        }
+                                    ],
+                                    "cookie": [],
+                                    "body": "{\n  \"invoice_id\": 12,\n  \"invoice_number\": \"INV00000012\",\n  \"phone\": \"9876543210\",\n  \"media_id\": \"1037543291543636\",\n  \"request_id\": \"wamid.HBgMOTE5ODc2NTQzMjEwFQIAERgSM...\",\n  \"message_status\": \"accepted\",\n  \"document_filename\": \"invoice.pdf\",\n  \"variables\": {\n    \"full_name\": \"Asha Verma\",\n    \"invoice_number\": \"INV00000012\",\n    \"amount\": \"1,250.00\",\n    \"tenant_name\": \"O-hm Senior Care\"\n  },\n  \"sent_at\": \"2026-12-22T07:45:00Z\"\n}"
+                                }
+                            ],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
                         }
                     ],
                     "event": [
@@ -31956,6 +32090,140 @@
                                 }
                             },
                             "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Send resource invoice on WhatsApp",
+                            "description": "Upload an invoice PDF via Fast2SMS WhatsApp Media API and send it using the approved send_invoice template. Send multipart/form-data with required `phone` (10-digit Indian mobile, optionally prefixed with 91/+91) and optional `file` (PDF, max 15 MB; falls back to resource invoice.pdf if omitted).",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "phone",
+                                            "value": "+91 9876543210",
+                                            "type": "text",
+                                            "description": "Recipient 10-digit Indian mobile number (optionally prefixed with 91 or +91)."
+                                        },
+                                        {
+                                            "key": "file",
+                                            "src": [],
+                                            "type": "file",
+                                            "description": "Invoice PDF file to upload via Fast2SMS media API (max 15 MB). Falls back to invoice.pdf if omitted."
+                                        }
+                                    ]
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/resource-invoices/{{resourceInvoiceId}}/send-whatsapp/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "resource-invoices",
+                                        "{{resourceInvoiceId}}",
+                                        "send-whatsapp"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [
+                                {
+                                    "name": "Success",
+                                    "originalRequest": {
+                                        "method": "POST",
+                                        "header": [
+                                            {
+                                                "key": "Accept",
+                                                "value": "application/json",
+                                                "description": "",
+                                                "disabled": false
+                                            },
+                                            {
+                                                "key": "X-Tenant",
+                                                "value": "{{tenantSlug}}",
+                                                "description": "Tenant schema slug",
+                                                "disabled": false
+                                            }
+                                        ],
+                                        "url": {
+                                            "raw": "{{baseUrl}}/api/billing/resource-invoices/{{resourceInvoiceId}}/send-whatsapp/",
+                                            "path": [
+                                                "api",
+                                                "billing",
+                                                "resource-invoices",
+                                                "{{resourceInvoiceId}}",
+                                                "send-whatsapp"
+                                            ],
+                                            "host": [
+                                                "{{baseUrl}}"
+                                            ],
+                                            "query": [],
+                                            "variable": []
+                                        },
+                                        "body": {
+                                            "mode": "formdata",
+                                            "formdata": [
+                                                {
+                                                    "key": "phone",
+                                                    "value": "+91 9876543210",
+                                                    "type": "text",
+                                                    "description": "Recipient 10-digit Indian mobile number (optionally prefixed with 91 or +91)."
+                                                },
+                                                {
+                                                    "key": "file",
+                                                    "src": [],
+                                                    "type": "file",
+                                                    "description": "Invoice PDF file to upload via Fast2SMS media API (max 15 MB). Falls back to invoice.pdf if omitted."
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "status": "OK",
+                                    "code": 200,
+                                    "_postman_previewlanguage": "json",
+                                    "header": [
+                                        {
+                                            "key": "Content-Type",
+                                            "value": "application/json"
+                                        }
+                                    ],
+                                    "cookie": [],
+                                    "body": "{\n  \"invoice_id\": 12,\n  \"invoice_number\": \"RESINV00000012\",\n  \"phone\": \"9876543210\",\n  \"media_id\": \"1037543291543636\",\n  \"request_id\": \"wamid.HBgMOTE5ODc2NTQzMjEwFQIAERgSM...\",\n  \"message_status\": \"accepted\",\n  \"document_filename\": \"invoice.pdf\",\n  \"variables\": {\n    \"full_name\": \"Asha Verma\",\n    \"invoice_number\": \"RESINV00000012\",\n    \"amount\": \"1,250.00\",\n    \"tenant_name\": \"O-hm Senior Care\"\n  },\n  \"sent_at\": \"2026-12-22T07:45:00Z\"\n}"
+                                }
+                            ],
                             "protocolProfileBehavior": {
                                 "strictSSL": false,
                                 "followRedirects": true

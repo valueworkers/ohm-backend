@@ -1903,40 +1903,48 @@ class InvoiceWhatsAppAPITests(TenantTestCase):
         mock_resp.raise_for_status.return_value = None
         return mock_resp
 
-    def test_send_whatsapp_success_with_invoice_pdf_url(self):
-        from unittest.mock import PropertyMock, patch
+    def test_send_whatsapp_success_with_uploaded_pdf_file(self):
+        from unittest.mock import patch
         from django.test import override_settings
 
-        Invoice.objects.filter(pk=self.invoice.pk).update(pdf="invoices/test-invoice.pdf")
+        pdf_bytes = b"%PDF-1.4\n%test invoice\n%%EOF"
+        uploaded_pdf = SimpleUploadedFile(
+            "patient invoice.pdf",
+            pdf_bytes,
+            content_type="application/pdf",
+        )
         with (
             override_settings(
                 FAST2SMS_AUTH_KEY="test-key",
-                FAST2SMS_INVOICE_MESSAGE_ID="54211",
-            ),
-            patch(
-                "django.db.models.fields.files.FieldFile.url",
-                new_callable=PropertyMock,
-                return_value="https://res.cloudinary.com/demo/raw/upload/invoices/test-invoice.pdf",
+                FAST2SMS_WHATSAPP_PHONE_NUMBER_ID="579519398574288",
+                FAST2SMS_WHATSAPP_API_VERSION="v26.0",
+                FAST2SMS_INVOICE_TEMPLATE_NAME="send_invoice",
+                FAST2SMS_INVOICE_TEMPLATE_LANGUAGE="en",
             ),
             patch("apps.billing.services.requests.post") as mock_post,
         ):
-            mock_post.return_value = self._mock_response(
-                {
-                    "return": True,
-                    "request_id": "Wa123456",
-                    "message": ["Whatsapp Message sent successfully."],
-                }
-            )
+            mock_post.side_effect = [
+                self._mock_response({"id": "1037543291543636"}),
+                self._mock_response(
+                    {
+                        "messaging_product": "whatsapp",
+                        "messages": [{"id": "wamid.HBgM123", "message_status": "accepted"}],
+                    }
+                ),
+            ]
             res = self.client.post(
                 f"/api/billing/invoices/{self.invoice.pk}/send-whatsapp/",
-                {"phone": "+91 98765-43210"},
-                format="json",
+                {"phone": "+91 98765-43210", "file": uploaded_pdf},
+                format="multipart",
                 **self.headers,
             )
 
         self.assertEqual(res.status_code, 200, res.data)
         self.assertEqual(res.data["phone"], "9876543210")
-        self.assertEqual(res.data["request_id"], "Wa123456")
+        self.assertEqual(res.data["media_id"], "1037543291543636")
+        self.assertEqual(res.data["request_id"], "wamid.HBgM123")
+        self.assertEqual(res.data["message_status"], "accepted")
+        self.assertEqual(res.data["document_filename"], "patient-invoice.pdf")
         self.assertEqual(
             res.data["variables"],
             {
@@ -1946,59 +1954,104 @@ class InvoiceWhatsAppAPITests(TenantTestCase):
                 "tenant_name": "O-hm Senior Care",
             },
         )
-        mock_post.assert_called_once()
-        _, kwargs = mock_post.call_args
-        self.assertEqual(kwargs["headers"]["authorization"], "test-key")
+        self.assertEqual(mock_post.call_count, 2)
+
+        upload_args, upload_kwargs = mock_post.call_args_list[0]
         self.assertEqual(
-            kwargs["json"],
-            {
-                "message_id": "54211",
-                "numbers": "9876543210",
-                "variables_values": f"Asha Verma|{self.invoice.invoice_number}|1,250.00|O-hm Senior Care",
-                "media_url": "https://res.cloudinary.com/demo/raw/upload/invoices/test-invoice.pdf",
-                "document_filename": f"Invoice-{self.invoice.invoice_number}.pdf",
-            },
+            upload_args[0],
+            "https://www.fast2sms.com/dev/whatsapp/v26.0/579519398574288/media",
+        )
+        self.assertEqual(upload_kwargs["headers"]["authorization"], "test-key")
+        self.assertEqual(upload_kwargs["data"]["messaging_product"], "whatsapp")
+        self.assertEqual(upload_kwargs["files"]["file"], ("patient-invoice.pdf", pdf_bytes, "application/pdf"))
+
+        msg_args, msg_kwargs = mock_post.call_args_list[1]
+        self.assertEqual(
+            msg_args[0],
+            "https://www.fast2sms.com/dev/whatsapp/v26.0/579519398574288/messages",
+        )
+        self.assertEqual(msg_kwargs["headers"]["authorization"], "test-key")
+        self.assertEqual(msg_kwargs["json"]["to"], "919876543210")
+        self.assertEqual(msg_kwargs["json"]["template"]["name"], "send_invoice")
+        self.assertEqual(msg_kwargs["json"]["template"]["language"]["code"], "en")
+        self.assertEqual(
+            msg_kwargs["json"]["template"]["components"],
+            [
+                {
+                    "type": "header",
+                    "parameters": [
+                        {
+                            "type": "document",
+                            "document": {
+                                "id": "1037543291543636",
+                                "filename": "patient-invoice.pdf",
+                            },
+                        }
+                    ],
+                },
+                {
+                    "type": "body",
+                    "parameters": [
+                        {"type": "text", "parameter_name": "full_name", "text": "Asha Verma"},
+                        {"type": "text", "parameter_name": "invoice_number", "text": self.invoice.invoice_number},
+                        {"type": "text", "parameter_name": "amount", "text": "1,250.00"},
+                        {"type": "text", "parameter_name": "tenant_name", "text": "O-hm Senior Care"},
+                    ],
+                },
+            ],
         )
         self.invoice.refresh_from_db()
         self.assertIsNotNone(self.invoice.sent_at)
 
-    def test_send_whatsapp_includes_optional_phone_number_id_and_media_url_override(self):
-        from unittest.mock import patch
+    def test_send_whatsapp_resource_invoice_falls_back_to_stored_invoice_pdf(self):
+        from unittest.mock import MagicMock, patch
         from django.test import override_settings
 
-        override_url = "https://cdn.example.com/invoices/custom.pdf"
+        pdf_bytes = b"%PDF-1.4\n%stored invoice\n%%EOF"
+        Invoice.objects.filter(pk=self.resource_invoice.pk).update(pdf="invoices/stored-res.pdf")
+
+        mock_open_cm = MagicMock()
+        mock_open_cm.__enter__.return_value.read.return_value = pdf_bytes
+        mock_open_cm.__exit__.return_value = False
+
         with (
             override_settings(
                 FAST2SMS_AUTH_KEY="test-key",
-                FAST2SMS_INVOICE_MESSAGE_ID="54211",
                 FAST2SMS_WHATSAPP_PHONE_NUMBER_ID="579519398574288",
             ),
+            patch("django.db.models.fields.files.FieldFile.open", return_value=mock_open_cm),
             patch("apps.billing.services.requests.post") as mock_post,
         ):
-            mock_post.return_value = self._mock_response({"status": True, "request_id": "Wa999"})
+            mock_post.side_effect = [
+                self._mock_response({"id": "99887766"}),
+                self._mock_response({"messages": [{"id": "wamid.RES999", "message_status": "accepted"}]}),
+            ]
             res = self.client.post(
                 f"/api/billing/resource-invoices/{self.resource_invoice.pk}/send-whatsapp/",
-                {"phone": "919876543210", "media_url": override_url},
-                format="json",
+                {"phone": "919876543210"},
+                format="multipart",
                 **self.headers,
             )
 
         self.assertEqual(res.status_code, 200, res.data)
-        _, kwargs = mock_post.call_args
-        self.assertEqual(kwargs["json"]["phone_number_id"], "579519398574288")
-        self.assertEqual(kwargs["json"]["media_url"], override_url)
-        self.assertEqual(kwargs["json"]["numbers"], "9876543210")
+        self.assertEqual(res.data["media_id"], "99887766")
+        self.assertEqual(res.data["request_id"], "wamid.RES999")
+        self.assertEqual(res.data["document_filename"], "stored-res.pdf")
+        _, upload_kwargs = mock_post.call_args_list[0]
+        self.assertEqual(upload_kwargs["files"]["file"], ("stored-res.pdf", pdf_bytes, "application/pdf"))
 
     def test_send_whatsapp_validation_and_error_cases(self):
         from unittest.mock import patch
         from django.test import override_settings
         import requests
 
+        valid_pdf = SimpleUploadedFile("inv.pdf", b"%PDF-1.4\n%%EOF", content_type="application/pdf")
+
         # Missing phone
         res = self.client.post(
             f"/api/billing/invoices/{self.invoice.pk}/send-whatsapp/",
             {},
-            format="json",
+            format="multipart",
             **self.headers,
         )
         self.assertEqual(res.status_code, 400)
@@ -2008,60 +2061,73 @@ class InvoiceWhatsAppAPITests(TenantTestCase):
         res = self.client.post(
             f"/api/billing/invoices/{self.invoice.pk}/send-whatsapp/",
             {"phone": "12345"},
-            format="json",
+            format="multipart",
             **self.headers,
         )
         self.assertEqual(res.status_code, 400)
         self.assertIn("phone", res.data)
 
+        # Non-PDF file rejected
+        bad_file = SimpleUploadedFile("notes.txt", b"hello", content_type="text/plain")
+        res = self.client.post(
+            f"/api/billing/invoices/{self.invoice.pk}/send-whatsapp/",
+            {"phone": "9876543210", "file": bad_file},
+            format="multipart",
+            **self.headers,
+        )
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("file", res.data)
+
         # Missing config -> 503
-        with override_settings(FAST2SMS_AUTH_KEY="", FAST2SMS_INVOICE_MESSAGE_ID=""):
+        with override_settings(FAST2SMS_AUTH_KEY="", FAST2SMS_WHATSAPP_PHONE_NUMBER_ID=""):
             res = self.client.post(
                 f"/api/billing/invoices/{self.invoice.pk}/send-whatsapp/",
-                {"phone": "9876543210", "media_url": "https://cdn.example.com/inv.pdf"},
-                format="json",
+                {"phone": "9876543210", "file": valid_pdf},
+                format="multipart",
                 **self.headers,
             )
         self.assertEqual(res.status_code, 503)
 
-        # Missing PDF and media_url -> 400
-        with override_settings(FAST2SMS_AUTH_KEY="test-key", FAST2SMS_INVOICE_MESSAGE_ID="54211"):
+        # Missing file and invoice.pdf -> 400
+        with override_settings(FAST2SMS_AUTH_KEY="test-key", FAST2SMS_WHATSAPP_PHONE_NUMBER_ID="579519398574288"):
             res = self.client.post(
                 f"/api/billing/invoices/{self.invoice.pk}/send-whatsapp/",
                 {"phone": "9876543210"},
-                format="json",
+                format="multipart",
                 **self.headers,
             )
         self.assertEqual(res.status_code, 400)
         self.assertIn("No PDF", res.data["detail"])
 
-        # Fast2SMS rejects with 400 JSON -> 400 with Fast2SMS error message
+        # Fast2SMS rejects media upload -> 400 with error message
+        upload_pdf_1 = SimpleUploadedFile("inv.pdf", b"%PDF-1.4\n%%EOF", content_type="application/pdf")
         with (
-            override_settings(FAST2SMS_AUTH_KEY="test-key", FAST2SMS_INVOICE_MESSAGE_ID="54211"),
+            override_settings(FAST2SMS_AUTH_KEY="test-key", FAST2SMS_WHATSAPP_PHONE_NUMBER_ID="579519398574288"),
             patch("apps.billing.services.requests.post") as mock_post,
         ):
             mock_post.return_value = self._mock_response(
-                {"return": False, "message": ["WhatsApp Template ID is invalid."]},
+                {"error": {"message": "Invalid phone number id"}},
                 status_code=400,
             )
             res = self.client.post(
                 f"/api/billing/invoices/{self.invoice.pk}/send-whatsapp/",
-                {"phone": "9876543210", "media_url": "https://cdn.example.com/inv.pdf"},
-                format="json",
+                {"phone": "9876543210", "file": upload_pdf_1},
+                format="multipart",
                 **self.headers,
             )
         self.assertEqual(res.status_code, 400)
-        self.assertIn("invalid", res.data["detail"].lower())
+        self.assertIn("invalid phone number id", res.data["detail"].lower())
 
         # Network error -> 502
+        upload_pdf_2 = SimpleUploadedFile("inv.pdf", b"%PDF-1.4\n%%EOF", content_type="application/pdf")
         with (
-            override_settings(FAST2SMS_AUTH_KEY="test-key", FAST2SMS_INVOICE_MESSAGE_ID="54211"),
+            override_settings(FAST2SMS_AUTH_KEY="test-key", FAST2SMS_WHATSAPP_PHONE_NUMBER_ID="579519398574288"),
             patch("apps.billing.services.requests.post", side_effect=requests.Timeout("timed out")),
         ):
             res = self.client.post(
                 f"/api/billing/invoices/{self.invoice.pk}/send-whatsapp/",
-                {"phone": "9876543210", "media_url": "https://cdn.example.com/inv.pdf"},
-                format="json",
+                {"phone": "9876543210", "file": upload_pdf_2},
+                format="multipart",
                 **self.headers,
             )
         self.assertEqual(res.status_code, 502)
