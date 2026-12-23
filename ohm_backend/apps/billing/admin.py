@@ -312,8 +312,8 @@ class InvoiceAdmin(TenantModelAdmin):
     search_fields = ("invoice_number", "customer_name", "attention", "buyer_email", "gstin")
     raw_id_fields = ("venue", "service", "resource", "patient", "user", "quote", "secondary_order", "ternary_order")
     readonly_fields = (
-        "invoice_number", "total_amount", "remaining_amount",
-        "sent_at", "created_at", "updated_at",
+        "invoice_number", "total_amount", "paid_amount", "amount_received",
+        "remaining_amount", "sent_at", "created_at", "updated_at",
     )
     date_hierarchy = "issue_date"
     inlines = [InvoiceItemInline, PaymentInline]

@@ -2131,3 +2131,266 @@ class InvoiceWhatsAppAPITests(TenantTestCase):
                 **self.headers,
             )
         self.assertEqual(res.status_code, 502)
+
+
+class InvoicePaymentDoubleCountFixTests(TenantTestCase):
+    """Regression tests preventing paid_amount from doubling total_amount."""
+
+    @classmethod
+    def setup_tenant(cls, tenant):
+        tenant.name = "Payment Integrity Clinic"
+        tenant.status = "active"
+
+    def setUp(self):
+        super().setUp()
+        self.client = APIClient()
+        self.headers = {"HTTP_X_TENANT": self.tenant.schema_name}
+        self.admin = User.objects.create_superuser(
+            email="pay-admin@example.com",
+            password="Password123!",
+        )
+        self.client.force_authenticate(user=self.admin)
+        self.patient = Patient.objects.create(
+            registered_by=self.admin,
+            first_name="Kiran",
+            last_name="Rao",
+            phone="9876543210",
+            address="10 Church St",
+            emergency_contact="Meera Rao",
+            emergency_phone="9876543211",
+            gender="male",
+        )
+
+    def test_recalculate_payments_does_not_double_count_amount_received_with_payments(self):
+        invoice = Invoice.objects.create(
+            patient=self.patient,
+            user=self.admin,
+            subtotal=Decimal("75000.00"),
+            total_amount=Decimal("75000.00"),
+            amount_received=Decimal("75000.00"),
+            remaining_amount=Decimal("75000.00"),
+            status=InvoiceStatus.ISSUED,
+        )
+        Payment.objects.create(
+            invoice=invoice,
+            patient=self.patient,
+            amount=Decimal("75000.00"),
+            method=PaymentMethod.BANK,
+            is_verified=True,
+        )
+
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.paid_amount, Decimal("75000.00"))
+        self.assertEqual(invoice.remaining_amount, Decimal("0.00"))
+        self.assertEqual(invoice.status, InvoiceStatus.PAID)
+
+    def test_invoice_serializer_ignores_writable_amount_received(self):
+        res = self.client.post(
+            "/api/billing/invoices/",
+            {
+                "patient": self.patient.pk,
+                "invoice_type_tag": InvoiceType.STANDARD,
+                "subtotal": "75000.00",
+                "amount_received": "75000.00",
+            },
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertEqual(Decimal(res.data["amount_received"]), Decimal("0.00"))
+        self.assertEqual(Decimal(res.data["paid_amount"]), Decimal("0.00"))
+
+    def test_add_payment_and_payment_create_reject_overpayment_and_duplicate_reference(self):
+        invoice = Invoice.objects.create(
+            patient=self.patient,
+            user=self.admin,
+            subtotal=Decimal("75000.00"),
+            total_amount=Decimal("75000.00"),
+            remaining_amount=Decimal("75000.00"),
+            status=InvoiceStatus.ISSUED,
+        )
+
+        res1 = self.client.post(
+            f"/api/billing/invoices/{invoice.pk}/add_payment/",
+            {"amount": "50000.00", "method": PaymentMethod.UPI, "reference": "UTR-123"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(res1.status_code, 201, res1.data)
+
+        # Same external reference on same invoice is rejected
+        dup_ref = self.client.post(
+            f"/api/billing/invoices/{invoice.pk}/add_payment/",
+            {"amount": "10000.00", "method": PaymentMethod.UPI, "reference": "UTR-123"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(dup_ref.status_code, 400)
+
+        # Amount exceeding remaining balance is rejected
+        overpay = self.client.post(
+            "/api/billing/payments/",
+            {"invoice_id": invoice.pk, "amount": "50000.00", "method": PaymentMethod.CASH},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(overpay.status_code, 400)
+
+        # Settling remaining 25,000 succeeds and blocks further payments
+        res2 = self.client.post(
+            "/api/billing/payments/",
+            {"invoice_id": invoice.pk, "amount": "25000.00", "method": PaymentMethod.CASH},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(res2.status_code, 201, res2.data)
+
+        already_paid = self.client.post(
+            f"/api/billing/invoices/{invoice.pk}/add_payment/",
+            {"amount": "1000.00", "method": PaymentMethod.CASH},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(already_paid.status_code, 400)
+
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.paid_amount, Decimal("75000.00"))
+        self.assertEqual(invoice.remaining_amount, Decimal("0.00"))
+        self.assertEqual(invoice.status, InvoiceStatus.PAID)
+
+    def test_verify_razorpay_is_idempotent_for_same_payment_id(self):
+        import hashlib
+        import hmac
+        from unittest.mock import MagicMock, patch
+        from django.test import override_settings
+
+        invoice = Invoice.objects.create(
+            patient=self.patient,
+            user=self.admin,
+            subtotal=Decimal("75000.00"),
+            total_amount=Decimal("75000.00"),
+            remaining_amount=Decimal("75000.00"),
+            status=InvoiceStatus.ISSUED,
+        )
+        order_id = "order_test_123"
+        payment_id = "pay_test_123"
+        secret = "rzp_test_secret"
+        sig = hmac.new(
+            secret.encode(),
+            f"{order_id}|{payment_id}".encode(),
+            hashlib.sha256,
+        ).hexdigest()
+
+        mock_rzp = MagicMock()
+        mock_rzp.payment.fetch.return_value = {"amount": 7500000}
+
+        with (
+            override_settings(RAZORPAY_KEY_SECRET=secret),
+            patch("apps.billing.views.RAZORPAY_CLIENT", mock_rzp, create=True),
+        ):
+            first = self.client.post(
+                f"/api/billing/invoices/{invoice.pk}/verify_razorpay/",
+                {
+                    "razorpay_order_id": order_id,
+                    "razorpay_payment_id": payment_id,
+                    "razorpay_signature": sig,
+                },
+                format="json",
+                **self.headers,
+            )
+            second = self.client.post(
+                f"/api/billing/invoices/{invoice.pk}/verify_razorpay/",
+                {
+                    "razorpay_order_id": order_id,
+                    "razorpay_payment_id": payment_id,
+                    "razorpay_signature": sig,
+                },
+                format="json",
+                **self.headers,
+            )
+
+        self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual(second.status_code, 200, second.data)
+        self.assertEqual(first.data["id"], second.data["id"])
+        invoice.refresh_from_db()
+        self.assertEqual(invoice.payments.count(), 1)
+        self.assertEqual(invoice.paid_amount, Decimal("75000.00"))
+        self.assertEqual(invoice.remaining_amount, Decimal("0.00"))
+
+    def test_fix_duplicate_invoice_payments_command_repairs_data(self):
+        from io import StringIO
+        from django.core.management import call_command
+
+        inv_a = Invoice.objects.create(
+            patient=self.patient,
+            user=self.admin,
+            subtotal=Decimal("75000.00"),
+            total_amount=Decimal("75000.00"),
+            amount_received=Decimal("75000.00"),
+            paid_amount=Decimal("150000.00"),
+            remaining_amount=Decimal("0.00"),
+            status=InvoiceStatus.PAID,
+        )
+        Payment.objects.create(
+            invoice=inv_a,
+            patient=self.patient,
+            amount=Decimal("75000.00"),
+            method=PaymentMethod.BANK,
+            reference="REF-A1",
+            is_verified=True,
+        )
+        Invoice.objects.filter(pk=inv_a.pk).update(paid_amount=Decimal("150000.00"))
+
+        inv_b = Invoice.objects.create(
+            patient=self.patient,
+            user=self.admin,
+            subtotal=Decimal("75000.00"),
+            total_amount=Decimal("75000.00"),
+            remaining_amount=Decimal("75000.00"),
+            status=InvoiceStatus.ISSUED,
+        )
+        Payment.objects.create(
+            invoice=inv_b,
+            patient=self.patient,
+            amount=Decimal("75000.00"),
+            method=PaymentMethod.RAZORPAY,
+            reference="pay_dup_999",
+            is_verified=True,
+        )
+        Payment.objects.create(
+            invoice=inv_b,
+            patient=self.patient,
+            amount=Decimal("75000.00"),
+            method=PaymentMethod.RAZORPAY,
+            reference="pay_dup_999",
+            is_verified=True,
+        )
+
+        # Dry run makes no changes
+        out_dry = StringIO()
+        call_command(
+            "fix_duplicate_invoice_payments",
+            "--schema", self.tenant.schema_name,
+            "--deduplicate-references",
+            stdout=out_dry,
+        )
+        inv_a.refresh_from_db()
+        inv_b.refresh_from_db()
+        self.assertEqual(inv_a.paid_amount, Decimal("150000.00"))
+        self.assertEqual(inv_b.paid_amount, Decimal("150000.00"))
+
+        # Apply repairs both invoices
+        out_apply = StringIO()
+        call_command(
+            "fix_duplicate_invoice_payments",
+            "--schema", self.tenant.schema_name,
+            "--deduplicate-references",
+            "--apply",
+            stdout=out_apply,
+        )
+        inv_a.refresh_from_db()
+        inv_b.refresh_from_db()
+        self.assertEqual(inv_a.amount_received, Decimal("0.00"))
+        self.assertEqual(inv_a.paid_amount, Decimal("75000.00"))
+        self.assertEqual(inv_b.payments.count(), 1)
+        self.assertEqual(inv_b.paid_amount, Decimal("75000.00"))

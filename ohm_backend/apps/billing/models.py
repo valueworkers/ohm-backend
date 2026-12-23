@@ -1706,7 +1706,7 @@ class Invoice(models.Model):
             self.invoice_number = f"{prefix}{self.id:08}"
             super().save(update_fields=["invoice_number"])
 
-    def refresh_payment_status(self):
+    def refresh_payment_status(self, *, save: bool = True):
         """Update invoice status based on amount paid vs total."""
         if self.status in {
             InvoiceStatus.DRAFT,
@@ -1726,7 +1726,8 @@ class Invoice(models.Model):
             pass
         else:
             self.status = InvoiceStatus.ISSUED
-        self.save(update_fields=["status", "updated_at"])
+        if save:
+            self.save(update_fields=["status", "updated_at"])
         if self.status == InvoiceStatus.PAID and self.secondary_order_id:
             sec = self.secondary_order
             if sec.is_registration_fee:
@@ -1741,15 +1742,19 @@ class Invoice(models.Model):
 
     def recalculate_payments(self) -> None:
         """Recompute paid_amount, remaining_amount and status from payments."""
-        self.paid_amount = (
-            self.payments.aggregate(
-                total=Coalesce(Sum("amount"), Decimal("0.00"))
-            )["total"]
-            + (self.amount_received or Decimal("0.00"))
+        payments_agg = self.payments.aggregate(
+            total=Coalesce(Sum("amount"), Decimal("0.00")),
+            count=Count("id"),
         )
+        # Payment rows are the authoritative ledger; only fall back to legacy
+        # amount_received when no Payment records are linked to this invoice.
+        if payments_agg["count"] > 0:
+            self.paid_amount = payments_agg["total"]
+        else:
+            self.paid_amount = self.amount_received or Decimal("0.00")
         self.remaining_amount = self.balance_due
-        self.refresh_payment_status()
-        super().save(update_fields=["paid_amount", "remaining_amount", "status"])
+        self.refresh_payment_status(save=False)
+        super().save(update_fields=["paid_amount", "remaining_amount", "status", "updated_at"])
 
     def _compute_non_itemized_total(self) -> Decimal:
         subtotal = Decimal(str(self.subtotal or 0))

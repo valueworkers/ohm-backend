@@ -565,6 +565,32 @@ def void_invoice(invoice: Invoice) -> Invoice:
     return invoice
 
 
+def validate_invoice_payment_amount(
+    invoice: Invoice,
+    amount: Decimal,
+    *,
+    reference: str = "",
+) -> None:
+    """Ensure an invoice can accept a payment without exceeding balance or duplicating reference."""
+    if invoice.status in {
+        InvoiceStatus.DRAFT,
+        InvoiceStatus.VOID,
+        InvoiceStatus.CANCELLED,
+        InvoiceStatus.REFUNDED,
+    }:
+        raise BillingError("Payments cannot be recorded against a draft, void, cancelled, or refunded invoice.")
+    balance_due = invoice.balance_due
+    if invoice.status == InvoiceStatus.PAID or balance_due <= ZERO:
+        raise BillingError("Invoice is already fully paid.")
+    if amount <= ZERO:
+        raise BillingError("Payment amount must be greater than zero.")
+    if amount > balance_due:
+        raise BillingError(f"Payment amount {amount} exceeds remaining balance {balance_due}.")
+    ref = (reference or "").strip()
+    if ref and Payment.objects.filter(invoice=invoice, reference=ref).exists():
+        raise BillingError(f"A payment with reference '{ref}' already exists for this invoice.")
+
+
 @transaction.atomic
 def record_payment(
     invoice: Invoice,
@@ -577,8 +603,9 @@ def record_payment(
     is_verified: bool = True,
 ) -> Payment:
     """Record a payment against an issued invoice."""
-    if invoice.status in {InvoiceStatus.DRAFT, InvoiceStatus.VOID}:
-        raise BillingError("Payments cannot be recorded against a draft or void invoice.")
+    invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+    ref = (reference or "").strip()
+    validate_invoice_payment_amount(invoice, amount, reference=ref)
 
     raw_method = str(method or "").strip().lower()
     method = PAYMENT_METHOD_NORMALIZE.get(raw_method, raw_method.upper() if raw_method else PaymentMethod.CASH)
@@ -589,7 +616,7 @@ def record_payment(
         amount=amount,
         currency=invoice.currency,
         method=method,
-        reference=reference,
+        reference=ref,
         paid_date=paid_at or timezone.now(),
         is_verified=is_verified,
         recorded_by=user,

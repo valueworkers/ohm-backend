@@ -1063,6 +1063,7 @@ class InvoiceSerializer(serializers.ModelSerializer):
             'total_amount',
             'remaining_amount',
             'paid_amount',
+            'amount_received',
             'state_code', 'is_interstate', 'taxable_amount', 'cgst_amount',
             'sgst_amount', 'igst_amount', 'round_off', 'sent_at',
         ]

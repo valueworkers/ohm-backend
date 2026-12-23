@@ -103,6 +103,7 @@ from .services import (
     send_invoice_email,
     send_invoice_whatsapp,
     send_quote,
+    validate_invoice_payment_amount,
     void_invoice,
 )
 from .utils import DateParser, PaymentMappingService, MonthAvailabilityChecker, SecondaryOrderHelper
@@ -1286,6 +1287,16 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         customer_only = is_customer_only(request.user)
 
         with db_transaction.atomic():
+            invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+            try:
+                validate_invoice_payment_amount(
+                    invoice,
+                    data['amount'],
+                    reference=data.get('reference', ''),
+                )
+            except BillingError as exc:
+                return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
             if method == PaymentMethod.WALLET:
                 wallet_user = request.user if customer_only else invoice.user
                 wallet = Wallet.objects.select_for_update().get_or_create(user=wallet_user)[0]
@@ -1401,6 +1412,24 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         amount_paid = Decimal(rz_payment['amount']) / 100  # paise → rupees
 
         with transaction.atomic():
+            invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
+            existing_payment = Payment.objects.filter(
+                method=PaymentMethod.RAZORPAY,
+                reference=razorpay_payment_id,
+            ).first()
+            if existing_payment:
+                if existing_payment.invoice_id == invoice.pk and existing_payment.amount == amount_paid:
+                    return Response(PaymentSerializer(existing_payment).data, status=status.HTTP_200_OK)
+                return Response(
+                    {'error': 'Razorpay payment ID was already recorded with different payment details.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            try:
+                validate_invoice_payment_amount(invoice, amount_paid)
+            except BillingError as exc:
+                return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
             payment = Payment.objects.create(
                 invoice     = invoice,
                 patient     = invoice.patient,
@@ -1719,7 +1748,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
         Invoice status is automatically recalculated.
         """
         invoice_id = request.data.get('invoice_id')
-        invoice_qs = Invoice.objects.all()
+        invoice_qs = Invoice.objects.select_for_update()
         if is_customer_only(request.user):
             invoice_qs = invoice_qs.filter(_customer_invoice_q(request.user))
 
@@ -1734,6 +1763,15 @@ class PaymentViewSet(viewsets.ModelViewSet):
         serializer = PaymentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         validated = dict(serializer.validated_data)
+        try:
+            validate_invoice_payment_amount(
+                invoice,
+                validated['amount'],
+                reference=validated.get('reference', ''),
+            )
+        except BillingError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
         if is_customer_only(request.user):
             validated['is_verified'] = False
 
@@ -1848,7 +1886,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
         amount = validated['amount']
         
         # ── Fetch PrimaryOrder ─────────────────────────────────────────────────
-        order_qs = PrimaryOrder.objects.prefetch_related('secondary_orders')
+        order_qs = PrimaryOrder.objects.select_for_update().prefetch_related('secondary_orders')
         if is_customer_only(request.user):
             order_qs = order_qs.filter(_customer_booking_q(request.user))
         try:
@@ -2047,8 +2085,12 @@ class PaymentViewSet(viewsets.ModelViewSet):
             )
 
         with transaction.atomic():
+            locked_invoices = {
+                inv.id: inv
+                for inv in Invoice.objects.select_for_update().filter(id__in=invoice_ids)
+            }
             for invoice_id, group in invoice_payment_map.items():
-                invoice = group["invoice"]
+                invoice = locked_invoices[invoice_id]
                 entries = group["entries"]
 
                 # ── Apply per-entry custom amounts first ───────────────────────
