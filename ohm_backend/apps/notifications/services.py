@@ -23,7 +23,6 @@ def create_missed_attendance_notification(user, date):
 
     if not exists:
         Notification.objects.create(
-            owner=None,
             recipient=user,
             template=template,
             channel=Notification.Channel.ALERT,

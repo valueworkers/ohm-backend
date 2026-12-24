@@ -104,7 +104,6 @@ class ServiceFilter(django_filters.FilterSet):
     is_active = django_filters.BooleanFilter()
     manager = django_filters.NumberFilter(field_name="manager__id")
     staff = django_filters.NumberFilter(field_name="staff__id")
-    owner = django_filters.NumberFilter(field_name="owner__id")
     venue__location = django_filters.NumberFilter(field_name="venue__location__id")
     min_price = django_filters.NumberFilter(field_name="quick_info__starting_price", lookup_expr="gte")
     max_price = django_filters.NumberFilter(field_name="quick_info__starting_price", lookup_expr="lte")
@@ -116,7 +115,7 @@ class ServiceFilter(django_filters.FilterSet):
 
     class Meta:
         model = Service
-        fields = ["name", "city", "service_type", "booking_type", "locality", "location", "venue__location__locality", "venue", "is_active", "manager", "staff", "owner", "venue__location", "min_price", "max_price", "tags", "has_photos", "has_logo", "city__iexact", "city__icontains"]
+        fields = ["name", "city", "service_type", "booking_type", "locality", "location", "venue__location__locality", "venue", "is_active", "manager", "staff", "venue__location", "min_price", "max_price", "tags", "has_photos", "has_logo", "city__iexact", "city__icontains"]
 
     def filter_locality(self, queryset, name, value):
         return queryset.filter(venue__location__locality__icontains=value).distinct()

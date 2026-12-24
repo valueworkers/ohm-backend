@@ -116,3 +116,26 @@ class PayrollTests(TenantTestCase):
                 queue_salary_report_refresh(self.user.id, countdown=5)
 
         mock_delete.assert_called_once_with(lock_key)
+
+    def test_attendance_status_crud_omits_owner(self):
+        from .views import AttendanceStatusViewSet
+
+        admin = User.objects.create_superuser(email="pay-admin@test.com", password="pwd")
+        req = self.factory.post(
+            "/api/payroll/attendance-status/",
+            {"code": "HALF_DAY", "label": "Half Day"},
+            format="json",
+        )
+        force_authenticate(req, user=admin)
+        res = AttendanceStatusViewSet.as_view({"post": "create"})(req)
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertNotIn("owner", res.data)
+
+        list_req = self.factory.get("/api/payroll/attendance-status/")
+        force_authenticate(list_req, user=admin)
+        list_res = AttendanceStatusViewSet.as_view({"get": "list"})(list_req)
+        self.assertEqual(list_res.status_code, 200, list_res.data)
+        rows = list_res.data["results"] if isinstance(list_res.data, dict) and "results" in list_res.data else list_res.data
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertNotIn("owner", row)

@@ -12,7 +12,6 @@ class AttendanceStatusSerializer(serializers.ModelSerializer):
     class Meta:
         model = AttendanceStatus
         fields = "__all__"
-        read_only_fields = ["owner"]
 
 
 class AttendanceSerializer(serializers.ModelSerializer):

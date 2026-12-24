@@ -427,7 +427,6 @@ class Command(BaseCommand):
         """)
         venues = cur.fetchall()
         for r in venues:
-            owner_id = id_maps["users"].get(r[14])
             location_id = id_maps["locations"].get(r[15])
             venue = Venue.objects.create(
                 name=r[1],
@@ -442,7 +441,6 @@ class Command(BaseCommand):
                 is_deleted=r[10],
                 created_at=r[11],
                 updated_at=r[12],
-                owner_id=owner_id,
                 location_id=location_id,
             )
             id_maps["venues"][r[0]] = venue.id
@@ -455,7 +453,6 @@ class Command(BaseCommand):
         """)
         services = cur.fetchall()
         for r in services:
-            owner_id = id_maps["users"].get(r[10])
             svc = Service.objects.create(
                 name=r[1],
                 description=r[2] or "",
@@ -466,7 +463,6 @@ class Command(BaseCommand):
                 is_active=r[7],
                 created_at=r[8],
                 updated_at=r[9],
-                owner_id=owner_id,
                 city=r[11] or "",
                 is_deleted=r[12],
                 contact=r[13],

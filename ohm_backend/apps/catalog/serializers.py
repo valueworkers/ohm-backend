@@ -66,7 +66,6 @@ class LocationMiniSerializer(serializers.ModelSerializer):
 
 class VenueSerializer(serializers.ModelSerializer):
     photos = PhotosSerializer(many=True, read_only=True)
-    owner = UserMiniSerializer(read_only=True)
     manager = UserMiniSerializer(many=True, read_only=True)
     staff = UserMiniSerializer(many=True, read_only=True)
     location = LocationMiniSerializer(read_only=True)
@@ -86,7 +85,6 @@ class VenueSerializer(serializers.ModelSerializer):
         model = Venue
         fields = [
             "id",
-            "owner",
             "manager",
             "staff",
             "name",
@@ -285,7 +283,6 @@ def _resolve_service_location(service_obj):
 
 class ServiceSerializer(serializers.ModelSerializer):
     photos = PhotosSerializer(many=True, read_only=True)
-    owner = UserMiniSerializer(read_only=True)
     manager = UserMiniSerializer(many=True, read_only=True)
     staff = UserMiniSerializer(many=True, read_only=True)
     booking_type = serializers.CharField(source="service_type", read_only=True)
@@ -296,7 +293,6 @@ class ServiceSerializer(serializers.ModelSerializer):
         model = Service
         fields = [
             "id",
-            "owner",
             "manager",
             "staff",
             "venue",

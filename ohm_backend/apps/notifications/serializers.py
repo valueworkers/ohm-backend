@@ -11,7 +11,6 @@ class NotificationTemplateSerializer(serializers.ModelSerializer):
         model = NotificationTemplate
         fields = [
             "id",
-            "owner",
             "name",
             "channel",
             "channel_display",
@@ -33,7 +32,6 @@ class NotificationSerializer(serializers.ModelSerializer):
         model = Notification
         fields = [
             "id",
-            "owner",
             "recipient",
             "template",
             "channel",

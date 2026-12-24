@@ -451,12 +451,12 @@ class PlatformDashboardAndAnalyticsTests(TestCase):
             )
 
             # 2 active services + 1 deleted, 1 venue, 1 resource
-            svc1 = Service.objects.create(owner=t_admin, name="Nursing Care", service_type=BookingType.IN_HOUSE)
-            Service.objects.create(owner=t_admin, name="Physiotherapy", service_type=BookingType.OPD)
-            svc_del = Service.objects.create(owner=t_admin, name="Old Service", service_type=BookingType.OPD)
+            svc1 = Service.objects.create(name="Nursing Care", service_type=BookingType.IN_HOUSE)
+            Service.objects.create(name="Physiotherapy", service_type=BookingType.OPD)
+            svc_del = Service.objects.create(name="Old Service", service_type=BookingType.OPD)
             svc_del.soft_delete()
 
-            venue = Venue.objects.create(owner=t_admin, name="Main Center")
+            venue = Venue.objects.create(name="Main Center")
             Resource.objects.create(name="Oxygen Concentrator", venue=venue)
 
             pkg = Package.objects.create(

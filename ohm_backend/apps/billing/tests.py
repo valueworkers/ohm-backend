@@ -69,7 +69,7 @@ class CustomerOwnRecordIsolationTests(TenantTestCase):
         self.customer1 = User.objects.get(pk=self.customer1.pk)
         self.customer2 = User.objects.get(pk=self.customer2.pk)
 
-        self.venue = Venue.objects.create(owner=self.admin, name="Care Home A")
+        self.venue = Venue.objects.create(name="Care Home A")
         self.package = Package.objects.create(
             name="Monthly Care",
             price=Decimal("1000.00"),
@@ -537,17 +537,14 @@ class LocationIncorporationTests(TenantTestCase):
             postal_code="560034",
         )
         self.venue_indira = Venue.objects.create(
-            owner=self.admin,
             name="Sunrise Center",
             location=self.loc_indira,
         )
         self.venue_kora = Venue.objects.create(
-            owner=self.admin,
             name="Oak Center",
             location=self.loc_kora,
         )
         self.service = Service.objects.create(
-            owner=self.admin,
             name="Physiotherapy",
             service_type=BookingType.OPD,
             city="Bengaluru",
@@ -773,9 +770,8 @@ class BookingLobbyAndAcceptanceTests(TenantTestCase):
         from apps.catalog.models import Service
 
         self.TernaryOrder = TernaryOrder
-        self.venue = Venue.objects.create(owner=self.admin, name="Lobby Care Center")
+        self.venue = Venue.objects.create(name="Lobby Care Center")
         self.service = Service.objects.create(
-            owner=self.admin,
             name="Nursing Care",
             service_type=BookingType.IN_HOUSE,
         )

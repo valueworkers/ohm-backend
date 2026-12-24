@@ -131,9 +131,6 @@ class AttendanceStatusViewSet(RootAdminThrottleExemptMixin, viewsets.ModelViewSe
     def get_queryset(self):
         return AttendanceStatus.objects.all()
 
-    def perform_create(self, serializer):
-        serializer.save(owner=self.request.user)
-
 
 class AttendanceView(RootAdminThrottleExemptMixin, APIView):
     """

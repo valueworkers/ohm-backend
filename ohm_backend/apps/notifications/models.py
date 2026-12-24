@@ -23,14 +23,6 @@ class NotificationTemplate(models.Model):
         ALERT = "alert", "Alert"
         TASK = "task", "Task"
 
-    owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="notification_templates",
-        null=True,
-        blank=True,
-        help_text="Owning account. Null means this is a platform-level template.",
-    )
     name = models.CharField(max_length=120, help_text="Internal reference name for this template.")
     channel = models.CharField(max_length=20, choices=Channel.choices)
     category = models.CharField(max_length=20, choices=Category.choices)
@@ -48,7 +40,7 @@ class NotificationTemplate(models.Model):
     class Meta:
         verbose_name = "Notification Template"
         verbose_name_plural = "Notification Templates"
-        unique_together = ("owner", "name", "channel")
+        unique_together = ("name", "channel")
         ordering = ["-created_at"]
 
     def __str__(self):
@@ -90,15 +82,7 @@ class Notification(models.Model):
         READ = "read", "Read"
         FAILED = "failed", "Failed"
 
-    # ---- Ownership & Recipients ----
-    owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="sent_notifications",
-        null=True,
-        blank=True,
-        help_text="The tenant admin/owner under whose account this notification was triggered.",
-    )
+    # ---- Recipients ----
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -196,7 +180,6 @@ class Notification(models.Model):
         indexes = [
             models.Index(fields=["recipient", "status"]),
             models.Index(fields=["channel", "category"]),
-            models.Index(fields=["owner", "created_at"]),
             models.Index(fields=["scheduled_at"]),
         ]
 

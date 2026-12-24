@@ -70,12 +70,12 @@ class VenueViewSet(viewsets.ModelViewSet):
     ordering = ["-created_at"]
 
     def get_queryset(self):
-        return Venue.objects.select_related("owner", "location").prefetch_related(
+        return Venue.objects.select_related("location").prefetch_related(
             "manager", "staff", "photos"
         ).filter(is_deleted=False)
 
     def perform_create(self, serializer):
-        serializer.save(owner=self.request.user, is_active=True)
+        serializer.save(is_active=True)
 
     def perform_destroy(self, instance):
         instance.soft_delete()
@@ -100,12 +100,12 @@ class ServiceViewSet(viewsets.ModelViewSet):
     ordering = ["-created_at"]
 
     def get_queryset(self):
-        return Service.objects.select_related("owner").prefetch_related(
+        return Service.objects.prefetch_related(
             "manager", "staff", "venue__location", "photos"
         ).filter(is_deleted=False)
 
     def perform_create(self, serializer):
-        serializer.save(owner=self.request.user, is_active=True)
+        serializer.save(is_active=True)
 
     def perform_destroy(self, instance):
         instance.soft_delete()
@@ -124,7 +124,7 @@ class PublicVenueViewSet(VenueViewSet):
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self):
-        return Venue.objects.select_related("owner", "location").prefetch_related(
+        return Venue.objects.select_related("location").prefetch_related(
             "manager", "staff", "photos"
         ).filter(is_deleted=False, is_active=True)
 
@@ -141,7 +141,7 @@ class PublicServiceViewSet(ServiceViewSet):
     http_method_names = ["get", "head", "options"]
 
     def get_queryset(self):
-        return Service.objects.select_related("owner").prefetch_related(
+        return Service.objects.prefetch_related(
             "manager", "staff", "venue__location", "photos"
         ).filter(is_deleted=False, is_active=True)
 

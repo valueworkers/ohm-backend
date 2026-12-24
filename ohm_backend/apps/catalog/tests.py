@@ -54,11 +54,10 @@ class CatalogLocationTests(TenantTestCase):
             state="Karnataka",
             postal_code="560011",
         )
-        self.venue1 = Venue.objects.create(owner=self.admin, name="Lotus Home", location=self.loc1)
-        self.venue2 = Venue.objects.create(owner=self.admin, name="Maple OPD", location=self.loc2)
+        self.venue1 = Venue.objects.create(name="Lotus Home", location=self.loc1)
+        self.venue2 = Venue.objects.create(name="Maple OPD", location=self.loc2)
 
         self.service1 = Service.objects.create(
-            owner=self.admin,
             name="Nursing Care",
             service_type=BookingType.IN_HOUSE,
             city="Bengaluru",
@@ -66,7 +65,6 @@ class CatalogLocationTests(TenantTestCase):
         self.service1.venue.add(self.venue1)
 
         self.service2 = Service.objects.create(
-            owner=self.admin,
             name="Speech Therapy",
             service_type=BookingType.OPD,
             city="Bengaluru",
@@ -105,6 +103,48 @@ class CatalogLocationTests(TenantTestCase):
         self.assertEqual(len(dd.data), 1)
         self.assertEqual(dd.data[0]["locality"], "Indiranagar")
         self.assertEqual(dd.data[0]["booking_type"], BookingType.IN_HOUSE)
+
+    def test_venues_services_and_resources_omit_owner(self):
+        venue_res = self.client.post(
+            "/api/catalog/venues/",
+            {"name": "Ownerless Venue"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(venue_res.status_code, 201, venue_res.data)
+        self.assertNotIn("owner", venue_res.data)
+
+        service_res = self.client.post(
+            "/api/catalog/services/",
+            {"name": "Ownerless Service", "service_type": BookingType.OPD},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(service_res.status_code, 201, service_res.data)
+        self.assertNotIn("owner", service_res.data)
+
+        resource_res = self.client.post(
+            "/api/catalog/resources/",
+            {"name": "Ownerless Resource", "venue": venue_res.data["id"]},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(resource_res.status_code, 201, resource_res.data)
+        self.assertNotIn("owner", resource_res.data)
+
+        for url in [
+            "/api/catalog/venues/",
+            "/api/catalog/public-venues/",
+            "/api/catalog/services/",
+            "/api/catalog/public-services/",
+            "/api/catalog/resources/",
+        ]:
+            list_res = self.client.get(url, **self.headers)
+            self.assertEqual(list_res.status_code, 200, (url, list_res.data))
+            rows = self._results(list_res)
+            self.assertTrue(rows, f"Expected rows from {url}")
+            for row in rows:
+                self.assertNotIn("owner", row)
 
 
 class VenueOccupancyTypesTests(TenantTestCase):
@@ -213,12 +253,10 @@ class VenueOccupancyTypesTests(TenantTestCase):
 
     def test_venue_occupancy_types_filtering_and_search(self):
         v1 = Venue.objects.create(
-            owner=self.admin,
             name="Single Suite",
             occupancy_types=[{"SINGLE": 100}, {"FAMILY": 50}],
         )
         v2 = Venue.objects.create(
-            owner=self.admin,
             name="Shared Wing",
             occupancy_types=[{"DORMITORY": 20}, {"DOUBLE_SHARING": 40}],
         )
@@ -257,9 +295,8 @@ class ResourceAndVariantCRUDTests(TenantTestCase):
             password="Password123!",
         )
         self.client.force_authenticate(user=self.admin)
-        self.venue = Venue.objects.create(owner=self.admin, name="Main Store")
+        self.venue = Venue.objects.create(name="Main Store")
         self.service = Service.objects.create(
-            owner=self.admin,
             name="Home Care",
             service_type=BookingType.IN_HOUSE,
         )
@@ -537,7 +574,7 @@ class ResourceBulkImportTests(TenantTestCase):
         )
         self.client.force_authenticate(user=self.admin)
 
-        self.venue = Venue.objects.create(owner=self.admin, name="VMC Main")
+        self.venue = Venue.objects.create(name="VMC Main")
         self.p1 = Patient.objects.create(
             patient_id="00855",
             first_name="Ramappa",

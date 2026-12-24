@@ -12,9 +12,9 @@ from .models import (
 
 @admin.register(AttendanceStatus)
 class AttendanceStatusAdmin(TenantModelAdmin):
-    list_display = ("owner", "label", "code", "is_active")
+    list_display = ("label", "code", "is_active")
     list_filter = ("is_active",)
-    search_fields = ("label", "code", "owner__email")
+    search_fields = ("label", "code")
 
 
 @admin.register(Attendance)

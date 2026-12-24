@@ -6,7 +6,7 @@ from .models import Notification, NotificationTemplate
 
 @admin.register(NotificationTemplate)
 class NotificationTemplateAdmin(TenantModelAdmin):
-    list_display = ("name", "channel", "category", "owner", "is_active", "created_at")
+    list_display = ("name", "channel", "category", "is_active", "created_at")
     list_filter = ("channel", "category", "is_active")
     search_fields = ("name", "subject", "body")
     ordering = ("-created_at",)
@@ -20,7 +20,6 @@ class NotificationAdmin(TenantModelAdmin):
         "category",
         "status",
         "recipient",
-        "owner",
         "created_at",
         "sent_at",
     )

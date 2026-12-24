@@ -47,9 +47,9 @@ class AnalyticsSmokeTests(TenantTestCase):
             state="Karnataka",
             postal_code="560066",
         )
-        self.venue1 = Venue.objects.create(owner=self.admin, name="Alpha Home", location=self.loc1)
-        self.venue2 = Venue.objects.create(owner=self.admin, name="Beta Clinic", location=self.loc2)
-        self.service = Service.objects.create(owner=self.admin, name="Care", service_type=BookingType.IN_HOUSE)
+        self.venue1 = Venue.objects.create(name="Alpha Home", location=self.loc1)
+        self.venue2 = Venue.objects.create(name="Beta Clinic", location=self.loc2)
+        self.service = Service.objects.create(name="Care", service_type=BookingType.IN_HOUSE)
         self.pkg1 = Package.objects.create(
             name="Monthly Alpha", price=Decimal("5000.00"),
             package_type=BookingType.IN_HOUSE, period=PeriodChoices.MONTHLY,

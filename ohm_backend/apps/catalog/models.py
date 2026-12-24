@@ -51,11 +51,6 @@ class Venue(models.Model):
     photos = GenericRelation(Photos, related_query_name="venue_photos")
     logo = models.ImageField(upload_to="logo_image/", null=True, blank=True)
 
-    owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="own_venues",
-    )
     manager = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         blank=True,
@@ -106,7 +101,6 @@ class Venue(models.Model):
 
     class Meta:
         indexes = [
-            models.Index(fields=["owner", "is_active"]),
             models.Index(fields=["is_active", "is_deleted"]),
         ]
 
@@ -115,11 +109,6 @@ class Service(models.Model):
     photos = GenericRelation(Photos, related_query_name="service_photos")
     logo = models.ImageField(upload_to="logo_image/", null=True, blank=True)
 
-    owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="own_services",
-    )
     manager = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         blank=True,
@@ -165,7 +154,6 @@ class Service(models.Model):
 
     class Meta:
         indexes = [
-            models.Index(fields=["owner", "is_active"]),
             models.Index(fields=["service_type"]),
         ]
 

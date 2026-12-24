@@ -11,13 +11,6 @@ from django.utils import timezone
 class AttendanceStatus(models.Model):
     """A payroll-owned attendance status used when calculating pay."""
 
-    owner = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="payroll_attendance_statuses",
-        null=True,
-        blank=True,
-    )
     code = models.CharField(max_length=20, unique=True)
     label = models.CharField(max_length=50)
     is_active = models.BooleanField(default=True)

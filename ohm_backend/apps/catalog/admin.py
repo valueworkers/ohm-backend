@@ -81,7 +81,7 @@ class PhotosAdmin(TenantModelAdmin):
 @admin.register(Venue)
 class VenueAdmin(TenantModelAdmin):
     list_display = (
-        "id", "name", "owner", "capacity", "rooms", "floors", "is_active", "is_deleted", "created_at",
+        "id", "name", "capacity", "rooms", "floors", "is_active", "is_deleted", "created_at",
     )
     list_filter = (
         "is_active", "is_deleted",
@@ -89,9 +89,9 @@ class VenueAdmin(TenantModelAdmin):
     )
     search_fields = (
         "name", "description", "contact",
-        "location__city", "location__building_name", "owner__email",
+        "location__city", "location__building_name",
     )
-    raw_id_fields = ("owner", "location")
+    raw_id_fields = ("location",)
     filter_horizontal = ("manager", "staff")
     readonly_fields = ("created_at", "updated_at")
     inlines = [PhotosInline, ServiceVenueInline, ResourceVenueInline]
@@ -125,12 +125,11 @@ class VenueAdmin(TenantModelAdmin):
 @admin.register(Service)
 class ServiceAdmin(TenantModelAdmin):
     list_display = (
-        "id", "name", "owner", "service_type", "city",
+        "id", "name", "service_type", "city",
         "contact", "is_active", "is_deleted", "created_at",
     )
     list_filter = ("service_type", "is_active", "is_deleted", "city", "created_at")
-    search_fields = ("name", "description", "city", "contact", "address", "owner__email")
-    raw_id_fields = ("owner",)
+    search_fields = ("name", "description", "city", "contact", "address")
     filter_horizontal = ("manager", "staff", "venue")
     readonly_fields = ("created_at", "updated_at")
     inlines = [PhotosInline, ResourceServiceInline]
