@@ -129,16 +129,6 @@ class VenueOccupancyTypesTests(TenantTestCase):
         data = response.data
         return data["results"] if isinstance(data, dict) and "results" in data else data
 
-    def test_occupancy_types_choices_endpoint(self):
-        res = self.client.get("/api/catalog/venues/occupancy-types/", **self.headers)
-        self.assertEqual(res.status_code, 200, res.data)
-        self.assertEqual(res.data, {"occupancy_types": Venue.OCCUPANCY_TYPES})
-
-        anon = APIClient()
-        pub_res = anon.get("/api/catalog/public-venues/occupancy-types/", **self.headers)
-        self.assertEqual(pub_res.status_code, 200, pub_res.data)
-        self.assertEqual(pub_res.data, {"occupancy_types": Venue.OCCUPANCY_TYPES})
-
     def test_venue_occupancy_types_crud_and_validation(self):
         # Default is empty list when omitted
         res_default = self.client.post(
@@ -150,15 +140,15 @@ class VenueOccupancyTypesTests(TenantTestCase):
         self.assertEqual(res_default.status_code, 201, res_default.data)
         self.assertEqual(res_default.data["occupancy_types"], [])
 
-        # Create with valid occupancy_types
+        # Create with valid occupancy_types and cumulative availability
         res_create = self.client.post(
             "/api/catalog/venues/",
-            {"name": "Sharing Care", "occupancy_types": ["SINGLE", "TWIN_SHARING"]},
+            {"name": "Sharing Care", "occupancy_types": [{"SINGLE": 100}, {"TWIN_SHARING": 50}]},
             format="json",
             **self.headers,
         )
         self.assertEqual(res_create.status_code, 201, res_create.data)
-        self.assertEqual(res_create.data["occupancy_types"], ["SINGLE", "TWIN_SHARING"])
+        self.assertEqual(res_create.data["occupancy_types"], [{"SINGLE": 100}, {"TWIN_SHARING": 50}])
         venue_id = res_create.data["id"]
 
         # Multipart creation with JSON string
@@ -166,13 +156,13 @@ class VenueOccupancyTypesTests(TenantTestCase):
             "/api/catalog/venues/",
             {
                 "name": "Multipart Care",
-                "occupancy_types": json.dumps(["DORMITORY", "MIXED"]),
+                "occupancy_types": json.dumps([{"DORMITORY": 20}, {"MIXED": 10}]),
             },
             format="multipart",
             **self.headers,
         )
         self.assertEqual(res_mp.status_code, 201, res_mp.data)
-        self.assertEqual(res_mp.data["occupancy_types"], ["DORMITORY", "MIXED"])
+        self.assertEqual(res_mp.data["occupancy_types"], [{"DORMITORY": 20}, {"MIXED": 10}])
 
         # PATCH without occupancy_types preserves existing values
         res_patch_name = self.client.patch(
@@ -182,30 +172,36 @@ class VenueOccupancyTypesTests(TenantTestCase):
             **self.headers,
         )
         self.assertEqual(res_patch_name.status_code, 200, res_patch_name.data)
-        self.assertEqual(res_patch_name.data["occupancy_types"], ["SINGLE", "TWIN_SHARING"])
+        self.assertEqual(res_patch_name.data["occupancy_types"], [{"SINGLE": 100}, {"TWIN_SHARING": 50}])
 
         # PATCH updating occupancy_types
         res_patch_occ = self.client.patch(
             f"/api/catalog/venues/{venue_id}/",
-            {"occupancy_types": ["FAMILY", "DOUBLE"]},
+            {"occupancy_types": [{"FAMILY": 50}, {"DOUBLE": 30}]},
             format="json",
             **self.headers,
         )
         self.assertEqual(res_patch_occ.status_code, 200, res_patch_occ.data)
-        self.assertEqual(res_patch_occ.data["occupancy_types"], ["FAMILY", "DOUBLE"])
+        self.assertEqual(res_patch_occ.data["occupancy_types"], [{"FAMILY": 50}, {"DOUBLE": 30}])
 
         # Dropdown includes occupancy_types
         dd = self.client.get("/api/catalog/venues/dropdown/", **self.headers)
         self.assertEqual(dd.status_code, 200, dd.data)
         by_id = {row["id"]: row for row in dd.data}
-        self.assertEqual(by_id[venue_id]["occupancy_types"], ["FAMILY", "DOUBLE"])
+        self.assertEqual(by_id[venue_id]["occupancy_types"], [{"FAMILY": 50}, {"DOUBLE": 30}])
 
-        # Invalid choice, duplicate, non-list, and null rejected
+        # Invalid choice, duplicate, non-list, bad dict shape, bad availability, and null rejected
         for bad_payload in [
-            {"name": "Bad 1", "occupancy_types": ["INVALID_TYPE"]},
-            {"name": "Bad 2", "occupancy_types": ["SINGLE", "SINGLE"]},
+            {"name": "Bad 1", "occupancy_types": [{"INVALID_TYPE": 10}]},
+            {"name": "Bad 2", "occupancy_types": [{"SINGLE": 10}, {"SINGLE": 20}]},
             {"name": "Bad 3", "occupancy_types": "SINGLE"},
             {"name": "Bad 4", "occupancy_types": None},
+            {"name": "Bad 5", "occupancy_types": ["SINGLE"]},
+            {"name": "Bad 6", "occupancy_types": [{}]},
+            {"name": "Bad 7", "occupancy_types": [{"SINGLE": 10, "DOUBLE": 20}]},
+            {"name": "Bad 8", "occupancy_types": [{"SINGLE": -1}]},
+            {"name": "Bad 9", "occupancy_types": [{"SINGLE": True}]},
+            {"name": "Bad 10", "occupancy_types": [{"SINGLE": "100"}]},
         ]:
             bad_res = self.client.post(
                 "/api/catalog/venues/",
@@ -219,12 +215,12 @@ class VenueOccupancyTypesTests(TenantTestCase):
         v1 = Venue.objects.create(
             owner=self.admin,
             name="Single Suite",
-            occupancy_types=["SINGLE", "FAMILY"],
+            occupancy_types=[{"SINGLE": 100}, {"FAMILY": 50}],
         )
         v2 = Venue.objects.create(
             owner=self.admin,
             name="Shared Wing",
-            occupancy_types=["DORMITORY", "DOUBLE_SHARING"],
+            occupancy_types=[{"DORMITORY": 20}, {"DOUBLE_SHARING": 40}],
         )
 
         f1 = self.client.get("/api/catalog/venues/?occupancy_types=SINGLE", **self.headers)

@@ -86,7 +86,7 @@ class VenueFilter(django_filters.FilterSet):
             return queryset
         query = Q()
         for occ in values:
-            query |= Q(occupancy_types__contains=[occ])
+            query |= Q(occupancy_types__icontains=f'"{occ}"')
         return queryset.filter(query)
 
 
@@ -139,7 +139,7 @@ class ServiceFilter(django_filters.FilterSet):
             return queryset
         query = Q()
         for occ in values:
-            query |= Q(occupancy_types__contains=[occ])
+            query |= Q(occupancy_types__icontains=f'"{occ}"')
         return queryset.filter(query)
 
 
