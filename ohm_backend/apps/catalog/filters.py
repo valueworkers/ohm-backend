@@ -1,4 +1,5 @@
 import django_filters
+from django.db.models import Q
 from .models import Resource, ResourceVariant, Service, Venue
 
 
@@ -33,6 +34,8 @@ class VenueFilter(django_filters.FilterSet):
     max_floors = django_filters.NumberFilter(field_name="floors", lookup_expr="lte")
     has_photos = django_filters.BooleanFilter(method="filter_has_photos")
     has_logo = django_filters.BooleanFilter(method="filter_has_logo")
+    occupancy_types = django_filters.CharFilter(method="filter_occupancy_types")
+    occupancy_type = django_filters.CharFilter(method="filter_occupancy_types")
 
     class Meta:
         model = Venue
@@ -67,6 +70,8 @@ class VenueFilter(django_filters.FilterSet):
             "capacity__exact",
             "capacity__gte",
             "capacity__lte",
+            "occupancy_types",
+            "occupancy_type",
         ]
 
     def filter_has_photos(self, queryset, name, value):
@@ -74,6 +79,15 @@ class VenueFilter(django_filters.FilterSet):
 
     def filter_has_logo(self, queryset, name, value):
         return queryset.exclude(logo="").exclude(logo=None) if value else queryset.filter(logo__in=["", None])
+
+    def filter_occupancy_types(self, queryset, name, value):
+        values = [v.strip().upper() for v in value.split(",") if v.strip()]
+        if not values:
+            return queryset
+        query = Q()
+        for occ in values:
+            query |= Q(occupancy_types__contains=[occ])
+        return queryset.filter(query)
 
 
 class ServiceFilter(django_filters.FilterSet):
@@ -97,6 +111,8 @@ class ServiceFilter(django_filters.FilterSet):
     tags = django_filters.CharFilter(method="filter_tags")
     has_photos = django_filters.BooleanFilter(method="filter_has_photos")
     has_logo = django_filters.BooleanFilter(method="filter_has_logo")
+    occupancy_types = django_filters.CharFilter(method="filter_occupancy_types")
+    occupancy_type = django_filters.CharFilter(method="filter_occupancy_types")
 
     class Meta:
         model = Service
@@ -116,6 +132,15 @@ class ServiceFilter(django_filters.FilterSet):
 
     def filter_has_logo(self, queryset, name, value):
         return queryset.exclude(logo="").exclude(logo=None) if value else queryset.filter(logo__in=["", None])
+
+    def filter_occupancy_types(self, queryset, name, value):
+        values = [v.strip().upper() for v in value.split(",") if v.strip()]
+        if not values:
+            return queryset
+        query = Q()
+        for occ in values:
+            query |= Q(occupancy_types__contains=[occ])
+        return queryset.filter(query)
 
 
 class ResourceFilter(django_filters.FilterSet):

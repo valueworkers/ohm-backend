@@ -35,6 +35,19 @@ class Photos(models.Model):
 
 
 class Venue(models.Model):
+    OCCUPANCY_TYPES = [
+        "SINGLE",
+        "DOUBLE",
+        "TRIPLE",
+        "QUADRUPLE",
+        "TWIN_SHARING",
+        "DOUBLE_SHARING",
+        "MULTIPLE_SHARING",
+        "DORMITORY",
+        "FAMILY",
+        "MIXED",
+    ]
+
     photos = GenericRelation(Photos, related_query_name="venue_photos")
     logo = models.ImageField(upload_to="logo_image/", null=True, blank=True)
 
@@ -73,6 +86,10 @@ class Venue(models.Model):
     packages = GenericRelation("billing.Package", related_query_name="venue_packages")
 
     amenities = models.JSONField(default=list, blank=True, null=True)
+    occupancy_types = models.JSONField(
+        default=list,
+        blank=True,
+    )
     is_active = models.BooleanField(default=True)
     is_deleted = models.BooleanField(default=False)
 

@@ -57,6 +57,7 @@ class VenueViewSet(viewsets.ModelViewSet):
     search_fields = [
         "name",
         "description",
+        "occupancy_types",
         "location__building_name",
         "location__address_line1",
         "location__address_line2",

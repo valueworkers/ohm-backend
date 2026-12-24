@@ -107,6 +107,143 @@ class CatalogLocationTests(TenantTestCase):
         self.assertEqual(dd.data[0]["booking_type"], BookingType.IN_HOUSE)
 
 
+class VenueOccupancyTypesTests(TenantTestCase):
+    """Verify Venue occupancy_types model field, serializer validation, filters, and view actions."""
+
+    @classmethod
+    def setup_tenant(cls, tenant):
+        tenant.name = "Venue Occupancy Clinic"
+        tenant.status = "active"
+
+    def setUp(self):
+        super().setUp()
+        self.client = APIClient()
+        self.headers = {"HTTP_X_TENANT": self.tenant.schema_name}
+        self.admin = User.objects.create_superuser(
+            email="occ-admin@example.com",
+            password="Password123!",
+        )
+        self.client.force_authenticate(user=self.admin)
+
+    def _results(self, response):
+        data = response.data
+        return data["results"] if isinstance(data, dict) and "results" in data else data
+
+    def test_occupancy_types_choices_endpoint(self):
+        res = self.client.get("/api/catalog/venues/occupancy-types/", **self.headers)
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data, {"occupancy_types": Venue.OCCUPANCY_TYPES})
+
+        anon = APIClient()
+        pub_res = anon.get("/api/catalog/public-venues/occupancy-types/", **self.headers)
+        self.assertEqual(pub_res.status_code, 200, pub_res.data)
+        self.assertEqual(pub_res.data, {"occupancy_types": Venue.OCCUPANCY_TYPES})
+
+    def test_venue_occupancy_types_crud_and_validation(self):
+        # Default is empty list when omitted
+        res_default = self.client.post(
+            "/api/catalog/venues/",
+            {"name": "Default Venue"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(res_default.status_code, 201, res_default.data)
+        self.assertEqual(res_default.data["occupancy_types"], [])
+
+        # Create with valid occupancy_types
+        res_create = self.client.post(
+            "/api/catalog/venues/",
+            {"name": "Sharing Care", "occupancy_types": ["SINGLE", "TWIN_SHARING"]},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(res_create.status_code, 201, res_create.data)
+        self.assertEqual(res_create.data["occupancy_types"], ["SINGLE", "TWIN_SHARING"])
+        venue_id = res_create.data["id"]
+
+        # Multipart creation with JSON string
+        res_mp = self.client.post(
+            "/api/catalog/venues/",
+            {
+                "name": "Multipart Care",
+                "occupancy_types": json.dumps(["DORMITORY", "MIXED"]),
+            },
+            format="multipart",
+            **self.headers,
+        )
+        self.assertEqual(res_mp.status_code, 201, res_mp.data)
+        self.assertEqual(res_mp.data["occupancy_types"], ["DORMITORY", "MIXED"])
+
+        # PATCH without occupancy_types preserves existing values
+        res_patch_name = self.client.patch(
+            f"/api/catalog/venues/{venue_id}/",
+            {"name": "Sharing Care Updated"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(res_patch_name.status_code, 200, res_patch_name.data)
+        self.assertEqual(res_patch_name.data["occupancy_types"], ["SINGLE", "TWIN_SHARING"])
+
+        # PATCH updating occupancy_types
+        res_patch_occ = self.client.patch(
+            f"/api/catalog/venues/{venue_id}/",
+            {"occupancy_types": ["FAMILY", "DOUBLE"]},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(res_patch_occ.status_code, 200, res_patch_occ.data)
+        self.assertEqual(res_patch_occ.data["occupancy_types"], ["FAMILY", "DOUBLE"])
+
+        # Dropdown includes occupancy_types
+        dd = self.client.get("/api/catalog/venues/dropdown/", **self.headers)
+        self.assertEqual(dd.status_code, 200, dd.data)
+        by_id = {row["id"]: row for row in dd.data}
+        self.assertEqual(by_id[venue_id]["occupancy_types"], ["FAMILY", "DOUBLE"])
+
+        # Invalid choice, duplicate, non-list, and null rejected
+        for bad_payload in [
+            {"name": "Bad 1", "occupancy_types": ["INVALID_TYPE"]},
+            {"name": "Bad 2", "occupancy_types": ["SINGLE", "SINGLE"]},
+            {"name": "Bad 3", "occupancy_types": "SINGLE"},
+            {"name": "Bad 4", "occupancy_types": None},
+        ]:
+            bad_res = self.client.post(
+                "/api/catalog/venues/",
+                bad_payload,
+                format="json",
+                **self.headers,
+            )
+            self.assertEqual(bad_res.status_code, 400, (bad_payload, bad_res.data))
+
+    def test_venue_occupancy_types_filtering_and_search(self):
+        v1 = Venue.objects.create(
+            owner=self.admin,
+            name="Single Suite",
+            occupancy_types=["SINGLE", "FAMILY"],
+        )
+        v2 = Venue.objects.create(
+            owner=self.admin,
+            name="Shared Wing",
+            occupancy_types=["DORMITORY", "DOUBLE_SHARING"],
+        )
+
+        f1 = self.client.get("/api/catalog/venues/?occupancy_types=SINGLE", **self.headers)
+        self.assertEqual(f1.status_code, 200, f1.data)
+        self.assertEqual([r["id"] for r in self._results(f1)], [v1.pk])
+
+        f2 = self.client.get("/api/catalog/venues/?occupancy_type=dormitory", **self.headers)
+        self.assertEqual(f2.status_code, 200, f2.data)
+        self.assertEqual([r["id"] for r in self._results(f2)], [v2.pk])
+
+        f_multi = self.client.get("/api/catalog/venues/?occupancy_types=SINGLE,DORMITORY", **self.headers)
+        self.assertEqual(f_multi.status_code, 200, f_multi.data)
+        self.assertEqual({r["id"] for r in self._results(f_multi)}, {v1.pk, v2.pk})
+
+        s = self.client.get("/api/catalog/venues/?search=DOUBLE_SHARING", **self.headers)
+        self.assertEqual(s.status_code, 200, s.data)
+        self.assertEqual([r["id"] for r in self._results(s)], [v2.pk])
+
+
 class ResourceAndVariantCRUDTests(TenantTestCase):
     """Verify Resource and ResourceVariant models, nested/flat CRUD APIs, filters, and permissions."""
 

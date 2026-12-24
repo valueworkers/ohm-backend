@@ -70,6 +70,10 @@ class VenueSerializer(serializers.ModelSerializer):
     manager = UserMiniSerializer(many=True, read_only=True)
     staff = UserMiniSerializer(many=True, read_only=True)
     location = LocationMiniSerializer(read_only=True)
+    occupancy_types = serializers.ListField(
+        child=serializers.ChoiceField(choices=Venue.OCCUPANCY_TYPES),
+        required=False,
+    )
 
     # Flat write-only fields for location creation/update
     location_type = serializers.CharField(write_only=True, required=False, default="OPD")
@@ -96,6 +100,7 @@ class VenueSerializer(serializers.ModelSerializer):
             "rooms",
             "floors",
             "amenities",
+            "occupancy_types",
             "is_active",
             "is_deleted",
             "created_at",
@@ -113,6 +118,44 @@ class VenueSerializer(serializers.ModelSerializer):
             "postal_code",
         ]
         read_only_fields = ["id", "is_deleted", "created_at", "updated_at"]
+
+    def to_internal_value(self, data):
+        empty_occupancy = False
+        if isinstance(data, QueryDict) and "occupancy_types" in data:
+            raw_list = data.getlist("occupancy_types")
+            if len(raw_list) == 1 and isinstance(raw_list[0], str):
+                stripped = raw_list[0].strip()
+                if stripped == "":
+                    empty_occupancy = True
+                    data = data.copy()
+                    data.pop("occupancy_types", None)
+                elif stripped.startswith("["):
+                    try:
+                        parsed = json.loads(stripped)
+                    except json.JSONDecodeError as exc:
+                        raise serializers.ValidationError({"occupancy_types": f"Invalid JSON: {exc}"})
+                    if not isinstance(parsed, list):
+                        raise serializers.ValidationError({"occupancy_types": "Expected a list of occupancy types."})
+                    if any(not isinstance(item, str) for item in parsed):
+                        raise serializers.ValidationError({"occupancy_types": "Each occupancy type must be a string."})
+                    if not parsed:
+                        empty_occupancy = True
+                        data = data.copy()
+                        data.pop("occupancy_types", None)
+                    else:
+                        data = data.copy()
+                        data.setlist("occupancy_types", parsed)
+                elif stripped.startswith("{") or stripped in ("null", "true", "false"):
+                    raise serializers.ValidationError({"occupancy_types": "Expected a list of occupancy types."})
+        ret = super().to_internal_value(data)
+        if empty_occupancy:
+            ret["occupancy_types"] = []
+        return ret
+
+    def validate_occupancy_types(self, value):
+        if len(set(value)) != len(value):
+            raise serializers.ValidationError("Duplicate occupancy types are not allowed.")
+        return value
 
     @transaction.atomic
     def create(self, validated_data):
@@ -228,7 +271,7 @@ class VenueDropdownSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Venue
-        fields = ["id", "name", "locality", "city", "booking_type", "capacity"]
+        fields = ["id", "name", "locality", "city", "booking_type", "capacity", "occupancy_types"]
 
 
 def _resolve_service_location(service_obj):
