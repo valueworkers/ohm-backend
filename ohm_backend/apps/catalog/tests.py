@@ -75,6 +75,7 @@ class CatalogLocationTests(TenantTestCase):
         data = response.data
         return data["results"] if isinstance(data, dict) and "results" in data else data
 
+
     def test_venue_location_fields_and_filters(self):
         res = self.client.get("/api/catalog/venues/?booking_type=IN_HOUSE&locality=Indira", **self.headers)
         self.assertEqual(res.status_code, 200, res.data)
@@ -304,6 +305,33 @@ class ResourceAndVariantCRUDTests(TenantTestCase):
     def _results(self, response):
         data = response.data
         return data["results"] if isinstance(data, dict) and "results" in data else data
+
+    def test_stock_by_venue(self):
+        Resource.objects.create(name="Cotton", venue=self.venue, total_quantity=12, available_quantity=4)
+        Resource.objects.create(name="Empty", venue=self.venue, total_quantity=3, available_quantity=0)
+        gloves = Resource.objects.create(name="Gloves", venue=self.venue, total_quantity=99, available_quantity=99)
+        ResourceVariant.objects.create(resource=gloves, option_values={"size": "S"}, total_quantity=10, available_quantity=7)
+        ResourceVariant.objects.create(resource=gloves, option_values={"size": "M"}, total_quantity=4, available_quantity=2)
+        Resource.objects.create(name="Unassigned", total_quantity=10, available_quantity=10)
+        Resource.objects.create(name="Inactive", venue=self.venue, is_active=False)
+
+        response = self.client.get(f"/api/catalog/venues/{self.venue.pk}/stock-by-venue/", **self.headers)
+        self.assertEqual(response.status_code, 200, response.data)
+        rows = {row["resource_name"]: row for row in response.data}
+        self.assertEqual(set(rows), {"Cotton", "Empty", "Gloves"})
+        self.assertEqual(rows["Cotton"]["venue_name"], "Main Store")
+        self.assertIsNone(rows["Cotton"]["storage_location"])
+        self.assertEqual(rows["Cotton"]["allocated_quantity"], 8)
+        self.assertEqual(rows["Cotton"]["status"], "Low stock")
+        self.assertEqual(rows["Empty"]["status"], "Out of stock")
+        self.assertEqual(rows["Gloves"]["physical_quantity"], 14)
+        self.assertEqual(rows["Gloves"]["available_quantity"], 9)
+        self.assertEqual(rows["Gloves"]["allocated_quantity"], 5)
+        self.assertEqual(rows["Gloves"]["status"], "In stock")
+
+        detail = self.client.get(f"/api/catalog/resources/{gloves.pk}/stock-by-venue/", **self.headers)
+        self.assertEqual(detail.status_code, 200, detail.data)
+        self.assertEqual(detail.data, rows["Gloves"])
 
     def test_resource_crud_without_and_with_variants(self):
         # Create resource without variants

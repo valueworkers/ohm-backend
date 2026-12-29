@@ -178,6 +178,30 @@ class ResourceViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         instance.soft_delete()
 
+    @action(detail=True, methods=["get"], url_path="stock-by-venue")
+    def stock_by_venue(self, request, pk=None):
+        resource = self.get_object()
+        variants = list(resource.variants.all())
+        if any(variant.option_values for variant in variants):
+            stock = [variant for variant in variants if variant.is_active and variant.option_values]
+            physical = sum(variant.total_quantity for variant in stock)
+            available = sum(variant.available_quantity for variant in stock)
+        else:
+            physical = resource.total_quantity
+            available = resource.available_quantity
+        venue = resource.venue
+        location = venue.location if venue else None
+        return Response({
+            "resource_id": resource.pk,
+            "resource_name": resource.name,
+            "venue_name": venue.name if venue else None,
+            "storage_location": location.full_address() if location else None,
+            "physical_quantity": physical,
+            "allocated_quantity": max(physical - available, 0),
+            "available_quantity": available,
+            "status": "Out of stock" if available == 0 else "Low stock" if available <= 5 else "In stock",
+        })
+
     @action(detail=False, methods=["get"])
     def dropdown(self, request):
         queryset = self.filter_queryset(self.get_queryset())
