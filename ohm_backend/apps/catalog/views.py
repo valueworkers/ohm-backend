@@ -155,7 +155,6 @@ class ResourceViewSet(viewsets.ModelViewSet):
     serializer_class = ResourceSerializer
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filterset_class = ResourceFilter
-    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     search_fields = ["name", "brand", "category", "description", "address"]
     ordering_fields = [
         "name",
