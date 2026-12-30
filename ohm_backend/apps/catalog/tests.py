@@ -13,7 +13,7 @@ from apps.accounts.constants import ROLE_CUSTOMER
 from apps.accounts.models import User
 from apps.billing.constants import BookingType, Uom
 from apps.billing.models import Invoice, InvoiceItem, Location, Patient
-from apps.catalog.models import Resource, ResourceVariant, Service, Venue
+from apps.catalog.models import Resource, ResourceVariant, Service, Venue, VenueStock
 
 
 class CatalogLocationTests(TenantTestCase):
@@ -307,31 +307,51 @@ class ResourceAndVariantCRUDTests(TenantTestCase):
         return data["results"] if isinstance(data, dict) and "results" in data else data
 
     def test_stock_by_venue(self):
-        Resource.objects.create(name="Cotton", venue=self.venue, total_quantity=12, available_quantity=4)
-        Resource.objects.create(name="Empty", venue=self.venue, total_quantity=3, available_quantity=0)
-        gloves = Resource.objects.create(name="Gloves", venue=self.venue, total_quantity=99, available_quantity=99)
-        ResourceVariant.objects.create(resource=gloves, option_values={"size": "S"}, total_quantity=10, available_quantity=7)
-        ResourceVariant.objects.create(resource=gloves, option_values={"size": "M"}, total_quantity=4, available_quantity=2)
-        Resource.objects.create(name="Unassigned", total_quantity=10, available_quantity=10)
-        Resource.objects.create(name="Inactive", venue=self.venue, is_active=False)
+        resource = Resource.objects.create(name="Cotton")
+        other_venue = Venue.objects.create(name="Branch Store")
+        url = "/api/catalog/venue-stocks/"
+        payload = {
+            "resource_id": resource.pk,
+            "venue_id": self.venue.pk,
+            "storage_location": "Room A",
+            "physical_quantity": 12,
+            "allocated_quantity": 8,
+        }
+        response = self.client.post(url, payload, format="json", **self.headers)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["available_quantity"], 4)
+        self.assertEqual(response.data["status"], "Low stock")
+        duplicate = self.client.post(url, payload, format="json", **self.headers)
+        self.assertEqual(duplicate.status_code, 400)
+        invalid = self.client.post(
+            url, {**payload, "venue_id": other_venue.pk, "allocated_quantity": 13},
+            format="json", **self.headers,
+        )
+        self.assertEqual(invalid.status_code, 400)
+        VenueStock.objects.create(
+            resource=resource, venue=other_venue, physical_quantity=10, allocated_quantity=0,
+        )
+        venue_response = self.client.get(
+            f"/api/catalog/venues/{self.venue.pk}/stock-by-venue/", **self.headers,
+        )
+        self.assertEqual(venue_response.status_code, 200, venue_response.data)
+        self.assertEqual(len(venue_response.data), 1)
+        resource_response = self.client.get(
+            f"/api/catalog/resources/{resource.pk}/stock-by-venue/", **self.headers,
+        )
+        self.assertEqual(resource_response.status_code, 200, resource_response.data)
+        self.assertEqual(len(resource_response.data), 2)
 
-        response = self.client.get(f"/api/catalog/venues/{self.venue.pk}/stock-by-venue/", **self.headers)
-        self.assertEqual(response.status_code, 200, response.data)
-        rows = {row["resource_name"]: row for row in response.data}
-        self.assertEqual(set(rows), {"Cotton", "Empty", "Gloves"})
-        self.assertEqual(rows["Cotton"]["venue_name"], "Main Store")
-        self.assertIsNone(rows["Cotton"]["storage_location"])
-        self.assertEqual(rows["Cotton"]["allocated_quantity"], 8)
-        self.assertEqual(rows["Cotton"]["status"], "Low stock")
-        self.assertEqual(rows["Empty"]["status"], "Out of stock")
-        self.assertEqual(rows["Gloves"]["physical_quantity"], 14)
-        self.assertEqual(rows["Gloves"]["available_quantity"], 9)
-        self.assertEqual(rows["Gloves"]["allocated_quantity"], 5)
-        self.assertEqual(rows["Gloves"]["status"], "In stock")
-
-        detail = self.client.get(f"/api/catalog/resources/{gloves.pk}/stock-by-venue/", **self.headers)
-        self.assertEqual(detail.status_code, 200, detail.data)
-        self.assertEqual(detail.data, rows["Gloves"])
+    def test_venue_stock_variant_must_match_resource(self):
+        resource = Resource.objects.create(name="Gloves")
+        other = Resource.objects.create(name="Masks")
+        variant = ResourceVariant.objects.create(resource=other, option_values={"size": "S"})
+        response = self.client.post(
+            "/api/catalog/venue-stocks/",
+            {"resource_id": resource.pk, "venue_id": self.venue.pk, "variant_id": variant.pk},
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 400)
 
     def test_resource_crud_without_and_with_variants(self):
         # Create resource without variants

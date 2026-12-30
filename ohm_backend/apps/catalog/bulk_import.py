@@ -32,7 +32,7 @@ from apps.billing.services import (
     recalculate_resource_invoice,
 )
 
-from .models import Resource, ResourceVariant
+from .models import Resource, ResourceVariant, ResourceCategory
 
 MAX_CATALOG_ROWS = 1000
 MAX_USAGE_ROWS = 10000
@@ -401,24 +401,12 @@ def _upsert_catalog_resources(
             t_qty = total_qty if total_qty is not None else 0
             a_qty = avail_qty if avail_qty is not None else t_qty
             resource = Resource.objects.create(
-                name=data["name"],
-                category=default_category,
-                total_quantity=t_qty,
-                available_quantity=a_qty,
-                tags=["consumable", invoicable_tag],
-                venue=venue,
-                service=service,
-                is_active=True,
+                name=data["name"], category=default_category,
+                tags=["consumable", invoicable_tag], venue=venue, service=service, is_active=True,
             )
             existing_by_lower[key] = resource
         else:
             update_fields: list[str] = []
-            if total_qty is not None and resource.total_quantity != total_qty:
-                resource.total_quantity = total_qty
-                update_fields.append("total_quantity")
-            if avail_qty is not None and resource.available_quantity != avail_qty:
-                resource.available_quantity = avail_qty
-                update_fields.append("available_quantity")
             if not resource.category and default_category:
                 resource.category = default_category
                 update_fields.append("category")
@@ -444,17 +432,34 @@ def _upsert_catalog_resources(
             if update_fields:
                 resource.save(update_fields=[*update_fields, "updated_at"])
 
+        if resource.category and not resource.category_ref_id:
+            category, _ = ResourceCategory.objects.get_or_create(name=resource.category)
+            resource.category_ref = category
+            resource.save(update_fields=["category_ref", "updated_at"])
+
+        from .models import VenueStock
+        stock_venue = venue if venue is not None else resource.venue
+        if total_qty is not None or avail_qty is not None or is_new:
+            stock, created_stock = VenueStock.objects.select_for_update().get_or_create(
+                resource=resource, venue=stock_venue, variant=None, storage_location="",
+            )
+            old_available = stock.available_quantity
+            physical = total_qty if total_qty is not None else stock.physical_quantity
+            available = avail_qty if avail_qty is not None else (physical if created_stock else min(old_available, physical))
+            if available > physical:
+                raise ValueError(f"Available quantity exceeds total for {resource.name}.")
+            stock.physical_quantity = physical
+            stock.allocated_quantity = physical - available
+            stock.save()
+
         default_variant = resource.variants.filter(option_values={}).order_by("id").first()
-        v_total = resource.total_quantity
-        v_avail = min(resource.available_quantity, v_total)
         if default_variant is None:
             default_variant = ResourceVariant.objects.create(
                 resource=resource,
                 option_values={},
+                name=resource.name,
                 price=data["price"],
                 compare_at_price=data["compare_at_price"],
-                total_quantity=v_total,
-                available_quantity=v_avail,
                 is_active=True,
             )
         else:
@@ -465,12 +470,6 @@ def _upsert_catalog_resources(
             if data["compare_at_price"] is not None and default_variant.compare_at_price != data["compare_at_price"]:
                 default_variant.compare_at_price = data["compare_at_price"]
                 v_fields.append("compare_at_price")
-            if total_qty is not None and default_variant.total_quantity != v_total:
-                default_variant.total_quantity = v_total
-                v_fields.append("total_quantity")
-            if avail_qty is not None and default_variant.available_quantity != v_avail:
-                default_variant.available_quantity = v_avail
-                v_fields.append("available_quantity")
             if not default_variant.is_active:
                 default_variant.is_active = True
                 v_fields.append("is_active")

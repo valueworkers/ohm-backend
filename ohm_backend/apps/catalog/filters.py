@@ -150,10 +150,10 @@ class ResourceFilter(django_filters.FilterSet):
     category__iexact = django_filters.CharFilter(field_name="category", lookup_expr="iexact")
     venue = django_filters.ModelChoiceFilter(queryset=Venue.objects.filter(is_deleted=False))
     service = django_filters.ModelChoiceFilter(queryset=Service.objects.filter(is_deleted=False))
-    min_available = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="gte")
+    min_available = django_filters.NumberFilter(field_name="_available", lookup_expr="gte")
     is_active = django_filters.BooleanFilter()
-    min_quantity = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="gte")
-    max_quantity = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="lte")
+    min_quantity = django_filters.NumberFilter(field_name="_available", lookup_expr="gte")
+    max_quantity = django_filters.NumberFilter(field_name="_available", lookup_expr="lte")
     min_rent_price = django_filters.NumberFilter(field_name="rent_price_per_unit_per_day", lookup_expr="gte")
     max_rent_price = django_filters.NumberFilter(field_name="rent_price_per_unit_per_day", lookup_expr="lte")
     min_price = django_filters.NumberFilter(method="filter_min_price")
@@ -209,9 +209,9 @@ class ResourceVariantFilter(django_filters.FilterSet):
     is_active = django_filters.BooleanFilter()
     min_price = django_filters.NumberFilter(field_name="price", lookup_expr="gte")
     max_price = django_filters.NumberFilter(field_name="price", lookup_expr="lte")
-    min_available = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="gte")
-    min_quantity = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="gte")
-    max_quantity = django_filters.NumberFilter(field_name="available_quantity", lookup_expr="lte")
+    min_available = django_filters.NumberFilter(field_name="_available", lookup_expr="gte")
+    min_quantity = django_filters.NumberFilter(field_name="_available", lookup_expr="gte")
+    max_quantity = django_filters.NumberFilter(field_name="_available", lookup_expr="lte")
     in_stock = django_filters.BooleanFilter(method="filter_in_stock")
 
     class Meta:
@@ -228,4 +228,4 @@ class ResourceVariantFilter(django_filters.FilterSet):
         ]
 
     def filter_in_stock(self, queryset, name, value):
-        return queryset.filter(available_quantity__gt=0) if value else queryset.filter(available_quantity=0)
+        return queryset.filter(_available__gt=0) if value else queryset.filter(_available=0)

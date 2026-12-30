@@ -9,7 +9,7 @@ from django.contrib.contenttypes.admin import GenericTabularInline
 from django.db import connection
 from django_tenants.utils import get_public_schema_name
 
-from .models import Photos, Resource, ResourceVariant, Service, Venue
+from .models import Photos, Resource, ResourceVariant, Service, Venue, VenueStock
 
 
 class TenantModelAdmin(admin.ModelAdmin):
@@ -38,6 +38,7 @@ class PhotosInline(GenericTabularInline):
 
 
 class ResourceVenueInline(admin.TabularInline):
+    readonly_fields = ("total_quantity", "available_quantity")
     model = Resource
     fk_name = "venue"
     extra = 0
@@ -46,6 +47,7 @@ class ResourceVenueInline(admin.TabularInline):
 
 
 class ResourceServiceInline(admin.TabularInline):
+    readonly_fields = ("total_quantity", "available_quantity")
     model = Resource
     fk_name = "service"
     extra = 0
@@ -54,6 +56,7 @@ class ResourceServiceInline(admin.TabularInline):
 
 
 class ResourceVariantInline(admin.TabularInline):
+    readonly_fields = ("total_quantity", "available_quantity")
     model = ResourceVariant
     extra = 0
     fields = ("option_values", "price", "compare_at_price", "total_quantity", "available_quantity", "is_active")
@@ -171,7 +174,7 @@ class ResourceAdmin(TenantModelAdmin):
     list_filter = ("category", "brand", "is_active", "is_deleted", "created_at")
     search_fields = ("name", "brand", "category", "description", "address")
     raw_id_fields = ("venue", "service")
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = ("created_at", "updated_at", "total_quantity", "available_quantity")
     inlines = [ResourceVariantInline, PhotosInline]
     ordering = ("-created_at",)
     actions = ("activate_selected", "deactivate_selected", "soft_delete_selected", "restore_selected")
@@ -202,6 +205,7 @@ class ResourceAdmin(TenantModelAdmin):
 
 @admin.register(ResourceVariant)
 class ResourceVariantAdmin(TenantModelAdmin):
+    readonly_fields = ("total_quantity", "available_quantity")
     list_display = (
         "id", "resource", "option_values",
         "price", "compare_at_price",
@@ -210,3 +214,21 @@ class ResourceVariantAdmin(TenantModelAdmin):
     list_filter = ("is_active", "resource__category", "resource__brand")
     search_fields = ("resource__name", "resource__brand", "resource__category")
     raw_id_fields = ("resource",)
+
+
+@admin.register(VenueStock)
+class VenueStockAdmin(TenantModelAdmin):
+    list_display = (
+        "resource", "venue", "variant", "storage_location",
+        "physical_quantity", "allocated_quantity", "available_quantity", "status",
+    )
+    list_filter = ("venue",)
+    search_fields = ("resource__name", "venue__name", "storage_location")
+    raw_id_fields = ("resource", "venue", "variant")
+
+
+from .models import ResourceCategory, Vendor, StockReceipt
+
+admin.site.register(ResourceCategory, TenantModelAdmin)
+admin.site.register(Vendor, TenantModelAdmin)
+admin.site.register(StockReceipt, TenantModelAdmin)

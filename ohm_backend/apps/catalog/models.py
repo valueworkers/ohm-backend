@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
 from django.contrib.contenttypes.models import ContentType
 from django.db import connection, models
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator, RegexValidator
 
 from apps.billing.constants import BookingType
 from .storage import TenantMediaCloudinaryStorage
@@ -164,11 +165,12 @@ class Resource(models.Model):
     name = models.CharField(max_length=200)
     brand = models.CharField(max_length=120, blank=True)
     category = models.CharField(max_length=120, blank=True, db_index=True)
+    category_ref = models.ForeignKey(
+        "ResourceCategory", on_delete=models.PROTECT, null=True, blank=True, related_name="resources",
+    )
+    reorder_level = models.PositiveIntegerField(default=5)
     address = models.TextField(blank=True)
     description = models.TextField(blank=True)
-    # Used when the resource has no variants
-    total_quantity = models.PositiveIntegerField(default=1)
-    available_quantity = models.PositiveIntegerField(default=1)
     rent_price_per_unit_per_day = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     tags = models.JSONField(default=list, blank=True, null=True)
 
@@ -180,6 +182,23 @@ class Resource(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def _stock_totals(self):
+        if "_physical" in self.__dict__:
+            return {"physical": self._physical, "allocated": self._allocated}
+        from django.db.models import Sum
+        return self.venue_stock.aggregate(
+            physical=Sum("physical_quantity"), allocated=Sum("allocated_quantity"),
+        )
+
+    @property
+    def total_quantity(self):
+        return self._stock_totals()["physical"] or 0
+
+    @property
+    def available_quantity(self):
+        totals = self._stock_totals()
+        return (totals["physical"] or 0) - (totals["allocated"] or 0)
 
     @property
     def has_variants(self):
@@ -196,23 +215,158 @@ class Resource(models.Model):
     class Meta:
         indexes = [
             models.Index(fields=["is_active"]),
-            models.Index(fields=["available_quantity"]),
         ]
 
 
+def generate_variant_sku():
+    from uuid import uuid4
+    return f"SKU-{uuid4().hex.upper()}"
+
+
 class ResourceVariant(models.Model):
+    name = models.CharField(max_length=200, blank=True, default="")
+    sku = models.CharField(max_length=100, unique=True, default=generate_variant_sku)
     resource = models.ForeignKey(Resource, on_delete=models.CASCADE, related_name="variants")
     # {} for a product with no options (e.g. Underpad, Cotton Roll)
     option_values = models.JSONField(default=dict, blank=True)  # {"Type": "Latex - Blue", "Quantity": "Box of 100s"}
 
     price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     compare_at_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)  # MRP
-    total_quantity = models.PositiveIntegerField(default=0)
-    available_quantity = models.PositiveIntegerField(default=0)
 
     is_active = models.BooleanField(default=True)  # False = hidden / unavailable
+
+    def _stock_totals(self):
+        if "_physical" in self.__dict__:
+            return {"physical": self._physical, "allocated": self._allocated}
+        from django.db.models import Sum
+        stocks = self.venue_stock.all() if self.option_values else VenueStock.objects.filter(
+            resource_id=self.resource_id, variant__isnull=True,
+        )
+        return stocks.aggregate(physical=Sum("physical_quantity"), allocated=Sum("allocated_quantity"))
+
+    @property
+    def total_quantity(self):
+        return self._stock_totals()["physical"] or 0
+
+    @property
+    def available_quantity(self):
+        totals = self._stock_totals()
+        return (totals["physical"] or 0) - (totals["allocated"] or 0)
 
     def __str__(self):
         values = self.option_values.values() if isinstance(self.option_values, dict) else []
         label = " / ".join(str(v) for v in values)
         return f"{self.resource.name} - {label}" if label else self.resource.name
+
+
+class VenueStock(models.Model):
+    venue = models.ForeignKey(Venue, on_delete=models.PROTECT, related_name="stock_entries", null=True, blank=True)
+    resource = models.ForeignKey(Resource, on_delete=models.PROTECT, related_name="venue_stock")
+    variant = models.ForeignKey(
+        ResourceVariant, on_delete=models.PROTECT, null=True, blank=True,
+        related_name="venue_stock",
+    )
+    storage_location = models.CharField(max_length=200, blank=True, default="")
+    physical_quantity = models.PositiveIntegerField(default=0)
+    allocated_quantity = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def available_quantity(self):
+        return self.physical_quantity - self.allocated_quantity
+
+    @property
+    def status(self):
+        if self.available_quantity <= 0:
+            return "Out of stock"
+        return "Low stock" if self.available_quantity <= self.resource.reorder_level else "In stock"
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(allocated_quantity__lte=models.F("physical_quantity")),
+                name="venue_stock_allocated_lte_physical",
+            ),
+            models.UniqueConstraint(
+                fields=["venue", "resource", "storage_location"],
+                condition=models.Q(variant__isnull=True),
+                name="unique_venue_stock_no_variant",
+            ),
+            models.UniqueConstraint(
+                fields=["resource", "storage_location"],
+                condition=models.Q(venue__isnull=True, variant__isnull=True),
+                name="unique_unassigned_stock",
+            ),
+            models.UniqueConstraint(
+                fields=["resource", "variant", "storage_location"],
+                condition=models.Q(venue__isnull=True, variant__isnull=False),
+                name="unique_unassigned_variant_stock",
+            ),
+            models.UniqueConstraint(
+                fields=["venue", "resource", "variant", "storage_location"],
+                condition=models.Q(variant__isnull=False),
+                name="unique_venue_stock_variant",
+            ),
+        ]
+
+
+class ResourceCategory(models.Model):
+    name = models.CharField(max_length=120, unique=True)
+
+    def __str__(self):
+        return self.name
+
+
+def validate_invoice_size(file):
+    if file.size > 10 * 1024 * 1024:
+        from django.core.exceptions import ValidationError
+        raise ValidationError("Invoice file must be at most 10 MB.")
+
+
+
+
+class Vendor(models.Model):
+    name = models.CharField(max_length=200, unique=True)
+    phone = models.CharField(
+        max_length=10, validators=[RegexValidator(r"^[0-9]{10}$", "Enter exactly 10 digits.")],
+    )
+    gstin = models.CharField(max_length=15, blank=True)
+
+    def __str__(self):
+        return self.name
+
+
+class StockReceipt(models.Model):
+    class GSTType(models.TextChoices):
+        INTRASTATE = "INTRASTATE", "Intrastate"
+        INTERSTATE = "INTERSTATE", "Interstate"
+        NONE = "NONE", "No GST"
+
+    stock = models.ForeignKey(VenueStock, on_delete=models.PROTECT, related_name="receipts")
+    vendor = models.ForeignKey(Vendor, on_delete=models.PROTECT, related_name="stock_receipts")
+    quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    unit_cost = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
+    gst_type = models.CharField(max_length=12, choices=GSTType.choices, default=GSTType.NONE)
+    gst_rate = models.DecimalField(
+        max_digits=5, decimal_places=2, default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+    )
+    invoice_number = models.CharField(max_length=100)
+    invoice_date = models.DateField()
+    invoice_file = models.FileField(upload_to="stock_receipts/", validators=[
+        FileExtensionValidator(["pdf", "jpg", "jpeg", "png", "webp"]), validate_invoice_size,
+    ])
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def cgst_rate(self):
+        return self.gst_rate / 2 if self.gst_type == self.GSTType.INTRASTATE else 0
+
+    @property
+    def sgst_rate(self):
+        return self.cgst_rate
+
+    @property
+    def igst_rate(self):
+        return self.gst_rate if self.gst_type == self.GSTType.INTERSTATE else 0

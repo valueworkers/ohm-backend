@@ -20,7 +20,7 @@ from apps.accounts.permissions import (
 
 from .bulk_import import build_resource_import_template, import_resource_workbook
 from .filters import ResourceFilter, ResourceVariantFilter, ServiceFilter, VenueFilter
-from .models import Photos, Resource, ResourceVariant, Service, Venue
+from .models import Photos, Resource, ResourceVariant, Service, Venue, VenueStock, ResourceCategory, Vendor, StockReceipt
 from .serializers import (
     EntityAssignUsersSerializer,
     PhotoUploadSerializer,
@@ -33,8 +33,13 @@ from .serializers import (
     ServiceSerializer,
     VenueDropdownSerializer,
     VenueSerializer,
+    VenueStockSerializer,
+    ResourceCategorySerializer,
+    VendorSerializer,
+    StockReceiptSerializer,
 )
 from .services import EntityAssignmentService, PhotoService
+from .stock import StockOrderingFilter, with_stock_totals
 
 
 class XlsxRenderer(BaseRenderer):
@@ -79,6 +84,14 @@ class VenueViewSet(viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         instance.soft_delete()
+
+    @action(detail=True, methods=["get"], url_path="stock-by-venue")
+    def stock_by_venue(self, request, pk=None):
+        venue = self.get_object()
+        stocks = VenueStock.objects.filter(
+            venue=venue, resource__is_deleted=False, resource__is_active=True,
+        ).select_related("resource", "venue", "variant").order_by("resource_id", "id")
+        return Response(VenueStockSerializer(stocks, many=True, context=self.get_serializer_context()).data)
 
     @action(detail=False, methods=["get"])
     def dropdown(self, request):
@@ -152,6 +165,7 @@ class PublicServiceViewSet(ServiceViewSet):
 
 
 class ResourceViewSet(viewsets.ModelViewSet):
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, StockOrderingFilter]
     serializer_class = ResourceSerializer
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filterset_class = ResourceFilter
@@ -168,9 +182,9 @@ class ResourceViewSet(viewsets.ModelViewSet):
     ordering = ["-created_at"]
 
     def get_queryset(self):
-        return Resource.objects.select_related("venue", "service").prefetch_related(
+        return with_stock_totals(Resource.objects.select_related("venue", "service").prefetch_related(
             "photos", "variants"
-        ).filter(is_deleted=False)
+        ).filter(is_deleted=False))
 
     def perform_create(self, serializer):
         serializer.save()
@@ -181,26 +195,8 @@ class ResourceViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["get"], url_path="stock-by-venue")
     def stock_by_venue(self, request, pk=None):
         resource = self.get_object()
-        variants = list(resource.variants.all())
-        if any(variant.option_values for variant in variants):
-            stock = [variant for variant in variants if variant.is_active and variant.option_values]
-            physical = sum(variant.total_quantity for variant in stock)
-            available = sum(variant.available_quantity for variant in stock)
-        else:
-            physical = resource.total_quantity
-            available = resource.available_quantity
-        venue = resource.venue
-        location = venue.location if venue else None
-        return Response({
-            "resource_id": resource.pk,
-            "resource_name": resource.name,
-            "venue_name": venue.name if venue else None,
-            "storage_location": location.full_address() if location else None,
-            "physical_quantity": physical,
-            "allocated_quantity": max(physical - available, 0),
-            "available_quantity": available,
-            "status": "Out of stock" if available == 0 else "Low stock" if available <= 5 else "In stock",
-        })
+        stocks = VenueStock.objects.filter(resource=resource).select_related("resource", "venue", "variant")
+        return Response(VenueStockSerializer(stocks, many=True, context=self.get_serializer_context()).data)
 
     @action(detail=False, methods=["get"])
     def dropdown(self, request):
@@ -257,7 +253,7 @@ class ResourceVariantViewSet(viewsets.ModelViewSet):
     permission_model = ResourceVariant
     serializer_class = ResourceVariantSerializer
     filterset_class = ResourceVariantFilter
-    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter, StockOrderingFilter]
     search_fields = ["resource__name", "resource__brand", "resource__category"]
     ordering_fields = ["price", "compare_at_price", "available_quantity", "total_quantity", "id"]
     ordering = ["id"]
@@ -279,7 +275,7 @@ class ResourceVariantViewSet(viewsets.ModelViewSet):
         parent = self._get_parent_resource()
         if parent is not None:
             qs = qs.filter(resource=parent)
-        return qs
+        return with_stock_totals(qs, variant=True)
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
@@ -374,3 +370,25 @@ class EntityAssignUsersAPI(views.APIView):
 
         except ValidationError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class VenueStockViewSet(viewsets.ModelViewSet):
+    serializer_class = VenueStockSerializer
+    queryset = VenueStock.objects.select_related("resource", "venue", "variant").order_by("venue_id", "resource_id", "id")
+    filterset_fields = ["venue", "resource", "variant"]
+
+
+class ResourceCategoryViewSet(viewsets.ModelViewSet):
+    queryset = ResourceCategory.objects.all().order_by("name")
+    serializer_class = ResourceCategorySerializer
+
+
+class VendorViewSet(viewsets.ModelViewSet):
+    queryset = Vendor.objects.all().order_by("name")
+    serializer_class = VendorSerializer
+
+
+class StockReceiptViewSet(viewsets.ModelViewSet):
+    queryset = StockReceipt.objects.select_related("stock", "vendor").order_by("-created_at")
+    serializer_class = StockReceiptSerializer
+    http_method_names = ["get", "post", "head", "options"]

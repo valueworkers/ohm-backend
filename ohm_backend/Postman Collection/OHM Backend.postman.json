@@ -23885,7 +23885,7 @@
                                 },
                                 {
                                     "name": "List primary bookings",
-                                    "description": "Lists the current user’s bookings (customer) or tenant bookings (staff). Supports patient, booking_type, booking_entity, status, upcoming, ongoing, past_order, start_date, and end_date filters.",
+                                    "description": "Lists the current user\u2019s bookings (customer) or tenant bookings (staff). Supports patient, booking_type, booking_entity, status, upcoming, ongoing, past_order, start_date, and end_date filters.",
                                     "event": [],
                                     "auth": {},
                                     "request": {
@@ -35264,7 +35264,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"name\": \"Examination Gloves\",\n  \"brand\": \"SafeTouch\",\n  \"category\": \"PPE\",\n  \"address\": \"Indiranagar Warehouse\",\n  \"description\": \"Powder-free medical examination gloves\",\n  \"total_quantity\": 0,\n  \"available_quantity\": 0,\n  \"rent_price_per_unit_per_day\": \"0.00\",\n  \"tags\": [\n    \"ppe\",\n    \"consumable\"\n  ],\n  \"venue\": null,\n  \"service\": null,\n  \"variants\": [\n    {\n      \"option_values\": {\n        \"Type\": \"Latex - Blue\",\n        \"Quantity\": \"Box of 100s\"\n      },\n      \"price\": \"450.00\",\n      \"compare_at_price\": \"550.00\",\n      \"total_quantity\": 30,\n      \"available_quantity\": 25,\n      \"is_active\": true\n    },\n    {\n      \"option_values\": {\n        \"Type\": \"Nitrile - Black\",\n        \"Quantity\": \"Box of 100s\"\n      },\n      \"price\": \"650.00\",\n      \"compare_at_price\": \"750.00\",\n      \"total_quantity\": 20,\n      \"available_quantity\": 20,\n      \"is_active\": true\n    }\n  ]\n}",
+                                    "raw": "{\n  \"name\": \"Examination Gloves\",\n  \"brand\": \"SafeTouch\",\n  \"address\": \"Indiranagar Warehouse\",\n  \"description\": \"Powder-free medical examination gloves\",\n  \"rent_price_per_unit_per_day\": \"0.00\",\n  \"tags\": [\n    \"ppe\",\n    \"consumable\"\n  ],\n  \"venue\": null,\n  \"service\": null,\n  \"variants\": [\n    {\n      \"option_values\": {\n        \"Type\": \"Latex - Blue\",\n        \"Quantity\": \"Box of 100s\"\n      },\n      \"price\": \"450.00\",\n      \"compare_at_price\": \"550.00\",\n      \"is_active\": true,\n      \"name\": \"Gloves size 1\",\n      \"sku\": \"{{skuPrefix}}-01\"\n    },\n    {\n      \"option_values\": {\n        \"Type\": \"Nitrile - Black\",\n        \"Quantity\": \"Box of 100s\"\n      },\n      \"price\": \"650.00\",\n      \"compare_at_price\": \"750.00\",\n      \"is_active\": true,\n      \"name\": \"Gloves size 2\",\n      \"sku\": \"{{skuPrefix}}-02\"\n    }\n  ],\n  \"categoryId\": \"{{categoryId}}\",\n  \"reorderLevel\": 5\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -35588,7 +35588,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"brand\": \"SafeTouch Pro\",\n  \"available_quantity\": 8\n}",
+                                    "raw": "{\n  \"brand\": \"SafeTouch Pro\"\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -35655,7 +35655,7 @@
                                 "method": "PUT",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"name\": \"Motorized Wheelchair\",\n  \"brand\": \"Karma\",\n  \"category\": \"Mobility\",\n  \"address\": \"Indiranagar Warehouse\",\n  \"description\": \"Foldable electric wheelchair\",\n  \"total_quantity\": 10,\n  \"available_quantity\": 8,\n  \"rent_price_per_unit_per_day\": \"500.00\",\n  \"tags\": [\n    \"mobility\",\n    \"equipment\"\n  ],\n  \"is_active\": true,\n  \"venue\": null,\n  \"service\": null,\n  \"variants\": []\n}",
+                                    "raw": "{\n  \"name\": \"Motorized Wheelchair\",\n  \"brand\": \"Karma\",\n  \"address\": \"Indiranagar Warehouse\",\n  \"description\": \"Foldable electric wheelchair\",\n  \"rent_price_per_unit_per_day\": \"500.00\",\n  \"tags\": [\n    \"mobility\",\n    \"equipment\"\n  ],\n  \"is_active\": true,\n  \"venue\": null,\n  \"service\": null,\n  \"variants\": [],\n  \"categoryId\": \"{{categoryId}}\",\n  \"reorderLevel\": 5\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -36075,7 +36075,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"option_values\": {\n    \"Type\": \"Latex - Blue\",\n    \"Quantity\": \"Box of 100s\"\n  },\n  \"price\": \"450.00\",\n  \"compare_at_price\": \"550.00\",\n  \"total_quantity\": 30,\n  \"available_quantity\": 25,\n  \"is_active\": true\n}",
+                                    "raw": "{\n  \"option_values\": {\n    \"Type\": \"Latex - Blue\",\n    \"Quantity\": \"Box of 100s\"\n  },\n  \"price\": \"450.00\",\n  \"compare_at_price\": \"550.00\",\n  \"is_active\": true,\n  \"name\": \"Latex Blue\",\n  \"sku\": \"{{variantSku}}\"\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -36321,7 +36321,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"price\": \"475.00\",\n  \"available_quantity\": 20\n}",
+                                    "raw": "{\n  \"price\": \"475.00\"\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -36390,7 +36390,7 @@
                                 "method": "PUT",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"option_values\": {\n    \"Type\": \"Latex - Blue\",\n    \"Quantity\": \"Box of 100s\"\n  },\n  \"price\": \"475.00\",\n  \"compare_at_price\": \"550.00\",\n  \"total_quantity\": 30,\n  \"available_quantity\": 20,\n  \"is_active\": true\n}",
+                                    "raw": "{\n  \"option_values\": {\n    \"Type\": \"Latex - Blue\",\n    \"Quantity\": \"Box of 100s\"\n  },\n  \"price\": \"475.00\",\n  \"compare_at_price\": \"550.00\",\n  \"is_active\": true,\n  \"name\": \"Latex Blue\",\n  \"sku\": \"{{variantSku}}\"\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -36514,7 +36514,7 @@
                                 "method": "POST",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"resource\": \"{{resourceId}}\",\n  \"option_values\": {\n    \"Seat\": \"18 inch\"\n  },\n  \"price\": \"12000.00\",\n  \"compare_at_price\": \"15000.00\",\n  \"total_quantity\": 5,\n  \"available_quantity\": 4,\n  \"is_active\": true\n}",
+                                    "raw": "{\n  \"resource\": \"{{resourceId}}\",\n  \"option_values\": {\n    \"Seat\": \"18 inch\"\n  },\n  \"price\": \"12000.00\",\n  \"compare_at_price\": \"15000.00\",\n  \"is_active\": true,\n  \"name\": \"Latex Blue\",\n  \"sku\": \"{{variantSku}}\"\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -36761,7 +36761,7 @@
                                 "method": "PATCH",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"available_quantity\": 3,\n  \"is_active\": true\n}",
+                                    "raw": "{\n  \"is_active\": true\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -36828,7 +36828,7 @@
                                 "method": "PUT",
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"resource\": \"{{resourceId}}\",\n  \"option_values\": {\n    \"Seat\": \"18 inch\"\n  },\n  \"price\": \"12500.00\",\n  \"compare_at_price\": \"15000.00\",\n  \"total_quantity\": 5,\n  \"available_quantity\": 3,\n  \"is_active\": true\n}",
+                                    "raw": "{\n  \"resource\": \"{{resourceId}}\",\n  \"option_values\": {\n    \"Seat\": \"18 inch\"\n  },\n  \"price\": \"12500.00\",\n  \"compare_at_price\": \"15000.00\",\n  \"is_active\": true,\n  \"name\": \"Latex Blue\",\n  \"sku\": \"{{variantSku}}\"\n}",
                                     "options": {
                                         "raw": {
                                             "language": "json"
@@ -38753,6 +38753,572 @@
                         }
                     ],
                     "auth": {}
+                },
+                {
+                    "name": "Resource Categories",
+                    "item": [
+                        {
+                            "name": "Create category",
+                            "description": "",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resource-categories/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resource-categories"
+                                    ]
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"name\": \"PPE\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "List categories",
+                            "description": "",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resource-categories/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resource-categories"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Get category",
+                            "description": "",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resource-categories/{{categoryId}}/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resource-categories",
+                                        "{{categoryId}}"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        }
+                    ]
+                },
+                {
+                    "name": "Vendors",
+                    "item": [
+                        {
+                            "name": "Create vendor",
+                            "description": "",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/vendors/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "vendors"
+                                    ]
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"name\": \"Medical Supplies\",\n  \"phone\": \"9876543210\",\n  \"gstin\": \"\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "List vendors",
+                            "description": "",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/vendors/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "vendors"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Get vendor",
+                            "description": "",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/vendors/{{vendorId}}/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "vendors",
+                                        "{{vendorId}}"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        }
+                    ]
+                },
+                {
+                    "name": "Venue Stock",
+                    "item": [
+                        {
+                            "name": "Create stock balance",
+                            "description": "",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/venue-stocks/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "venue-stocks"
+                                    ]
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"resource_id\": \"{{resourceId}}\",\n  \"venue_id\": \"{{venueId}}\",\n  \"variant_id\": null,\n  \"storage_location\": \"Store A\",\n  \"physical_quantity\": 0,\n  \"allocated_quantity\": 0\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "List stock balances",
+                            "description": "",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/venue-stocks/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "venue-stocks"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Get stock balance",
+                            "description": "",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/venue-stocks/{{venueStockId}}/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "venue-stocks",
+                                        "{{venueStockId}}"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Update stock balance",
+                            "description": "",
+                            "request": {
+                                "method": "PATCH",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/venue-stocks/{{venueStockId}}/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "venue-stocks",
+                                        "{{venueStockId}}"
+                                    ]
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n  \"allocated_quantity\": 2\n}",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Stock by venue",
+                            "description": "",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/venues/{{venueId}}/stock-by-venue/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "venues",
+                                        "{{venueId}}",
+                                        "stock-by-venue"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Stock by resource",
+                            "description": "",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/resources/{{resourceId}}/stock-by-venue/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "resources",
+                                        "{{resourceId}}",
+                                        "stock-by-venue"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        }
+                    ]
+                },
+                {
+                    "name": "Stock Receipts",
+                    "item": [
+                        {
+                            "name": "Receive stock",
+                            "description": "Select an invoice file (PDF, JPG, PNG or WebP, up to 10 MB). Receiving increases physical stock.",
+                            "request": {
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/stock-receipts/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "stock-receipts"
+                                    ]
+                                },
+                                "body": {
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "stock",
+                                            "value": "{{venueStockId}}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "vendor",
+                                            "value": "{{vendorId}}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "quantity",
+                                            "value": "10",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "unit_cost",
+                                            "value": "125.00",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "gst_type",
+                                            "value": "INTRASTATE",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "gst_rate",
+                                            "value": "18",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "invoice_number",
+                                            "value": "INV-001",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "invoice_date",
+                                            "value": "2026-12-30",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "invoice_file",
+                                            "type": "file",
+                                            "src": []
+                                        }
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "List receipts",
+                            "description": "",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/stock-receipts/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "stock-receipts"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Get receipt",
+                            "description": "",
+                            "request": {
+                                "method": "GET",
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/catalog/stock-receipts/{{receiptId}}/",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "api",
+                                        "catalog",
+                                        "stock-receipts",
+                                        "{{receiptId}}"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        }
+                    ]
                 }
             ],
             "event": [
@@ -50412,7 +50978,7 @@
                     "item": [
                         {
                             "name": "Public: review sent quote",
-                            "description": "Uses the buyer’s quote accept token. No login required.",
+                            "description": "Uses the buyer\u2019s quote accept token. No login required.",
                             "event": [],
                             "auth": {},
                             "request": {

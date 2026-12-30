@@ -10,6 +10,10 @@ from .views import (
     ResourceViewSet,
     ServiceViewSet,
     VenueViewSet,
+    VenueStockViewSet,
+    ResourceCategoryViewSet,
+    VendorViewSet,
+    StockReceiptViewSet,
 )
 
 app_name = "catalog"
@@ -19,6 +23,10 @@ router.register(r"public-venues", PublicVenueViewSet, basename="public-venue")
 router.register(r"public-services", PublicServiceViewSet, basename="public-service")
 router.register(r"venues", VenueViewSet, basename="venue")
 router.register(r"services", ServiceViewSet, basename="service")
+router.register(r"resource-categories", ResourceCategoryViewSet, basename="resource-category")
+router.register(r"vendors", VendorViewSet, basename="vendor")
+router.register(r"stock-receipts", StockReceiptViewSet, basename="stock-receipt")
+router.register(r"venue-stocks", VenueStockViewSet, basename="venue-stock")
 router.register(r"resources", ResourceViewSet, basename="resource")
 router.register(r"resource-variants", ResourceVariantViewSet, basename="resource-variant")
 router.register(r"photos", PhotoViewSet, basename="photo")

@@ -10,7 +10,7 @@ from rest_framework import serializers
 from apps.billing.models import Location
 from apps.billing.utils import resolve_venue_location_info
 from .constants import ALLOWED_PHOTO_EXTENSIONS, MAX_PHOTO_SIZE_BYTES, EntityType
-from .models import Photos, Resource, ResourceVariant, Service, Venue
+from .models import Photos, Resource, ResourceVariant, Service, Venue, VenueStock, ResourceCategory, Vendor, StockReceipt
 
 User = get_user_model()
 
@@ -410,6 +410,19 @@ class ServiceDropdownSerializer(serializers.ModelSerializer):
 class _BaseResourceVariantSerializer(serializers.ModelSerializer):
     """Shared validation for standalone and nested resource variant serializers."""
 
+    total_quantity = serializers.IntegerField(read_only=True)
+    available_quantity = serializers.IntegerField(read_only=True)
+
+    def validate(self, attrs):
+        if self.instance is None and not attrs.get("id"):
+            errors = {}
+            for field in ("name", "sku"):
+                if not attrs.get(field):
+                    errors[field] = "This field is required."
+            if errors:
+                raise serializers.ValidationError(errors)
+        return attrs
+
     def validate_option_values(self, value):
         if value is not None and not isinstance(value, dict):
             raise serializers.ValidationError("option_values must be a JSON object.")
@@ -425,15 +438,6 @@ class _BaseResourceVariantSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Compare at price cannot be negative.")
         return value
 
-    def validate(self, attrs):
-        total = attrs.get("total_quantity", getattr(self.instance, "total_quantity", 0))
-        avail = attrs.get("available_quantity", getattr(self.instance, "available_quantity", 0))
-        if avail > total:
-            raise serializers.ValidationError({
-                "available_quantity": "Available quantity cannot exceed total quantity."
-            })
-        return attrs
-
 
 class ResourceVariantInlineSerializer(_BaseResourceVariantSerializer):
     id = serializers.IntegerField(required=False)
@@ -443,6 +447,8 @@ class ResourceVariantInlineSerializer(_BaseResourceVariantSerializer):
         fields = [
             "id",
             "option_values",
+            "name",
+            "sku",
             "price",
             "compare_at_price",
             "total_quantity",
@@ -465,6 +471,8 @@ class ResourceVariantSerializer(_BaseResourceVariantSerializer):
             "resource",
             "resource_name",
             "option_values",
+            "name",
+            "sku",
             "price",
             "compare_at_price",
             "total_quantity",
@@ -488,6 +496,13 @@ class ResourceVariantSerializer(_BaseResourceVariantSerializer):
 
 
 class ResourceSerializer(serializers.ModelSerializer):
+    categoryId = serializers.PrimaryKeyRelatedField(
+        source="category_ref", queryset=ResourceCategory.objects.all(), required=False, allow_null=True,
+    )
+    reorderLevel = serializers.IntegerField(source="reorder_level", min_value=0, required=False)
+    total_quantity = serializers.IntegerField(read_only=True)
+    available_quantity = serializers.IntegerField(read_only=True)
+
     photos = PhotosSerializer(many=True, read_only=True)
     variants = ResourceVariantInlineSerializer(many=True, required=False)
     has_variants = serializers.BooleanField(read_only=True)
@@ -501,6 +516,8 @@ class ResourceSerializer(serializers.ModelSerializer):
             "name",
             "brand",
             "category",
+            "categoryId",
+            "reorderLevel",
             "address",
             "description",
             "total_quantity",
@@ -545,12 +562,8 @@ class ResourceSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        total = attrs.get("total_quantity", getattr(self.instance, "total_quantity", 1))
-        avail = attrs.get("available_quantity", getattr(self.instance, "available_quantity", 1))
-        if avail > total:
-            raise serializers.ValidationError({
-                "available_quantity": "Available quantity cannot exceed total quantity."
-            })
+        if self.instance is None and not attrs.get("category_ref"):
+            raise serializers.ValidationError({"categoryId": "This field is required."})
         return attrs
 
     def _attach_photos(self, resource, photos_data, *, mark_first_primary):
@@ -597,6 +610,8 @@ class ResourceSerializer(serializers.ModelSerializer):
         photos_data = request.FILES.getlist("photos") if request else []
         variants_data = validated_data.pop("variants", None)
 
+        if validated_data.get("category_ref"):
+            validated_data["category"] = validated_data["category_ref"].name
         resource = Resource.objects.create(**validated_data)
 
         if variants_data:
@@ -617,6 +632,8 @@ class ResourceSerializer(serializers.ModelSerializer):
         photos_data = request.FILES.getlist("photos") if request else []
         variants_data = validated_data.pop("variants", None)
 
+        if validated_data.get("category_ref"):
+            validated_data["category"] = validated_data["category_ref"].name
         instance = super().update(instance, validated_data)
 
         if variants_data is not None:
@@ -627,6 +644,9 @@ class ResourceSerializer(serializers.ModelSerializer):
 
 
 class ResourceDropdownSerializer(serializers.ModelSerializer):
+    total_quantity = serializers.IntegerField(read_only=True)
+    available_quantity = serializers.IntegerField(read_only=True)
+
     has_variants = serializers.BooleanField(read_only=True)
     variants = ResourceVariantInlineSerializer(many=True, read_only=True)
 
@@ -696,3 +716,87 @@ class ResourceBulkImportSerializer(serializers.Serializer):
         if value.size > 10 * 1024 * 1024:
             raise serializers.ValidationError("File must be no larger than 10 MB.")
         return value
+
+
+class VenueStockSerializer(serializers.ModelSerializer):
+    resource_id = serializers.PrimaryKeyRelatedField(source="resource", queryset=Resource.objects.all())
+    venue_id = serializers.PrimaryKeyRelatedField(source="venue", queryset=Venue.objects.all(), write_only=True, allow_null=True, required=False)
+    variant_id = serializers.PrimaryKeyRelatedField(
+        source="variant", queryset=ResourceVariant.objects.all(), allow_null=True, required=False,
+    )
+    resource_name = serializers.CharField(source="resource.name", read_only=True)
+    venue_name = serializers.CharField(source="venue.name", read_only=True, allow_null=True)
+    available_quantity = serializers.IntegerField(read_only=True)
+    status = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = VenueStock
+        fields = [
+            "id", "resource_id", "resource_name", "venue_id", "venue_name", "variant_id",
+            "storage_location", "physical_quantity", "allocated_quantity",
+            "available_quantity", "status",
+        ]
+        read_only_fields = ["id"]
+
+    def validate(self, attrs):
+        instance = self.instance
+        resource = attrs.get("resource", getattr(instance, "resource", None))
+        venue = attrs.get("venue", getattr(instance, "venue", None))
+        variant = attrs.get("variant", getattr(instance, "variant", None))
+        physical = attrs.get("physical_quantity", getattr(instance, "physical_quantity", 0))
+        allocated = attrs.get("allocated_quantity", getattr(instance, "allocated_quantity", 0))
+        if variant and resource and variant.resource_id != resource.pk:
+            raise serializers.ValidationError({"variant_id": "Variant must belong to the selected resource."})
+        if allocated > physical:
+            raise serializers.ValidationError({"allocated_quantity": "Cannot exceed physical quantity."})
+        location = attrs.get("storage_location", getattr(instance, "storage_location", ""))
+        if resource and venue:
+            existing = VenueStock.objects.filter(
+                resource=resource, venue=venue, variant=variant, storage_location=location,
+            )
+            if instance:
+                existing = existing.exclude(pk=instance.pk)
+            if existing.exists():
+                raise serializers.ValidationError("Stock already exists for this venue, resource, variant and storage location.")
+        return attrs
+
+
+class ResourceCategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ResourceCategory
+        fields = ["id", "name"]
+
+
+class VendorSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Vendor
+        fields = ["id", "name", "phone", "gstin"]
+
+
+class StockReceiptSerializer(serializers.ModelSerializer):
+    cgst_rate = serializers.DecimalField(max_digits=6, decimal_places=2, read_only=True)
+    sgst_rate = serializers.DecimalField(max_digits=6, decimal_places=2, read_only=True)
+    igst_rate = serializers.DecimalField(max_digits=6, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = StockReceipt
+        fields = [
+            "id", "stock", "vendor", "quantity", "unit_cost", "gst_type", "gst_rate",
+            "cgst_rate", "sgst_rate", "igst_rate", "invoice_number", "invoice_date",
+            "invoice_file", "created_at",
+        ]
+        read_only_fields = ["id", "created_at"]
+
+    def validate(self, attrs):
+        if attrs.get("gst_type", StockReceipt.GSTType.NONE) == StockReceipt.GSTType.NONE and attrs.get("gst_rate", 0):
+            raise serializers.ValidationError({"gst_rate": "GST rate must be zero for no GST."})
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        stock = VenueStock.objects.select_for_update().get(pk=validated_data["stock"].pk)
+        validated_data["stock"] = stock
+        receipt = StockReceipt.objects.create(**validated_data)
+        stock.physical_quantity += receipt.quantity
+        stock.save(update_fields=["physical_quantity", "updated_at"])
+        return receipt
