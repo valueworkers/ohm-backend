@@ -800,3 +800,37 @@ class StockReceiptSerializer(serializers.ModelSerializer):
         stock.physical_quantity += receipt.quantity
         stock.save(update_fields=["physical_quantity", "updated_at"])
         return receipt
+
+
+class ReceiveStockSerializer(serializers.Serializer):
+    venue_id = serializers.PrimaryKeyRelatedField(source="venue", queryset=Venue.objects.all())
+    storage_location = serializers.CharField(default="", required=False, allow_blank=True)
+    quantity = serializers.IntegerField(min_value=1)
+    vendor = serializers.PrimaryKeyRelatedField(queryset=Vendor.objects.all())
+    unit_cost = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0)
+    gst_type = serializers.ChoiceField(choices=StockReceipt.GSTType.choices, default="NONE")
+    gst_rate = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=100, default=0)
+    invoice_number = serializers.CharField(max_length=100)
+    invoice_date = serializers.DateField()
+    invoice_file = serializers.FileField()
+
+    def validate(self, attrs):
+        if attrs["gst_type"] == "NONE" and attrs["gst_rate"]:
+            raise serializers.ValidationError({"gst_rate": "Must be zero for no GST."})
+        from .models import validate_invoice_size
+        from django.core.validators import FileExtensionValidator
+        validate_invoice_size(attrs["invoice_file"])
+        FileExtensionValidator(["pdf", "jpg", "jpeg", "png", "webp"])(attrs["invoice_file"])
+        return attrs
+
+
+def receive_stock(resource, variant, data):
+    venue = data.pop("venue")
+    location = data.pop("storage_location", "")
+    stock, _ = VenueStock.objects.get_or_create(
+        resource=resource, variant=variant, venue=venue, storage_location=location,
+    )
+    stock = VenueStock.objects.select_for_update().get(pk=stock.pk)
+    StockReceipt.objects.create(stock=stock, **data)
+    stock.physical_quantity += data["quantity"]
+    stock.save(update_fields=["physical_quantity", "updated_at"])

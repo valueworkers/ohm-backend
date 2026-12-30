@@ -1,3 +1,4 @@
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator, RegexValidator
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
 from django.contrib.contenttypes.models import ContentType
@@ -178,6 +179,10 @@ class Resource(models.Model):
     is_deleted = models.BooleanField(default=False)
 
     venue = models.ForeignKey(Venue, on_delete=models.SET_NULL, null=True, blank=True, related_name="resources_of_venue")
+    venues = models.ManyToManyField(
+        Venue, through="VenueStock", through_fields=("resource", "venue"),
+        related_name="stock_resources",
+    )
     service = models.ForeignKey(Service, on_delete=models.SET_NULL, null=True, blank=True, related_name="resources_of_service")
 
     created_at = models.DateTimeField(auto_now_add=True)

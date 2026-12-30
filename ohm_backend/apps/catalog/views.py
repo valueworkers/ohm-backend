@@ -1,5 +1,6 @@
 import json
 
+from django.db import transaction
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -20,7 +21,7 @@ from apps.accounts.permissions import (
 
 from .bulk_import import build_resource_import_template, import_resource_workbook
 from .filters import ResourceFilter, ResourceVariantFilter, ServiceFilter, VenueFilter
-from .models import Photos, Resource, ResourceVariant, Service, Venue, VenueStock, ResourceCategory, Vendor, StockReceipt
+from .models import Photos, Resource, ResourceVariant, Service, Venue, VenueStock, ResourceCategory, Vendor
 from .serializers import (
     EntityAssignUsersSerializer,
     PhotoUploadSerializer,
@@ -36,7 +37,8 @@ from .serializers import (
     VenueStockSerializer,
     ResourceCategorySerializer,
     VendorSerializer,
-    StockReceiptSerializer,
+    ReceiveStockSerializer,
+    receive_stock,
 )
 from .services import EntityAssignmentService, PhotoService
 from .stock import StockOrderingFilter, with_stock_totals
@@ -164,6 +166,25 @@ class PublicServiceViewSet(ServiceViewSet):
         return Response(ServiceDropdownSerializer(queryset, many=True).data)
 
 
+def receive_requested_stock(request, resource, variant=None):
+    payload = request.data.get("receipt")
+    if payload is None:
+        return
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except ValueError:
+            raise DRFValidationError({"receipt": "Invalid JSON."})
+    if not isinstance(payload, dict):
+        raise DRFValidationError({"receipt": "Expected an object."})
+    payload = dict(payload)
+    if "invoice_file" in request.FILES:
+        payload["invoice_file"] = request.FILES["invoice_file"]
+    serializer = ReceiveStockSerializer(data=payload)
+    serializer.is_valid(raise_exception=True)
+    receive_stock(resource, variant, dict(serializer.validated_data))
+
+
 class ResourceViewSet(viewsets.ModelViewSet):
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, StockOrderingFilter]
     serializer_class = ResourceSerializer
@@ -186,8 +207,15 @@ class ResourceViewSet(viewsets.ModelViewSet):
             "photos", "variants"
         ).filter(is_deleted=False))
 
+    @transaction.atomic
     def perform_create(self, serializer):
-        serializer.save()
+        resource = serializer.save()
+        receive_requested_stock(self.request, resource)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        resource = serializer.save()
+        receive_requested_stock(self.request, resource)
 
     def perform_destroy(self, instance):
         instance.soft_delete()
@@ -257,6 +285,16 @@ class ResourceVariantViewSet(viewsets.ModelViewSet):
     search_fields = ["resource__name", "resource__brand", "resource__category"]
     ordering_fields = ["price", "compare_at_price", "available_quantity", "total_quantity", "id"]
     ordering = ["id"]
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        variant = serializer.save()
+        receive_requested_stock(self.request, variant.resource, variant)
+
+    @transaction.atomic
+    def perform_update(self, serializer):
+        variant = serializer.save()
+        receive_requested_stock(self.request, variant.resource, variant)
 
     def _get_parent_resource(self):
         resource_pk = self.kwargs.get("resource_pk")
@@ -372,12 +410,6 @@ class EntityAssignUsersAPI(views.APIView):
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
 
-class VenueStockViewSet(viewsets.ModelViewSet):
-    serializer_class = VenueStockSerializer
-    queryset = VenueStock.objects.select_related("resource", "venue", "variant").order_by("venue_id", "resource_id", "id")
-    filterset_fields = ["venue", "resource", "variant"]
-
-
 class ResourceCategoryViewSet(viewsets.ModelViewSet):
     queryset = ResourceCategory.objects.all().order_by("name")
     serializer_class = ResourceCategorySerializer
@@ -386,9 +418,3 @@ class ResourceCategoryViewSet(viewsets.ModelViewSet):
 class VendorViewSet(viewsets.ModelViewSet):
     queryset = Vendor.objects.all().order_by("name")
     serializer_class = VendorSerializer
-
-
-class StockReceiptViewSet(viewsets.ModelViewSet):
-    queryset = StockReceipt.objects.select_related("stock", "vendor").order_by("-created_at")
-    serializer_class = StockReceiptSerializer
-    http_method_names = ["get", "post", "head", "options"]

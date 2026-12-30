@@ -35263,13 +35263,74 @@
                                 },
                                 "method": "POST",
                                 "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"name\": \"Examination Gloves\",\n  \"brand\": \"SafeTouch\",\n  \"address\": \"Indiranagar Warehouse\",\n  \"description\": \"Powder-free medical examination gloves\",\n  \"rent_price_per_unit_per_day\": \"0.00\",\n  \"tags\": [\n    \"ppe\",\n    \"consumable\"\n  ],\n  \"venue\": null,\n  \"service\": null,\n  \"variants\": [\n    {\n      \"option_values\": {\n        \"Type\": \"Latex - Blue\",\n        \"Quantity\": \"Box of 100s\"\n      },\n      \"price\": \"450.00\",\n      \"compare_at_price\": \"550.00\",\n      \"is_active\": true,\n      \"name\": \"Gloves size 1\",\n      \"sku\": \"{{skuPrefix}}-01\"\n    },\n    {\n      \"option_values\": {\n        \"Type\": \"Nitrile - Black\",\n        \"Quantity\": \"Box of 100s\"\n      },\n      \"price\": \"650.00\",\n      \"compare_at_price\": \"750.00\",\n      \"is_active\": true,\n      \"name\": \"Gloves size 2\",\n      \"sku\": \"{{skuPrefix}}-02\"\n    }\n  ],\n  \"categoryId\": \"{{categoryId}}\",\n  \"reorderLevel\": 5\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "name",
+                                            "value": "Examination Gloves",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "brand",
+                                            "value": "SafeTouch",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "address",
+                                            "value": "Indiranagar Warehouse",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "description",
+                                            "value": "Powder-free medical examination gloves",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "rent_price_per_unit_per_day",
+                                            "value": "0.00",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "tags",
+                                            "value": "[\"ppe\", \"consumable\"]",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "venue",
+                                            "value": "None",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "service",
+                                            "value": "None",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "variants",
+                                            "value": "[{\"option_values\": {\"Type\": \"Latex - Blue\", \"Quantity\": \"Box of 100s\"}, \"price\": \"450.00\", \"compare_at_price\": \"550.00\", \"is_active\": true, \"name\": \"Gloves size 1\", \"sku\": \"{{skuPrefix}}-01\"}, {\"option_values\": {\"Type\": \"Nitrile - Black\", \"Quantity\": \"Box of 100s\"}, \"price\": \"650.00\", \"compare_at_price\": \"750.00\", \"is_active\": true, \"name\": \"Gloves size 2\", \"sku\": \"{{skuPrefix}}-02\"}]",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "categoryId",
+                                            "value": "{{categoryId}}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "reorderLevel",
+                                            "value": "5",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "receipt",
+                                            "value": "{\"venue_id\": \"{{venueId}}\", \"storage_location\": \"Store A\", \"quantity\": 10, \"vendor\": \"{{vendorId}}\", \"unit_cost\": \"125.00\", \"gst_type\": \"INTRASTATE\", \"gst_rate\": \"18\", \"invoice_number\": \"INV-001\", \"invoice_date\": \"2026-12-30\"}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "invoice_file",
+                                            "type": "file",
+                                            "src": []
                                         }
-                                    }
+                                    ]
                                 },
                                 "header": [
                                     {
@@ -35282,12 +35343,6 @@
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
                                         "description": "Tenant schema slug",
-                                        "type": "string"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json",
-                                        "description": "",
                                         "type": "string"
                                     }
                                 ],
@@ -35587,13 +35642,19 @@
                                 },
                                 "method": "PATCH",
                                 "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"brand\": \"SafeTouch Pro\"\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "receipt",
+                                            "value": "{\"venue_id\": \"{{venueId}}\", \"storage_location\": \"Store A\", \"quantity\": 10, \"vendor\": \"{{vendorId}}\", \"unit_cost\": \"125.00\", \"gst_type\": \"INTRASTATE\", \"gst_rate\": \"18\", \"invoice_number\": \"INV-001\", \"invoice_date\": \"2026-12-30\"}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "invoice_file",
+                                            "type": "file",
+                                            "src": []
                                         }
-                                    }
+                                    ]
                                 },
                                 "header": [
                                     {
@@ -35606,12 +35667,6 @@
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
                                         "description": "Tenant schema slug",
-                                        "type": "string"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json",
-                                        "description": "",
                                         "type": "string"
                                     }
                                 ],
@@ -36074,13 +36129,49 @@
                                 },
                                 "method": "POST",
                                 "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"option_values\": {\n    \"Type\": \"Latex - Blue\",\n    \"Quantity\": \"Box of 100s\"\n  },\n  \"price\": \"450.00\",\n  \"compare_at_price\": \"550.00\",\n  \"is_active\": true,\n  \"name\": \"Latex Blue\",\n  \"sku\": \"{{variantSku}}\"\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "option_values",
+                                            "value": "{\"Type\": \"Latex - Blue\", \"Quantity\": \"Box of 100s\"}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "price",
+                                            "value": "450.00",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "compare_at_price",
+                                            "value": "550.00",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "True",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "name",
+                                            "value": "Latex Blue",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "sku",
+                                            "value": "{{variantSku}}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "receipt",
+                                            "value": "{\"venue_id\": \"{{venueId}}\", \"storage_location\": \"Store A\", \"quantity\": 10, \"vendor\": \"{{vendorId}}\", \"unit_cost\": \"125.00\", \"gst_type\": \"INTRASTATE\", \"gst_rate\": \"18\", \"invoice_number\": \"INV-001\", \"invoice_date\": \"2026-12-30\"}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "invoice_file",
+                                            "type": "file",
+                                            "src": []
                                         }
-                                    }
+                                    ]
                                 },
                                 "header": [
                                     {
@@ -36093,12 +36184,6 @@
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
                                         "description": "Tenant schema slug",
-                                        "type": "string"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json",
-                                        "description": "",
                                         "type": "string"
                                     }
                                 ],
@@ -36320,13 +36405,19 @@
                                 },
                                 "method": "PATCH",
                                 "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"price\": \"475.00\"\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "receipt",
+                                            "value": "{\"venue_id\": \"{{venueId}}\", \"storage_location\": \"Store A\", \"quantity\": 10, \"vendor\": \"{{vendorId}}\", \"unit_cost\": \"125.00\", \"gst_type\": \"INTRASTATE\", \"gst_rate\": \"18\", \"invoice_number\": \"INV-001\", \"invoice_date\": \"2026-12-30\"}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "invoice_file",
+                                            "type": "file",
+                                            "src": []
                                         }
-                                    }
+                                    ]
                                 },
                                 "header": [
                                     {
@@ -36339,12 +36430,6 @@
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
                                         "description": "Tenant schema slug",
-                                        "type": "string"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json",
-                                        "description": "",
                                         "type": "string"
                                     }
                                 ],
@@ -36513,13 +36598,54 @@
                                 },
                                 "method": "POST",
                                 "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"resource\": \"{{resourceId}}\",\n  \"option_values\": {\n    \"Seat\": \"18 inch\"\n  },\n  \"price\": \"12000.00\",\n  \"compare_at_price\": \"15000.00\",\n  \"is_active\": true,\n  \"name\": \"Latex Blue\",\n  \"sku\": \"{{variantSku}}\"\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "resource",
+                                            "value": "{{resourceId}}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "option_values",
+                                            "value": "{\"Seat\": \"18 inch\"}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "price",
+                                            "value": "12000.00",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "compare_at_price",
+                                            "value": "15000.00",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "is_active",
+                                            "value": "True",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "name",
+                                            "value": "Latex Blue",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "sku",
+                                            "value": "{{variantSku}}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "receipt",
+                                            "value": "{\"venue_id\": \"{{venueId}}\", \"storage_location\": \"Store A\", \"quantity\": 10, \"vendor\": \"{{vendorId}}\", \"unit_cost\": \"125.00\", \"gst_type\": \"INTRASTATE\", \"gst_rate\": \"18\", \"invoice_number\": \"INV-001\", \"invoice_date\": \"2026-12-30\"}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "invoice_file",
+                                            "type": "file",
+                                            "src": []
                                         }
-                                    }
+                                    ]
                                 },
                                 "header": [
                                     {
@@ -36532,12 +36658,6 @@
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
                                         "description": "Tenant schema slug",
-                                        "type": "string"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json",
-                                        "description": "",
                                         "type": "string"
                                     }
                                 ],
@@ -36760,13 +36880,19 @@
                                 },
                                 "method": "PATCH",
                                 "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"is_active\": true\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
+                                    "mode": "formdata",
+                                    "formdata": [
+                                        {
+                                            "key": "receipt",
+                                            "value": "{\"venue_id\": \"{{venueId}}\", \"storage_location\": \"Store A\", \"quantity\": 10, \"vendor\": \"{{vendorId}}\", \"unit_cost\": \"125.00\", \"gst_type\": \"INTRASTATE\", \"gst_rate\": \"18\", \"invoice_number\": \"INV-001\", \"invoice_date\": \"2026-12-30\"}",
+                                            "type": "text"
+                                        },
+                                        {
+                                            "key": "invoice_file",
+                                            "type": "file",
+                                            "src": []
                                         }
-                                    }
+                                    ]
                                 },
                                 "header": [
                                     {
@@ -36779,12 +36905,6 @@
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
                                         "description": "Tenant schema slug",
-                                        "type": "string"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json",
-                                        "description": "",
                                         "type": "string"
                                     }
                                 ],
@@ -38959,360 +39079,6 @@
                                         "catalog",
                                         "vendors",
                                         "{{vendorId}}"
-                                    ]
-                                }
-                            },
-                            "response": []
-                        }
-                    ]
-                },
-                {
-                    "name": "Venue Stock",
-                    "item": [
-                        {
-                            "name": "Create stock balance",
-                            "description": "",
-                            "request": {
-                                "method": "POST",
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json"
-                                    },
-                                    {
-                                        "key": "X-Tenant",
-                                        "value": "{{tenantSlug}}"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/catalog/venue-stocks/",
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "path": [
-                                        "api",
-                                        "catalog",
-                                        "venue-stocks"
-                                    ]
-                                },
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"resource_id\": \"{{resourceId}}\",\n  \"venue_id\": \"{{venueId}}\",\n  \"variant_id\": null,\n  \"storage_location\": \"Store A\",\n  \"physical_quantity\": 0,\n  \"allocated_quantity\": 0\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                }
-                            },
-                            "response": []
-                        },
-                        {
-                            "name": "List stock balances",
-                            "description": "",
-                            "request": {
-                                "method": "GET",
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json"
-                                    },
-                                    {
-                                        "key": "X-Tenant",
-                                        "value": "{{tenantSlug}}"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/catalog/venue-stocks/",
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "path": [
-                                        "api",
-                                        "catalog",
-                                        "venue-stocks"
-                                    ]
-                                }
-                            },
-                            "response": []
-                        },
-                        {
-                            "name": "Get stock balance",
-                            "description": "",
-                            "request": {
-                                "method": "GET",
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json"
-                                    },
-                                    {
-                                        "key": "X-Tenant",
-                                        "value": "{{tenantSlug}}"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/catalog/venue-stocks/{{venueStockId}}/",
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "path": [
-                                        "api",
-                                        "catalog",
-                                        "venue-stocks",
-                                        "{{venueStockId}}"
-                                    ]
-                                }
-                            },
-                            "response": []
-                        },
-                        {
-                            "name": "Update stock balance",
-                            "description": "",
-                            "request": {
-                                "method": "PATCH",
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json"
-                                    },
-                                    {
-                                        "key": "X-Tenant",
-                                        "value": "{{tenantSlug}}"
-                                    },
-                                    {
-                                        "key": "Content-Type",
-                                        "value": "application/json"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/catalog/venue-stocks/{{venueStockId}}/",
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "path": [
-                                        "api",
-                                        "catalog",
-                                        "venue-stocks",
-                                        "{{venueStockId}}"
-                                    ]
-                                },
-                                "body": {
-                                    "mode": "raw",
-                                    "raw": "{\n  \"allocated_quantity\": 2\n}",
-                                    "options": {
-                                        "raw": {
-                                            "language": "json"
-                                        }
-                                    }
-                                }
-                            },
-                            "response": []
-                        },
-                        {
-                            "name": "Stock by venue",
-                            "description": "",
-                            "request": {
-                                "method": "GET",
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json"
-                                    },
-                                    {
-                                        "key": "X-Tenant",
-                                        "value": "{{tenantSlug}}"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/catalog/venues/{{venueId}}/stock-by-venue/",
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "path": [
-                                        "api",
-                                        "catalog",
-                                        "venues",
-                                        "{{venueId}}",
-                                        "stock-by-venue"
-                                    ]
-                                }
-                            },
-                            "response": []
-                        },
-                        {
-                            "name": "Stock by resource",
-                            "description": "",
-                            "request": {
-                                "method": "GET",
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json"
-                                    },
-                                    {
-                                        "key": "X-Tenant",
-                                        "value": "{{tenantSlug}}"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/catalog/resources/{{resourceId}}/stock-by-venue/",
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "path": [
-                                        "api",
-                                        "catalog",
-                                        "resources",
-                                        "{{resourceId}}",
-                                        "stock-by-venue"
-                                    ]
-                                }
-                            },
-                            "response": []
-                        }
-                    ]
-                },
-                {
-                    "name": "Stock Receipts",
-                    "item": [
-                        {
-                            "name": "Receive stock",
-                            "description": "Select an invoice file (PDF, JPG, PNG or WebP, up to 10 MB). Receiving increases physical stock.",
-                            "request": {
-                                "method": "POST",
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json"
-                                    },
-                                    {
-                                        "key": "X-Tenant",
-                                        "value": "{{tenantSlug}}"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/catalog/stock-receipts/",
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "path": [
-                                        "api",
-                                        "catalog",
-                                        "stock-receipts"
-                                    ]
-                                },
-                                "body": {
-                                    "mode": "formdata",
-                                    "formdata": [
-                                        {
-                                            "key": "stock",
-                                            "value": "{{venueStockId}}",
-                                            "type": "text"
-                                        },
-                                        {
-                                            "key": "vendor",
-                                            "value": "{{vendorId}}",
-                                            "type": "text"
-                                        },
-                                        {
-                                            "key": "quantity",
-                                            "value": "10",
-                                            "type": "text"
-                                        },
-                                        {
-                                            "key": "unit_cost",
-                                            "value": "125.00",
-                                            "type": "text"
-                                        },
-                                        {
-                                            "key": "gst_type",
-                                            "value": "INTRASTATE",
-                                            "type": "text"
-                                        },
-                                        {
-                                            "key": "gst_rate",
-                                            "value": "18",
-                                            "type": "text"
-                                        },
-                                        {
-                                            "key": "invoice_number",
-                                            "value": "INV-001",
-                                            "type": "text"
-                                        },
-                                        {
-                                            "key": "invoice_date",
-                                            "value": "2026-12-30",
-                                            "type": "text"
-                                        },
-                                        {
-                                            "key": "invoice_file",
-                                            "type": "file",
-                                            "src": []
-                                        }
-                                    ]
-                                }
-                            },
-                            "response": []
-                        },
-                        {
-                            "name": "List receipts",
-                            "description": "",
-                            "request": {
-                                "method": "GET",
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json"
-                                    },
-                                    {
-                                        "key": "X-Tenant",
-                                        "value": "{{tenantSlug}}"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/catalog/stock-receipts/",
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "path": [
-                                        "api",
-                                        "catalog",
-                                        "stock-receipts"
-                                    ]
-                                }
-                            },
-                            "response": []
-                        },
-                        {
-                            "name": "Get receipt",
-                            "description": "",
-                            "request": {
-                                "method": "GET",
-                                "header": [
-                                    {
-                                        "key": "Accept",
-                                        "value": "application/json"
-                                    },
-                                    {
-                                        "key": "X-Tenant",
-                                        "value": "{{tenantSlug}}"
-                                    }
-                                ],
-                                "url": {
-                                    "raw": "{{baseUrl}}/api/catalog/stock-receipts/{{receiptId}}/",
-                                    "host": [
-                                        "{{baseUrl}}"
-                                    ],
-                                    "path": [
-                                        "api",
-                                        "catalog",
-                                        "stock-receipts",
-                                        "{{receiptId}}"
                                     ]
                                 }
                             },
