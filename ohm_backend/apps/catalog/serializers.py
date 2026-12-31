@@ -507,6 +507,7 @@ class ResourceSerializer(serializers.ModelSerializer):
     variants = ResourceVariantInlineSerializer(many=True, required=False)
     has_variants = serializers.BooleanField(read_only=True)
     venues = serializers.SerializerMethodField()
+    price_trend = serializers.SerializerMethodField()
     service_name = serializers.CharField(read_only=True, source="service.name", allow_null=True)
 
     class Meta:
@@ -529,6 +530,7 @@ class ResourceSerializer(serializers.ModelSerializer):
             "is_active",
             "is_deleted",
             "venues",
+            "price_trend",
             "service",
             "service_name",
             "created_at",
@@ -536,6 +538,10 @@ class ResourceSerializer(serializers.ModelSerializer):
             "photos",
         ]
         read_only_fields = ["id", "has_variants", "is_deleted", "created_at", "updated_at"]
+
+    def get_price_trend(self, obj):
+        from .price_trends import resource_price_trend
+        return resource_price_trend(obj)
 
     def get_venues(self, obj):
         # A venue may have multiple stock rows for variants or locations.

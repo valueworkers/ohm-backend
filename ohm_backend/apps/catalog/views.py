@@ -41,6 +41,7 @@ from .serializers import (
     receive_stock,
 )
 from .services import EntityAssignmentService, PhotoService
+from .price_trends import with_price_trends
 from .stock import StockOrderingFilter, with_stock_totals
 
 
@@ -203,9 +204,9 @@ class ResourceViewSet(viewsets.ModelViewSet):
     ordering = ["-created_at"]
 
     def get_queryset(self):
-        return with_stock_totals(Resource.objects.select_related("service").prefetch_related(
+        return with_price_trends(with_stock_totals(Resource.objects.select_related("service").prefetch_related(
             "photos", "variants", "venues"
-        ).filter(is_deleted=False))
+        ).filter(is_deleted=False)))
 
     @transaction.atomic
     def perform_create(self, serializer):
@@ -216,6 +217,10 @@ class ResourceViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         resource = serializer.save()
         receive_requested_stock(self.request, resource)
+        if self.request.data.get("receipt") is not None:
+            for field in ("_previous_price", "_current_price"):
+                if hasattr(resource, field):
+                    delattr(resource, field)
 
     def perform_destroy(self, instance):
         instance.soft_delete()

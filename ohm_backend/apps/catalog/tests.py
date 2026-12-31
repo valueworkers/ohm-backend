@@ -13,7 +13,7 @@ from apps.accounts.constants import ROLE_CUSTOMER
 from apps.accounts.models import User
 from apps.billing.constants import BookingType, Uom
 from apps.billing.models import Invoice, InvoiceItem, Location, Patient
-from apps.catalog.models import Resource, ResourceVariant, Service, Venue, VenueStock
+from apps.catalog.models import Resource, ResourceVariant, Service, StockReceipt, Vendor, Venue, VenueStock
 
 
 class CatalogLocationTests(TenantTestCase):
@@ -305,6 +305,44 @@ class ResourceAndVariantCRUDTests(TenantTestCase):
     def _results(self, response):
         data = response.data
         return data["results"] if isinstance(data, dict) and "results" in data else data
+
+    def test_resource_price_trend(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        today = timezone.localdate()
+        previous_date = today.replace(day=1) - timedelta(days=1)
+        resource = Resource.objects.create(name="Gloves")
+        stock = VenueStock.objects.create(resource=resource, venue=self.venue)
+        vendor = Vendor.objects.create(name="Supplier", phone="1234567890")
+        for quantity, price, invoice_date in [
+            (100, "10.00", previous_date),
+            (300, "14.00", previous_date),
+            (200, "15.00", today),
+            (200, "17.00", today),
+        ]:
+            StockReceipt.objects.create(
+                stock=stock, vendor=vendor, quantity=quantity,
+                unit_cost=Decimal(price), invoice_date=invoice_date,
+            )
+        response = self.client.get(f"/api/catalog/resources/{resource.pk}/", **self.headers)
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["price_trend"], {
+            "previous_month_avg": "13.00",
+            "current_month_avg": "16.00",
+            "percentage_change": "23.08",
+            "trend": "increase",
+        })
+
+    def test_resource_price_trend_without_receipts(self):
+        resource = Resource.objects.create(name="Empty")
+        response = self.client.get(f"/api/catalog/resources/{resource.pk}/", **self.headers)
+        self.assertEqual(response.data["price_trend"], {
+            "previous_month_avg": None,
+            "current_month_avg": None,
+            "percentage_change": None,
+            "trend": "unavailable",
+        })
 
     def test_stock_by_venue(self):
         resource = Resource.objects.create(name="Cotton")
