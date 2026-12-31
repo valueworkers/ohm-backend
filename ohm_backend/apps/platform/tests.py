@@ -457,7 +457,9 @@ class PlatformDashboardAndAnalyticsTests(TestCase):
             svc_del.soft_delete()
 
             venue = Venue.objects.create(name="Main Center")
-            Resource.objects.create(name="Oxygen Concentrator", venue=venue)
+            resource = Resource.objects.create(name="Oxygen Concentrator")
+            from apps.catalog.models import VenueStock
+            VenueStock.objects.create(resource=resource, venue=venue)
 
             pkg = Package.objects.create(
                 name="Monthly Nursing",

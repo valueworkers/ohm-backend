@@ -37,15 +37,6 @@ class PhotosInline(GenericTabularInline):
     readonly_fields = ("uploaded_at",)
 
 
-class ResourceVenueInline(admin.TabularInline):
-    readonly_fields = ("total_quantity", "available_quantity")
-    model = Resource
-    fk_name = "venue"
-    extra = 0
-    fields = ("name", "brand", "category", "total_quantity", "available_quantity", "rent_price_per_unit_per_day", "is_active")
-    show_change_link = True
-
-
 class ResourceServiceInline(admin.TabularInline):
     readonly_fields = ("total_quantity", "available_quantity")
     model = Resource
@@ -97,7 +88,7 @@ class VenueAdmin(TenantModelAdmin):
     raw_id_fields = ("location",)
     filter_horizontal = ("manager", "staff")
     readonly_fields = ("created_at", "updated_at")
-    inlines = [PhotosInline, ServiceVenueInline, ResourceVenueInline]
+    inlines = [PhotosInline, ServiceVenueInline]
     ordering = ("-created_at",)
     actions = ("activate_selected", "deactivate_selected", "soft_delete_selected", "restore_selected")
 
@@ -166,14 +157,14 @@ class ServiceAdmin(TenantModelAdmin):
 @admin.register(Resource)
 class ResourceAdmin(TenantModelAdmin):
     list_display = (
-        "id", "name", "brand", "category", "venue", "service",
+        "id", "name", "brand", "category", "service",
         "total_quantity", "available_quantity",
         "rent_price_per_unit_per_day",
         "is_active", "is_deleted",
     )
     list_filter = ("category", "brand", "is_active", "is_deleted", "created_at")
     search_fields = ("name", "brand", "category", "description", "address")
-    raw_id_fields = ("venue", "service")
+    raw_id_fields = ("service",)
     readonly_fields = ("created_at", "updated_at", "total_quantity", "available_quantity")
     inlines = [ResourceVariantInline, PhotosInline]
     ordering = ("-created_at",)

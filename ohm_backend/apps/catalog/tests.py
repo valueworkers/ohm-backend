@@ -126,7 +126,7 @@ class CatalogLocationTests(TenantTestCase):
 
         resource_res = self.client.post(
             "/api/catalog/resources/",
-            {"name": "Ownerless Resource", "venue": venue_res.data["id"]},
+            {"name": "Ownerless Resource"},
             format="json",
             **self.headers,
         )
@@ -342,6 +342,19 @@ class ResourceAndVariantCRUDTests(TenantTestCase):
         self.assertEqual(resource_response.status_code, 200, resource_response.data)
         self.assertEqual(len(resource_response.data), 2)
 
+        # Multiple stock rows at one venue should yield one venue in the resource.
+        VenueStock.objects.create(
+            resource=resource, venue=self.venue, storage_location="Room B", physical_quantity=1,
+        )
+        detail = self.client.get(f"/api/catalog/resources/{resource.pk}/", **self.headers)
+        self.assertEqual(detail.status_code, 200, detail.data)
+        self.assertCountEqual(
+            [venue["id"] for venue in detail.data["venues"]],
+            [self.venue.pk, other_venue.pk],
+        )
+        filtered = self.client.get("/api/catalog/resources/", {"venue": self.venue.pk}, **self.headers)
+        self.assertEqual([item["id"] for item in self._results(filtered)].count(resource.pk), 1)
+
     def test_venue_stock_variant_must_match_resource(self):
         resource = Resource.objects.create(name="Gloves")
         other = Resource.objects.create(name="Masks")
@@ -365,7 +378,6 @@ class ResourceAndVariantCRUDTests(TenantTestCase):
                 "available_quantity": 15,
                 "rent_price_per_unit_per_day": "0.00",
                 "tags": ["consumable"],
-                "venue": self.venue.pk,
             },
             format="json",
             **self.headers,
@@ -375,7 +387,7 @@ class ResourceAndVariantCRUDTests(TenantTestCase):
         self.assertFalse(res.data["has_variants"])
         self.assertEqual(res.data["brand"], "MedSoft")
         self.assertEqual(res.data["category"], "Consumables")
-        self.assertEqual(res.data["venue_name"], "Main Store")
+        self.assertEqual(res.data["venues"], [])
 
         # Create resource with nested variants
         res_v = self.client.post(
@@ -766,7 +778,7 @@ class ResourceBulkImportTests(TenantTestCase):
         diaper = Resource.objects.get(name="Diaper Svaach Basic Sticker XL")
         self.assertEqual(diaper.total_quantity, 200)
         self.assertEqual(diaper.available_quantity, 0)
-        self.assertEqual(diaper.venue_id, self.venue.pk)
+        self.assertTrue(diaper.venues.filter(pk=self.venue.pk).exists())
         diaper_v = diaper.variants.get(option_values={})
         self.assertEqual(diaper_v.price, Decimal("54.76"))
         self.assertEqual(diaper_v.compare_at_price, Decimal("57.50"))

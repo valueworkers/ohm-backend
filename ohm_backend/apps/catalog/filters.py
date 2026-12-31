@@ -148,7 +148,7 @@ class ResourceFilter(django_filters.FilterSet):
     brand__iexact = django_filters.CharFilter(field_name="brand", lookup_expr="iexact")
     category = django_filters.CharFilter(lookup_expr="icontains")
     category__iexact = django_filters.CharFilter(field_name="category", lookup_expr="iexact")
-    venue = django_filters.ModelChoiceFilter(queryset=Venue.objects.filter(is_deleted=False))
+    venue = django_filters.ModelChoiceFilter(field_name="venues", queryset=Venue.objects.filter(is_deleted=False), distinct=True)
     service = django_filters.ModelChoiceFilter(queryset=Service.objects.filter(is_deleted=False))
     min_available = django_filters.NumberFilter(field_name="_available", lookup_expr="gte")
     is_active = django_filters.BooleanFilter()

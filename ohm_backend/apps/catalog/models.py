@@ -178,7 +178,6 @@ class Resource(models.Model):
     is_active = models.BooleanField(default=True)
     is_deleted = models.BooleanField(default=False)
 
-    venue = models.ForeignKey(Venue, on_delete=models.SET_NULL, null=True, blank=True, related_name="resources_of_venue")
     venues = models.ManyToManyField(
         Venue, through="VenueStock", through_fields=("resource", "venue"),
         related_name="stock_resources",

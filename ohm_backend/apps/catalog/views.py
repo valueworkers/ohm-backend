@@ -203,8 +203,8 @@ class ResourceViewSet(viewsets.ModelViewSet):
     ordering = ["-created_at"]
 
     def get_queryset(self):
-        return with_stock_totals(Resource.objects.select_related("venue", "service").prefetch_related(
-            "photos", "variants"
+        return with_stock_totals(Resource.objects.select_related("service").prefetch_related(
+            "photos", "variants", "venues"
         ).filter(is_deleted=False))
 
     @transaction.atomic

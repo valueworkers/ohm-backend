@@ -402,7 +402,7 @@ def _upsert_catalog_resources(
             a_qty = avail_qty if avail_qty is not None else t_qty
             resource = Resource.objects.create(
                 name=data["name"], category=default_category,
-                tags=["consumable", invoicable_tag], venue=venue, service=service, is_active=True,
+                tags=["consumable", invoicable_tag], service=service, is_active=True,
             )
             existing_by_lower[key] = resource
         else:
@@ -410,9 +410,6 @@ def _upsert_catalog_resources(
             if not resource.category and default_category:
                 resource.category = default_category
                 update_fields.append("category")
-            if venue is not None and resource.venue_id is None:
-                resource.venue = venue
-                update_fields.append("venue")
             if service is not None and resource.service_id is None:
                 resource.service = service
                 update_fields.append("service")
@@ -438,7 +435,7 @@ def _upsert_catalog_resources(
             resource.save(update_fields=["category_ref", "updated_at"])
 
         from .models import VenueStock
-        stock_venue = venue if venue is not None else resource.venue
+        stock_venue = venue
         if total_qty is not None or avail_qty is not None or is_new:
             stock, created_stock = VenueStock.objects.select_for_update().get_or_create(
                 resource=resource, venue=stock_venue, variant=None, storage_location="",

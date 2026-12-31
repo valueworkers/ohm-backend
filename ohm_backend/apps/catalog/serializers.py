@@ -506,7 +506,7 @@ class ResourceSerializer(serializers.ModelSerializer):
     photos = PhotosSerializer(many=True, read_only=True)
     variants = ResourceVariantInlineSerializer(many=True, required=False)
     has_variants = serializers.BooleanField(read_only=True)
-    venue_name = serializers.CharField(read_only=True, source="venue.name", allow_null=True)
+    venues = serializers.SerializerMethodField()
     service_name = serializers.CharField(read_only=True, source="service.name", allow_null=True)
 
     class Meta:
@@ -528,8 +528,7 @@ class ResourceSerializer(serializers.ModelSerializer):
             "variants",
             "is_active",
             "is_deleted",
-            "venue",
-            "venue_name",
+            "venues",
             "service",
             "service_name",
             "created_at",
@@ -537,6 +536,11 @@ class ResourceSerializer(serializers.ModelSerializer):
             "photos",
         ]
         read_only_fields = ["id", "has_variants", "is_deleted", "created_at", "updated_at"]
+
+    def get_venues(self, obj):
+        # A venue may have multiple stock rows for variants or locations.
+        venues = {venue.pk: venue for venue in obj.venues.all()}
+        return VenueDropdownSerializer(list(venues.values()), many=True, context=self.context).data
 
     def to_internal_value(self, data):
         if isinstance(data, QueryDict):
