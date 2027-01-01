@@ -937,6 +937,41 @@ class PatientResourceMappingSerializer(serializers.ModelSerializer):
         except BillingError as exc:
             raise serializers.ValidationError({"detail": str(exc)})
 
+class DailyPatientResourceImportSerializer(serializers.Serializer):
+    date = serializers.DateField()
+    patient_id = serializers.IntegerField(min_value=1)
+    patient_name = serializers.CharField(max_length=255)
+    resource_name = serializers.CharField(max_length=200)
+    variant = serializers.IntegerField(min_value=1, allow_null=True, required=False)
+    quantity = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal("0.01"))
+
+    def validate(self, attrs):
+        patient = Patient.objects.filter(pk=attrs["patient_id"], is_deleted=False).first()
+        if patient is None:
+            raise serializers.ValidationError({"patient_id": "Patient not found."})
+        if " ".join(patient.get_full_name().split()).casefold() != " ".join(attrs["patient_name"].split()).casefold():
+            raise serializers.ValidationError({"patient_name": "Name does not match the patient ID."})
+        resources = list(Resource.objects.filter(
+            name__iexact=attrs["resource_name"], is_deleted=False, is_active=True
+        )[:2])
+        if len(resources) != 1:
+            raise serializers.ValidationError({
+                "resource_name": "Resource not found." if not resources else "Resource name is ambiguous."
+            })
+        mapping = PatientResourceMappingSerializer(data={
+            "patient": patient.pk,
+            "resource": resources[0].pk,
+            "resource_variant": attrs.get("variant"),
+            "date": attrs["date"],
+            "quantity": attrs["quantity"],
+        })
+        mapping.is_valid(raise_exception=True)
+        return mapping.validated_data
+
+    def create(self, validated_data):
+        return PatientResourceMappingSerializer().create(dict(validated_data))
+
+
 class PaymentSerializer(serializers.ModelSerializer):
     """Serializer for Payment model"""
     patient_name = serializers.CharField(

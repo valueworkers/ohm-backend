@@ -918,3 +918,34 @@ PrimaryOrder (Patient Agreement & Cumulative Bill)
 - **`POST /api/care/attendance/`** — Log attendance check-in.
 - **`POST /api/care/attendance/mark-today/`** — Batch-marks active staff present today (used also by Celery beat).
 
+# Daily patient resource bulk import
+
+POST `/api/billing/patient-resources/bulk-import/` with a non-empty JSON array.
+
+Download the Excel template with
+`GET /api/billing/patient-resources/bulk-import-template/`.
+The response is an XLSX attachment with sample rows and an Instructions sheet.
+The bulk-import endpoint accepts JSON, so convert spreadsheet rows to JSON before posting.
+
+```json
+[
+  {
+    "date": "2026-12-16",
+    "patient_id": 900,
+    "patient_name": "Anamika Rao",
+    "resource_name": "Gloves Nitrile Svaach - M",
+    "variant": 2,
+    "quantity": 2
+  }
+]
+```
+
+`patient_id` is the patient database ID. The name must match the patient.
+`resource_name` must uniquely match an active resource, ignoring case.
+`variant` is the resource variant database ID or null. Quantity must be positive.
+Each row creates an invoice item on the patient's monthly draft resource invoice.
+Pricing follows the existing mapping defaults, with PCS and 18% GST.
+The batch is atomic. Invalid rows return HTTP 400 with errors by array position.
+Success returns HTTP 201 with `created_count` and `results`. Reimporting rows
+creates additional items.
+

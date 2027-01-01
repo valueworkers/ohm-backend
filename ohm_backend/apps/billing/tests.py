@@ -1286,6 +1286,53 @@ class BookingLobbyAndAcceptanceTests(TenantTestCase):
         self.assertTrue(self.patient.is_registration_fees_paid)
 
 
+class DailyResourceBulkImportTests(TenantTestCase):
+    @classmethod
+    def setup_tenant(cls, tenant):
+        tenant.name = "Daily import clinic"
+        tenant.status = "active"
+
+    def setUp(self):
+        super().setUp()
+        self.client = APIClient()
+        self.headers = {"HTTP_X_TENANT": self.tenant.schema_name}
+        self.admin = User.objects.create_superuser(
+            email="daily-import-admin@example.com", password="Password123!"
+        )
+        self.patient = Patient.objects.create(
+            registered_by=self.admin, first_name="Ananth", last_name="Shetty",
+            phone="9000011111", address="Bengaluru",
+            emergency_contact="Contact", emergency_phone="9000022222",
+        )
+        self.resource = Resource.objects.create(name="Underpad Svaach Eco")
+        ResourceVariant.objects.create(resource=self.resource, option_values={}, price=100)
+        self.client.force_authenticate(user=self.admin)
+        self.row = {
+            "date": "2026-12-16", "patient_id": self.patient.pk,
+            "patient_name": "Ananth Shetty", "resource_name": self.resource.name,
+            "variant": None, "quantity": 2,
+        }
+
+    def test_import_creates_monthly_invoice_items(self):
+        response = self.client.post(
+            "/api/billing/patient-resources/bulk-import/",
+            [self.row, {**self.row, "date": "2026-12-17"}],
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["created_count"], 2)
+        self.assertEqual(response.data["results"][0]["invoice"], response.data["results"][1]["invoice"])
+
+    def test_invalid_row_rolls_back_batch(self):
+        response = self.client.post(
+            "/api/billing/patient-resources/bulk-import/",
+            [self.row, {**self.row, "resource_name": "Missing"}],
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(InvoiceItem.objects.filter(resource=self.resource).exists())
+
+
 class PatientResourceMappingAndMonthEndInvoiceTests(TenantTestCase):
     """Verify resource-to-patient mappings via Invoice/InvoiceItem and month-end aggregate retrieval."""
 

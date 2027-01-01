@@ -10,6 +10,7 @@ from decimal import Decimal
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 import requests
 from django.db import transaction
+from django.http import HttpResponse
 from django.db.models import CharField, Count, DateTimeField, IntegerField, Max, Min, Prefetch, Q,F, Sum
 from django.db.models.functions import Cast, Coalesce
 from django.shortcuts import get_object_or_404
@@ -54,6 +55,7 @@ from .models import (
     auto_update_status,
 )
 from .serializers import (
+    DailyPatientResourceImportSerializer,
     InvoiceSummarySerializer,
     InvoiceDropdownSerializer,
     InvoiceSerializer,
@@ -80,6 +82,7 @@ from .serializers import (
     TernaryOrderCreateSerializer,
     TernaryOrderSerializer,
 )
+from .resource_import import build_daily_patient_resource_template
 from .filters import (
     InvoiceFilter,
     PatientFilter,
@@ -1656,6 +1659,32 @@ class PatientResourceMappingViewSet(viewsets.ModelViewSet):
             delete_patient_resource_mapping(instance)
         except BillingError as exc:
             raise serializers.ValidationError({"detail": str(exc)})
+
+    @action(detail=False, methods=["get"], url_path="bulk-import-template")
+    def bulk_import_template(self, request):
+        response = HttpResponse(
+            build_daily_patient_resource_template(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response["Content-Disposition"] = 'attachment; filename="daily_patient_resource_template.xlsx"'
+        return response
+
+    @action(detail=False, methods=["post"], url_path="bulk-import")
+    def bulk_import(self, request):
+        """Create daily resource mappings in a single transaction."""
+        if not isinstance(request.data, list) or not request.data:
+            return Response(
+                {"detail": "Payload must be a non-empty list."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = DailyPatientResourceImportSerializer(data=request.data, many=True)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            items = serializer.save()
+        return Response(
+            {"created_count": len(items), "results": PatientResourceMappingSerializer(items, many=True).data},
+            status=status.HTTP_201_CREATED,
+        )
 
     @action(detail=False, methods=["get", "post"], url_path="month-end-invoice")
     def month_end_invoice(self, request):
