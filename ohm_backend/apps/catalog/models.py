@@ -163,6 +163,8 @@ class Service(models.Model):
 class Resource(models.Model):
     photos = GenericRelation(Photos, related_query_name="resource_photos")
 
+    external_handle = models.CharField(max_length=200, unique=True, null=True, blank=True)
+    import_metadata = models.JSONField(default=dict, blank=True)
     name = models.CharField(max_length=200)
     brand = models.CharField(max_length=120, blank=True)
     category = models.CharField(max_length=120, blank=True, db_index=True)

@@ -1,8 +1,8 @@
 import json
 
-from django.db import transaction
-from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.http import HttpResponse
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import filters, status, views, viewsets
@@ -10,7 +10,6 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny
-from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.response import Response
 
 from apps.accounts.permissions import (
@@ -19,14 +18,13 @@ from apps.accounts.permissions import (
     IsTenantSchema,
 )
 
-from .bulk_import import build_resource_import_template, import_resource_workbook
+from .resource_import import ProductSerializer, build_resource_json_template, import_products
 from .filters import ResourceFilter, ResourceVariantFilter, ServiceFilter, VenueFilter
 from .models import Photos, Resource, ResourceVariant, Service, Venue, VenueStock, ResourceCategory, Vendor
 from .serializers import (
     EntityAssignUsersSerializer,
     PhotoUploadSerializer,
     PhotosSerializer,
-    ResourceBulkImportSerializer,
     ResourceDropdownSerializer,
     ResourceSerializer,
     ResourceVariantSerializer,
@@ -43,18 +41,6 @@ from .serializers import (
 from .services import EntityAssignmentService, PhotoService
 from .price_trends import with_price_trends
 from .stock import StockOrderingFilter, with_stock_totals
-
-
-class XlsxRenderer(BaseRenderer):
-    media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    format = "xlsx"
-    charset = None
-    render_style = "binary"
-
-    def render(self, data, accepted_media_type=None, renderer_context=None):
-        if isinstance(data, (bytes, bytearray)):
-            return data
-        return json.dumps(data, default=str).encode("utf-8")
 
 
 class VenueViewSet(viewsets.ModelViewSet):
@@ -222,6 +208,37 @@ class ResourceViewSet(viewsets.ModelViewSet):
                 if hasattr(resource, field):
                     delattr(resource, field)
 
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="bulk-import-template",
+        permission_classes=[DynamicModelPermissions, IsTenantSchema, DenyCustomerAccess],
+    )
+    def bulk_import_template(self, request):
+        response = HttpResponse(
+            build_resource_json_template(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response["Content-Disposition"] = 'attachment; filename="resource_import_template.xlsx"'
+        return response
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="bulk-import",
+        parser_classes=[JSONParser],
+        permission_classes=[DynamicModelPermissions, IsTenantSchema, DenyCustomerAccess],
+    )
+    def bulk_import(self, request):
+        serializer = ProductSerializer(data=request.data, many=True, allow_empty=False)
+        serializer.is_valid(raise_exception=True)
+        try:
+            ids = import_products(serializer.validated_data)
+        except IntegrityError:
+            raise DRFValidationError("A handle, SKU or related record conflicts with an existing record.")
+        return Response({"created": len(ids), "resource_ids": ids}, status=status.HTTP_201_CREATED)
+
+
     def perform_destroy(self, instance):
         instance.soft_delete()
 
@@ -236,50 +253,6 @@ class ResourceViewSet(viewsets.ModelViewSet):
         queryset = self.filter_queryset(self.get_queryset())
         serializer = ResourceDropdownSerializer(queryset, many=True)
         return Response(serializer.data)
-
-    @action(
-        detail=False,
-        methods=["post"],
-        url_path="bulk-import",
-        parser_classes=[MultiPartParser, FormParser],
-        permission_classes=[DynamicModelPermissions, IsTenantSchema, DenyCustomerAccess],
-    )
-    def bulk_import(self, request):
-        """Import resources, inventory, and patient daily usage from an Excel workbook."""
-        serializer = ResourceBulkImportSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-        result = import_resource_workbook(
-            data["file"],
-            user=request.user,
-            default_category=data.get("category", "Consumables"),
-            venue=data.get("venue"),
-            service=data.get("service"),
-            import_usage=data.get("import_usage", True),
-            dry_run=data.get("dry_run", False),
-        )
-        has_failures = bool(result["resources"]["failed"] or result["usage"]["failed"])
-        return Response(
-            result,
-            status=status.HTTP_207_MULTI_STATUS if has_failures else status.HTTP_200_OK,
-        )
-
-    @action(
-        detail=False,
-        methods=["get"],
-        url_path="bulk-import-template",
-        permission_classes=[DynamicModelPermissions, IsTenantSchema, DenyCustomerAccess],
-        renderer_classes=[XlsxRenderer, JSONRenderer],
-    )
-    def bulk_import_template(self, request):
-        """Download a starter .xlsx template matching the consumable & usage import format."""
-        content = build_resource_import_template()
-        response = HttpResponse(
-            content,
-            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        )
-        response["Content-Disposition"] = 'attachment; filename="resource_bulk_import_template.xlsx"'
-        return response
 
 
 class ResourceVariantViewSet(viewsets.ModelViewSet):

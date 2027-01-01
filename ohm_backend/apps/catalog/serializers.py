@@ -699,35 +699,6 @@ class EntityAssignUsersSerializer(serializers.Serializer):
     )
 
 
-class ResourceBulkImportSerializer(serializers.Serializer):
-    file = serializers.FileField()
-    venue = serializers.PrimaryKeyRelatedField(
-        queryset=Venue.objects.filter(is_deleted=False),
-        required=False,
-        allow_null=True,
-    )
-    service = serializers.PrimaryKeyRelatedField(
-        queryset=Service.objects.filter(is_deleted=False),
-        required=False,
-        allow_null=True,
-    )
-    category = serializers.CharField(
-        max_length=120,
-        required=False,
-        default="Consumables",
-        allow_blank=True,
-    )
-    import_usage = serializers.BooleanField(required=False, default=True)
-    dry_run = serializers.BooleanField(required=False, default=False)
-
-    def validate_file(self, value):
-        if not value.name.lower().endswith((".xlsx", ".xlsm")):
-            raise serializers.ValidationError("Upload an .xlsx or .xlsm workbook.")
-        if value.size > 10 * 1024 * 1024:
-            raise serializers.ValidationError("File must be no larger than 10 MB.")
-        return value
-
-
 class VenueStockSerializer(serializers.ModelSerializer):
     resource_id = serializers.PrimaryKeyRelatedField(source="resource", queryset=Resource.objects.all())
     venue_id = serializers.PrimaryKeyRelatedField(source="venue", queryset=Venue.objects.all(), write_only=True, allow_null=True, required=False)

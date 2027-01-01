@@ -23885,7 +23885,7 @@
                                 },
                                 {
                                     "name": "List primary bookings",
-                                    "description": "Lists the current user\u2019s bookings (customer) or tenant bookings (staff). Supports patient, booking_type, booking_entity, status, upcoming, ongoing, past_order, start_date, and end_date filters.",
+                                    "description": "Lists the current user’s bookings (customer) or tenant bookings (staff). Supports patient, booking_type, booking_entity, status, upcoming, ongoing, past_order, start_date, and end_date filters.",
                                     "event": [],
                                     "auth": {},
                                     "request": {
@@ -35865,10 +35865,9 @@
                             }
                         },
                         {
-                            "name": "Bulk import resources (Excel)",
-                            "description": "Bulk import catalog resources, default variants, inventory, and optional daily patient consumption rows from a multi-sheet .xlsx/.xlsm workbook (Invoicable consumable master, Inventory, Customer Master, Invoice Raw Data).",
+                            "name": "Bulk import resources (JSON)",
+                            "description": "Creates resources, variants and stock atomically. Duplicate handles or SKUs reject the batch. Replace sample handles and SKUs before reimporting.",
                             "event": [],
-                            "auth": {},
                             "request": {
                                 "auth": {
                                     "type": "bearer",
@@ -35881,64 +35880,20 @@
                                     ]
                                 },
                                 "method": "POST",
-                                "body": {
-                                    "mode": "formdata",
-                                    "formdata": [
-                                        {
-                                            "key": "file",
-                                            "type": "file",
-                                            "src": [],
-                                            "description": "Excel workbook (.xlsx or .xlsm, max 10 MB)",
-                                            "disabled": false
-                                        },
-                                        {
-                                            "key": "venue",
-                                            "value": "{{venueId}}",
-                                            "type": "text",
-                                            "description": "Optional Venue ID to attach newly created resources",
-                                            "disabled": true
-                                        },
-                                        {
-                                            "key": "service",
-                                            "value": "{{serviceId}}",
-                                            "type": "text",
-                                            "description": "Optional Service ID to attach newly created resources",
-                                            "disabled": true
-                                        },
-                                        {
-                                            "key": "category",
-                                            "value": "Consumables",
-                                            "type": "text",
-                                            "description": "Default category for newly created resources",
-                                            "disabled": true
-                                        },
-                                        {
-                                            "key": "import_usage",
-                                            "value": "true",
-                                            "type": "text",
-                                            "description": "Whether to import Invoice Raw Data sheet into monthly patient Resource Invoices (requires billing.add_invoiceitem)",
-                                            "disabled": false
-                                        },
-                                        {
-                                            "key": "dry_run",
-                                            "value": "false",
-                                            "type": "text",
-                                            "description": "Validate and preview import counts without committing database changes",
-                                            "disabled": false
-                                        }
-                                    ]
-                                },
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/json",
-                                        "description": "",
                                         "type": "string"
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
                                         "type": "string"
                                     }
                                 ],
@@ -35955,85 +35910,23 @@
                                     ],
                                     "query": [],
                                     "variable": []
+                                },
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "[\n  {\n    \"handleId\": \"Product_1\",\n    \"name\": \"Sunglasses\",\n    \"description\": \"Great sunglasses to protect your eyes against the sun\",\n    \"images\": [\n      \"https://d2er5iz3jmh9mb.cloudfront.net/DSC_2509.jpg\"\n    ],\n    \"collections\": [\n      \"Sunglasses\",\n      \"Eyewear\"\n    ],\n    \"sku\": \"ab12\",\n    \"ribbon\": \"sale\",\n    \"price\": 18.99,\n    \"visible\": false,\n    \"discount\": {\n      \"mode\": \"PERCENT\",\n      \"value\": 10\n    },\n    \"inventory\": {\n      \"quantity\": 100,\n      \"status\": null\n    },\n    \"weight\": 5,\n    \"cost\": null,\n    \"brand\": \"Nice\",\n    \"options\": [],\n    \"additionalInfo\": [\n      {\n        \"title\": \"Return and Refund Policy\",\n        \"description\": \"this is my return and refund policy\"\n      }\n    ],\n    \"customTextFields\": [\n      {\n        \"label\": \"What would you like to engrave on your sunglasses?\",\n        \"charLimit\": 500,\n        \"mandatory\": true\n      }\n    ],\n    \"variants\": []\n  },\n  {\n    \"handleId\": \"Product_2\",\n    \"name\": \"Shoes\",\n    \"description\": \"Our shoes are the best in the market!\",\n    \"images\": [\n      \"https://i.imgur.com/8Q0Nds6.png\",\n      \"https://i.imgur.com/f9NQAq2.png\"\n    ],\n    \"collections\": [\n      \"Shoes\"\n    ],\n    \"sku\": \"K300\",\n    \"ribbon\": null,\n    \"price\": 35.95,\n    \"visible\": true,\n    \"discount\": null,\n    \"inventory\": {\n      \"quantity\": 50,\n      \"status\": null\n    },\n    \"weight\": 35,\n    \"cost\": null,\n    \"brand\": \"Bananas\",\n    \"options\": [\n      {\n        \"name\": \"Color\",\n        \"type\": \"COLOR\",\n        \"values\": [\n          {\n            \"name\": \"Green\",\n            \"hex\": \"#008000\"\n          },\n          {\n            \"name\": \"Purple\",\n            \"hex\": \"#800080\"\n          }\n        ]\n      }\n    ],\n    \"additionalInfo\": [\n      {\n        \"title\": \"Return and Refund Policy\",\n        \"description\": \"this is my return and refund policy\"\n      }\n    ],\n    \"customTextFields\": [],\n    \"variants\": [\n      {\n        \"sku\": \"K301\",\n        \"surcharge\": null,\n        \"visible\": true,\n        \"inventory\": {\n          \"quantity\": 25,\n          \"status\": null\n        },\n        \"options\": {\n          \"Color\": {\n            \"name\": \"Green\",\n            \"hex\": \"#008000\"\n          }\n        }\n      },\n      {\n        \"sku\": \"K302\",\n        \"surcharge\": null,\n        \"visible\": true,\n        \"inventory\": {\n          \"quantity\": 25,\n          \"status\": null\n        },\n        \"options\": {\n          \"Color\": {\n            \"name\": \"Purple\",\n            \"hex\": \"#800080\"\n          }\n        }\n      }\n    ]\n  },\n  {\n    \"handleId\": \"Product_3\",\n    \"name\": \"T-Shirt\",\n    \"description\": \"The most beautiful T-shirt\",\n    \"images\": [\n      \"https://static.wixstatic.com/media/5a77ef07595e2e27f66087d0e1b05e57.jpg\",\n      \"https://static.wixstatic.com/media/57f4c1a23af524a3f12eaf21997b87fd.jpg\"\n    ],\n    \"collections\": [\n      \"T-Shirts\",\n      \"Bears Collection\"\n    ],\n    \"sku\": \"aVs399\",\n    \"ribbon\": \"New\",\n    \"price\": 14.99,\n    \"visible\": true,\n    \"discount\": {\n      \"mode\": \"AMOUNT\",\n      \"value\": 4.99\n    },\n    \"inventory\": {\n      \"quantity\": null,\n      \"status\": \"InStock\"\n    },\n    \"weight\": 20,\n    \"cost\": null,\n    \"brand\": \"Nice\",\n    \"options\": [\n      {\n        \"name\": \"Size\",\n        \"type\": \"DROP_DOWN\",\n        \"values\": [\n          \"small\",\n          \"medium\",\n          \"large\"\n        ]\n      },\n      {\n        \"name\": \"Color\",\n        \"type\": \"COLOR\",\n        \"values\": [\n          {\n            \"name\": \"Green\",\n            \"hex\": \"#008000\"\n          },\n          {\n            \"name\": \"Blue\",\n            \"hex\": \"#0000ff\"\n          }\n        ]\n      }\n    ],\n    \"additionalInfo\": [\n      {\n        \"title\": \"Return and Refund Policy\",\n        \"description\": \"this is my return and refund policy\"\n      }\n    ],\n    \"customTextFields\": [],\n    \"variants\": [\n      {\n        \"sku\": null,\n        \"surcharge\": 5,\n        \"visible\": true,\n        \"inventory\": {\n          \"quantity\": null,\n          \"status\": \"InStock\"\n        },\n        \"options\": {\n          \"Size\": \"small\",\n          \"Color\": {\n            \"name\": \"Green\",\n            \"hex\": \"#008000\"\n          }\n        }\n      },\n      {\n        \"sku\": null,\n        \"surcharge\": 10,\n        \"visible\": true,\n        \"inventory\": {\n          \"quantity\": null,\n          \"status\": \"InStock\"\n        },\n        \"options\": {\n          \"Size\": \"medium\",\n          \"Color\": {\n            \"name\": \"Green\",\n            \"hex\": \"#008000\"\n          }\n        }\n      },\n      {\n        \"sku\": null,\n        \"surcharge\": 15,\n        \"visible\": true,\n        \"inventory\": {\n          \"quantity\": null,\n          \"status\": \"InStock\"\n        },\n        \"options\": {\n          \"Size\": \"large\",\n          \"Color\": {\n            \"name\": \"Green\",\n            \"hex\": \"#008000\"\n          }\n        }\n      },\n      {\n        \"sku\": null,\n        \"surcharge\": 5,\n        \"visible\": true,\n        \"inventory\": {\n          \"quantity\": null,\n          \"status\": \"InStock\"\n        },\n        \"options\": {\n          \"Size\": \"small\",\n          \"Color\": {\n            \"name\": \"Blue\",\n            \"hex\": \"#0000ff\"\n          }\n        }\n      },\n      {\n        \"sku\": null,\n        \"surcharge\": 10,\n        \"visible\": true,\n        \"inventory\": {\n          \"quantity\": null,\n          \"status\": \"InStock\"\n        },\n        \"options\": {\n          \"Size\": \"medium\",\n          \"Color\": {\n            \"name\": \"Blue\",\n            \"hex\": \"#0000ff\"\n          }\n        }\n      },\n      {\n        \"sku\": null,\n        \"surcharge\": 15,\n        \"visible\": true,\n        \"inventory\": {\n          \"quantity\": null,\n          \"status\": \"InStock\"\n        },\n        \"options\": {\n          \"Size\": \"large\",\n          \"Color\": {\n            \"name\": \"Blue\",\n            \"hex\": \"#0000ff\"\n          }\n        }\n      }\n    ]\n  }\n]",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
                                 }
                             },
-                            "response": [
-                                {
-                                    "name": "Success (200 OK)",
-                                    "originalRequest": {
-                                        "method": "POST",
-                                        "header": [
-                                            {
-                                                "key": "Accept",
-                                                "value": "application/json",
-                                                "disabled": false
-                                            },
-                                            {
-                                                "key": "X-Tenant",
-                                                "value": "{{tenantSlug}}",
-                                                "disabled": false
-                                            }
-                                        ],
-                                        "url": {
-                                            "raw": "{{baseUrl}}/api/catalog/resources/bulk-import/",
-                                            "path": [
-                                                "api",
-                                                "catalog",
-                                                "resources",
-                                                "bulk-import"
-                                            ],
-                                            "host": [
-                                                "{{baseUrl}}"
-                                            ],
-                                            "query": [],
-                                            "variable": []
-                                        },
-                                        "body": {
-                                            "mode": "formdata",
-                                            "formdata": [
-                                                {
-                                                    "key": "file",
-                                                    "type": "file",
-                                                    "src": [],
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "import_usage",
-                                                    "value": "true",
-                                                    "type": "text",
-                                                    "disabled": false
-                                                },
-                                                {
-                                                    "key": "dry_run",
-                                                    "value": "false",
-                                                    "type": "text",
-                                                    "disabled": false
-                                                }
-                                            ]
-                                        }
-                                    },
-                                    "status": "OK",
-                                    "code": 200,
-                                    "header": [
-                                        {
-                                            "key": "Content-Type",
-                                            "value": "application/json"
-                                        }
-                                    ],
-                                    "body": "{\n  \"dry_run\": false,\n  \"resources\": {\n    \"created\": [\n      {\n        \"row\": 2,\n        \"sheet\": \"Invoicable consumable master\",\n        \"id\": 1,\n        \"name\": \"Diaper Svaach Basic Sticker L\",\n        \"uom\": \"PCS\",\n        \"price\": \"52.38\",\n        \"compare_at_price\": \"55.00\",\n        \"tax_percent\": \"5.00\",\n        \"total_quantity\": 350,\n        \"available_quantity\": 350\n      }\n    ],\n    \"updated\": [],\n    \"failed\": [],\n    \"summary\": {\n      \"created\": 1,\n      \"updated\": 0,\n      \"failed\": 0\n    }\n  },\n  \"usage\": {\n    \"created_count\": 2,\n    \"skipped_count\": 1,\n    \"failed_count\": 0,\n    \"skipped\": [\n      {\n        \"sheet\": \"Invoice Raw Data\",\n        \"row\": 15,\n        \"patient_id\": \"00027\",\n        \"consumable\": \"Diaper Svaach Basic Sticker L\",\n        \"reason\": \"zero quantity\"\n      }\n    ],\n    \"failed\": [],\n    \"invoices_affected\": [\n      {\n        \"id\": 12,\n        \"invoice_number\": \"INV-2026-00012\",\n        \"patient\": 43,\n        \"patient_id\": \"00043\",\n        \"patient_name\": \"Shanthamma\",\n        \"period_start\": \"2026-11-01\",\n        \"period_end\": \"2026-11-30\",\n        \"total_amount\": \"110.00\"\n      }\n    ]\n  },\n  \"summary\": {\n    \"resources_created\": 1,\n    \"resources_updated\": 0,\n    \"resources_failed\": 0,\n    \"usage_created\": 2,\n    \"usage_skipped\": 1,\n    \"usage_failed\": 0,\n    \"invoices_affected\": 1\n  }\n}",
-                                    "_postman_previewlanguage": "json"
-                                }
-                            ],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         },
                         {
-                            "name": "Download resource bulk import template",
-                            "description": "Download a starter .xlsx template containing Invoicable consumable master, Inventory, Customer Master, and Invoice Raw Data sheets.",
+                            "name": "Download resource import template",
+                            "description": "Downloads an XLSX workbook with Products and Instructions sheets. Convert rows to JSON before calling bulk import.",
                             "event": [],
-                            "auth": {},
                             "request": {
                                 "auth": {
                                     "type": "bearer",
@@ -36046,18 +35939,15 @@
                                     ]
                                 },
                                 "method": "GET",
-                                "body": {},
                                 "header": [
                                     {
                                         "key": "Accept",
                                         "value": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                                        "description": "",
                                         "type": "string"
                                     },
                                     {
                                         "key": "X-Tenant",
                                         "value": "{{tenantSlug}}",
-                                        "description": "Tenant schema slug",
                                         "type": "string"
                                     }
                                 ],
@@ -36076,11 +35966,7 @@
                                     "variable": []
                                 }
                             },
-                            "response": [],
-                            "protocolProfileBehavior": {
-                                "strictSSL": false,
-                                "followRedirects": true
-                            }
+                            "response": []
                         }
                     ],
                     "event": [
@@ -50744,7 +50630,7 @@
                     "item": [
                         {
                             "name": "Public: review sent quote",
-                            "description": "Uses the buyer\u2019s quote accept token. No login required.",
+                            "description": "Uses the buyer’s quote accept token. No login required.",
                             "event": [],
                             "auth": {},
                             "request": {
