@@ -30855,6 +30855,126 @@
                     "description": "Resource-to-patient mapping CRUD stored as InvoiceItem rows on monthly resource invoices.",
                     "item": [
                         {
+                            "name": "Download daily patient resource import template",
+                            "description": "Download an XLSX workbook with the daily mapping columns, sample rows and instructions.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "GET",
+                                "body": {},
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/patient-resources/bulk-import-template/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "patient-resources",
+                                        "bulk-import-template"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
+                            "name": "Bulk import daily patient resource mappings",
+                            "description": "Create daily mappings on monthly draft resource invoices. The entire batch is atomic. Reimporting creates additional items. Patient and variant IDs refer to database IDs.",
+                            "event": [],
+                            "auth": {},
+                            "request": {
+                                "auth": {
+                                    "type": "bearer",
+                                    "bearer": [
+                                        {
+                                            "key": "token",
+                                            "value": "{{accessToken}}",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "[\n  {\n    \"date\": \"2026-12-06\",\n    \"patient_id\": 907,\n    \"patient_name\": \"Ananth Shetty T H\",\n    \"resource_name\": \"Diaper Svaach Basic Sticker XL\",\n    \"variant\": null,\n    \"quantity\": 2\n  },\n  {\n    \"date\": \"2026-12-16\",\n    \"patient_id\": 907,\n    \"patient_name\": \"Ananth Shetty T H\",\n    \"resource_name\": \"Underpad Svaach Eco\",\n    \"variant\": null,\n    \"quantity\": 1\n  },\n  {\n    \"date\": \"2026-12-16\",\n    \"patient_id\": 900,\n    \"patient_name\": \"Anamika Rao\",\n    \"resource_name\": \"Gloves Nitrile Svaach - M\",\n    \"variant\": 2,\n    \"quantity\": 2\n  }\n]",
+                                    "options": {
+                                        "raw": {
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "header": [
+                                    {
+                                        "key": "Accept",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "X-Tenant",
+                                        "value": "{{tenantSlug}}",
+                                        "description": "Tenant schema slug",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json",
+                                        "description": "",
+                                        "type": "string"
+                                    }
+                                ],
+                                "url": {
+                                    "raw": "{{baseUrl}}/api/billing/patient-resources/bulk-import/",
+                                    "path": [
+                                        "api",
+                                        "billing",
+                                        "patient-resources",
+                                        "bulk-import"
+                                    ],
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "query": [],
+                                    "variable": []
+                                }
+                            },
+                            "response": [],
+                            "protocolProfileBehavior": {
+                                "strictSSL": false,
+                                "followRedirects": true
+                            }
+                        },
+                        {
                             "name": "Map resource to patient",
                             "description": "Create a resource-to-patient mapping for a date. Attaches an InvoiceItem to the patient's open monthly resource Invoice.",
                             "event": [],
